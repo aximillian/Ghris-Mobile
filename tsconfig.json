@@ -1,3 +1,8 @@
 {
+  "compilerOptions": {
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true
+    // ...opsi lain
+  },
   "extends": "@react-native/typescript-config/tsconfig.json"
 }

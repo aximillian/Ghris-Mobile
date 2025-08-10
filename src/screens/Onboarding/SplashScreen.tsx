@@ -7,18 +7,18 @@ import {
   Animated,
   SafeAreaView,
   StatusBar,
+  Image,
 } from 'react-native';
 import { COLORS, TYPOGRAPHY, SPACING } from '../../constants';
-
-const packageInfo = require('../../../package.json');
+import packageInfo from '../../../package.json';
 
 const { width, height } = Dimensions.get('window');
 
 interface SplashScreenProps {
-  onFinish: () => void;
+  navigation: any;
 }
 
-const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
+const SplashScreen: React.FC<SplashScreenProps> = ({ navigation }) => {
   const logoOpacity = useRef(new Animated.Value(0)).current;
   const logoScale = useRef(new Animated.Value(0.3)).current;
   const titleOpacity = useRef(new Animated.Value(0)).current;
@@ -77,8 +77,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
     ]);
 
     animationSequence.start(() => {
-      // Navigate to main app after animation completes
-      setTimeout(onFinish, 300);
+      setTimeout(() => navigation.replace('Onboarding1'), 300);
     });
   }, []);
 
@@ -112,6 +111,11 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           >
             {/* Modern Logo Design */}
             <View style={styles.logo}>
+              <Image
+                source={require('../../assets/ic_launcher_.png')}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
               <View style={styles.logoIcon}>
                 <View style={[styles.logoShape, styles.logoShapeMain]} />
                 <View style={[styles.logoShape, styles.logoShapeAccent]} />
@@ -145,8 +149,8 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
             },
           ]}
         >
-          <Text style={styles.versionText}>Version {packageInfo.version}</Text>
           <Text style={styles.companyText}>Powered by GEFAMI</Text>
+          <Text style={styles.versionText}>Version {packageInfo.version}</Text>
         </Animated.View>
 
         {/* Decorative Elements */}
@@ -154,6 +158,8 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           <View style={[styles.circle, styles.circle1]} />
           <View style={[styles.circle, styles.circle2]} />
           <View style={[styles.circle, styles.circle3]} />
+          <View style={[styles.circle, styles.circle4]} />
+          <View style={[styles.circle, styles.circle5]} />
         </View>
       </Animated.View>
     </SafeAreaView>
@@ -181,11 +187,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: SPACING.xl,
+    position: 'relative',
   },
   logoIcon: {
     width: 100,
     height: 100,
     position: 'relative',
+  },
+  logoImage: {
+    width: 85,
+    height: 85,
+    position: 'absolute',
+    top: 30,
+    left: 20,
+    zIndex: 2,
   },
   logoShape: {
     position: 'absolute',
@@ -195,7 +210,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     backgroundColor: COLORS.white,
-    top: 10,
+    top: 20,
     left: 10,
     shadowColor: COLORS.primaryDark,
     shadowOffset: {
@@ -210,7 +225,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     backgroundColor: COLORS.primaryGreen,
-    top: 0,
+    top: -10,
     left: 0,
     shadowColor: COLORS.primaryGreen,
     shadowOffset: {
@@ -254,17 +269,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   versionText: {
+    fontSize: 14,
+    color: COLORS.white,
+    opacity: 0.7,
+    fontWeight: '400',
+  },
+  companyText: {
     fontSize: 16,
     color: COLORS.white,
     opacity: 0.9,
     fontWeight: '500',
     marginBottom: SPACING.xs,
-  },
-  companyText: {
-    fontSize: 14,
-    color: COLORS.white,
-    opacity: 0.7,
-    fontWeight: '400',
   },
   decorativeElements: {
     position: 'absolute',
@@ -297,6 +312,18 @@ const styles = StyleSheet.create({
     height: 100,
     top: height * 0.3,
     right: -50,
+  },
+  circle4: {
+    width: 80,
+    height: 80,
+    top: height * 0.15,
+    left: -40,
+  },
+  circle5: {
+    width: 60,
+    height: 60,
+    bottom: 40,
+    right: 20,
   },
 });
 
