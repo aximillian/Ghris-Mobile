@@ -64,8 +64,8 @@ const styles = StyleSheet.create({
     marginTop: 60,
   },
   icon: {
-    width: 120,
-    height: 120,
+    width: 160,
+    height: 160,
   },
   bottomSection: {
     flex: 1.2,

@@ -11,16 +11,23 @@ import {
   Platform,
   ScrollView,
   Alert,
-  Modal,
   useColorScheme,
+  Animated,
+  Image
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import LinearGradient from 'react-native-linear-gradient';
+import { RootStackParamList } from '../../navigation/types';
+import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { COLORS, DARK_COLORS, ColorScheme } from '../../constants/colors';
+import SignatureCanvas from '../../ui/components/SignatureCanvas';
+import { RequestOtpApi } from '../../services/api/AuthApi';
 import { SPACING } from '../../constants/layout';
+import { useRoles } from '../../hooks/useRoles';
 
 const RegisterScreen: React.FC = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const scrollRef = React.useRef<ScrollView>(null);
   const colorScheme = useColorScheme();
   const theme: ColorScheme = colorScheme === 'dark' ? DARK_COLORS : COLORS;
 
@@ -29,85 +36,157 @@ const RegisterScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [gender, setGender] = useState('');
+  const [showGenderOptions, setShowGenderOptions] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [address, setAddress] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [showGenderModal, setShowGenderModal] = useState(false);
+  const [showRoleOptions, setShowRoleOptions] = useState(false);
+  const [selectedRole, setSelectedRole] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showSignature, setShowSignature] = useState(false);
+  const [signatureImage, setSignatureImage] = useState<string | null>(null);
 
+  const [fullNameError, setFullNameError] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [confirmPasswordError, setConfirmPasswordError] = useState('');
+  const [genderError, setGenderError] = useState('');
+  const [roleError, setRoleError] = useState('');
+  const [phoneNumberError, setPhoneNumberError] = useState('');
+  const [addressError, setAddressError] = useState('');
+  const [errorAnim] = useState(new Animated.Value(0));
+  
+
+  const { roles, loading, error } = useRoles();
+  
   const validateInputs = () => {
-    if (!fullName.trim()) {
-      Alert.alert('Error', 'Nama lengkap tidak boleh kosong');
-      return false;
-    }
-    if (!email.trim()) {
-      Alert.alert('Error', 'Email tidak boleh kosong');
-      return false;
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      Alert.alert('Error', 'Format email tidak valid');
-      return false;
-    }
-    if (password.length < 6) {
-      Alert.alert('Error', 'Password minimal 6 karakter');
-      return false;
-    }
-    if (password !== confirmPassword) {
-      Alert.alert('Error', 'Password dan konfirmasi password tidak sama');
-      return false;
-    }
-    if (!gender) {
-      Alert.alert('Error', 'Silakan pilih jenis kelamin');
-      return false;
-    }
-    if (!phoneNumber.trim()) {
-      Alert.alert('Error', 'Nomor telepon tidak boleh kosong');
-      return false;
-    }
-    if (!address.trim()) {
-      Alert.alert('Error', 'Alamat tidak boleh kosong');
-      return false;
-    }
-    return true;
-  };
+  let valid = true;
+  setFullNameError('');
+  setEmailError('');
+  setPasswordError('');
+  setConfirmPasswordError('');
+  setGenderError('');
+  setRoleError('');
+  setPhoneNumberError('');
+  setAddressError('');
+
+  if (!fullName.trim()) {
+    setFullNameError('*Nama lengkap tidak boleh kosong');
+    valid = false;
+  }
+  if (!email.trim()) {
+    setEmailError('*Email tidak boleh kosong');
+    valid = false;
+  } else if (!/^[A-Za-z0-9._%+-]+@gmail\.com$/.test(email.trim())) {
+    setEmailError('*Email harus menggunakan format @_ _ _ _.com');
+    valid = false;
+  }
+  if (password.length < 6) {
+    setPasswordError('*Password minimal 6 karakter');
+    valid = false;
+  }
+  if (password !== confirmPassword) {
+    setConfirmPasswordError('*Password dan konfirmasi password tidak sama');
+    valid = false;
+  }
+  if (confirmPassword.length < 6) {
+    setConfirmPasswordError('*Konfirmasi password tidak boleh kosong');
+    valid = false;
+  }
+  if (!gender) {
+    setGenderError('*Silakan pilih jenis kelamin');
+    valid = false;
+  }
+    if (!selectedRole) {
+    setRoleError('*Silakan pilih jabatan');
+    valid = false;
+  }
+  if (!phoneNumber.trim()) {
+    setPhoneNumberError('*Nomor telepon tidak boleh kosong');
+    valid = false;
+  } else if (!/^\d+$/.test(phoneNumber)) {
+    setPhoneNumberError('*Nomor telepon hanya boleh angka');
+    valid = false;
+  }
+  if (!address.trim()) {
+    setAddressError('*Alamat tidak boleh kosong');
+    valid = false;
+  }
+  return valid;
+};
 
   const handleRegister = async () => {
     if (!validateInputs()) return;
     setIsLoading(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      // Save user data
-      const userData = {
-        fullName,
-        email,
-        gender,
-        phoneNumber,
-        address,
-        registeredAt: new Date().toISOString(),
+      // console.log('Requesting OTP for:', email);
+      await RequestOtpApi(email.trim().toLowerCase());
+      setIsLoading(false);
+      
+      const payload = {
+        UserName: fullName,
+        UserEmail: email.trim().toLowerCase(),
+        UserPassword: password,
+        UserSignPath: null,
+        UserProfilePath: null,
+        UserPhoneNo: phoneNumber,
+        UserAddress: address,
+        UserGender: gender === 'Laki-laki' ? 1 : 0, 
+        RoleName: selectedRole, 
       };
-      await AsyncStorage.setItem('userData', JSON.stringify(userData));
-      Alert.alert(
-        'Success',
-        'Registrasi berhasil! Selamat datang di GEFAMI HRIS.',
-        [{
-          text: 'OK',
-          onPress: () => navigation.goBack(),
-        }]
-      );
-    } catch (error) {
+
+      navigation.navigate('OtpScreen', {
+        email: email.trim().toLowerCase(),
+        payload,
+        signatureImage
+      });
+      
+    } catch (error: any) {
+      // console.log('REGISTER ERROR:', error?.response?.data || error);
       Alert.alert('Error', 'Terjadi kesalahan saat registrasi. Silakan coba lagi.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const selectGender = (selectedGender: string) => {
-    setGender(selectedGender);
-    setShowGenderModal(false);
-  };
+  React.useEffect(() => {
+    if (showSignature && scrollRef.current) {
+      setTimeout(() => {
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    }
+  }, [showSignature]);
+
+  React.useEffect(() => {
+    if (
+      fullNameError ||
+      emailError ||
+      passwordError ||
+      confirmPasswordError ||
+      genderError ||
+      roleError ||
+      phoneNumberError ||
+      addressError
+    ) {
+      Animated.timing(errorAnim, {
+        toValue: 1,
+        duration: 250,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      errorAnim.setValue(0);
+    }
+  }, [
+    fullNameError,
+    emailError,
+    passwordError,
+    confirmPasswordError,
+    genderError,
+    roleError,
+    phoneNumberError,
+    addressError,
+  ]);
 
   return (
     <SafeAreaView style={[styles(theme).container]}>
@@ -121,60 +200,132 @@ const RegisterScreen: React.FC = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          ref={scrollRef}
           style={styles(theme).scrollView}
           contentContainerStyle={styles(theme).scrollContent}
           showsVerticalScrollIndicator={false}
+          scrollEnabled={!showSignature}
         >
           {/* Header */}
-          <View style={styles(theme).header}>
+          <LinearGradient
+            colors={['#264295', '#1A2E6B']}
+            style={styles(theme).header}
+          >
             <TouchableOpacity
               style={styles(theme).backButton}
               onPress={() => navigation.goBack()}
             >
-              <Text style={styles(theme).backIcon}>←</Text>
+              <Icon name="arrow-left" size={24} color={theme.white} style={styles(theme).backIcon} />
             </TouchableOpacity>
             <Text style={styles(theme).headerTitle}>Daftar Akun</Text>
-          </View>
+          </LinearGradient>
+
           {/* Main Content */}
           <View style={styles(theme).mainContent}>
             <View style={styles(theme).formContainer}>
               <Text style={styles(theme).welcomeText}>Bergabung dengan GEFAMI</Text>
               <Text style={styles(theme).subText}>Isi data diri Anda untuk membuat akun baru</Text>
+              
               {/* Full Name Input */}
-              <View style={styles(theme).inputContainer}>
-                <Text style={styles(theme).inputIcon}>👤</Text>
+              <Text style={styles(theme).inputLabel}>Nama Lengkap
+                <Text style={{ color: theme.errorColor }}>*</Text>
+              </Text>
+              <View style={[
+                styles(theme).inputContainer, 
+                fullNameError ? { borderColor: theme.errorColor } : null
+              ]}>
+                <Icon name="account" size={20} color={theme.textMuted} style={styles(theme).inputIcon} />
                 <TextInput
                   style={styles(theme).textInput}
-                  placeholder="Nama Lengkap"
+                  placeholder="Masukkan Nama Lengkap"
                   placeholderTextColor={theme.textMuted}
                   value={fullName}
-                  onChangeText={setFullName}
+                  onChangeText={text => {
+                    setFullName(text);
+                    setFullNameError('');
+                  }}
                   autoCapitalize="words"
                 />
               </View>
+              {fullNameError ? (<Animated.Text
+                style={[
+                  styles(theme).errorText,
+                  {
+                    opacity: errorAnim,
+                    transform: [
+                      {
+                        translateY: errorAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [10, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {fullNameError}
+              </Animated.Text>) : null}
+
               {/* Email Input */}
-              <View style={styles(theme).inputContainer}>
-                <Text style={styles(theme).inputIcon}>📧</Text>
+              <Text style={styles(theme).inputLabel}>Email
+                <Text style={{ color: theme.errorColor }}>*</Text>
+              </Text>
+              <View style={[
+                styles(theme).inputContainer,
+                emailError ? { borderColor: theme.errorColor } : null
+              ]}>
+                <Icon name="email" size={20} color={theme.textMuted} style={styles(theme).inputIcon} />
                 <TextInput
                   style={styles(theme).textInput}
-                  placeholder="Email"
+                  placeholder="Masukkan Email"
                   placeholderTextColor={theme.textMuted}
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={text => {
+                    setEmail(text);
+                    setEmailError('');
+                  }}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
               </View>
+              {emailError ? (<Animated.Text
+                style={[
+                  styles(theme).errorText,
+                  {
+                    opacity: errorAnim,
+                    transform: [
+                      {
+                        translateY: errorAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [10, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {emailError}
+              </Animated.Text>) : null}
+
               {/* Password Input */}
-              <View style={styles(theme).inputContainer}>
-                <Text style={styles(theme).inputIcon}>🔒</Text>
+              <Text style={styles(theme).inputLabel}>Password
+                <Text style={{ color: theme.errorColor }}>*</Text>
+              </Text>
+              <View style={[
+                styles(theme).inputContainer,
+                passwordError ? { borderColor: theme.errorColor } : null
+              ]}>
+                <Icon name="lock" size={20} color={theme.textMuted} style={styles(theme).inputIcon} />
                 <TextInput
                   style={styles(theme).textInput}
-                  placeholder="Password"
+                  placeholder="Masukkan Password"
                   placeholderTextColor={theme.textMuted}
                   value={password}
-                  onChangeText={setPassword}
+                  onChangeText={text => {
+                    setPassword(text);
+                    setPasswordError('');
+                  }}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                 />
@@ -182,20 +333,51 @@ const RegisterScreen: React.FC = () => {
                   style={styles(theme).eyeButton}
                   onPress={() => setShowPassword(!showPassword)}
                 >
-                  <Text style={styles(theme).eyeIcon}>
-                    {showPassword ? "👁️" : "🙈"}
-                  </Text>
+                  <Icon
+                    name={showPassword ? "eye" : "eye-off"}
+                    size={20}
+                    color={theme.textMuted}
+                    style={styles(theme).eyeIcon}
+                  />
                 </TouchableOpacity>
               </View>
+              {passwordError ? (<Animated.Text
+                style={[
+                  styles(theme).errorText,
+                  {
+                    opacity: errorAnim,
+                    transform: [
+                      {
+                        translateY: errorAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [10, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {passwordError}
+              </Animated.Text>) : null}
+
               {/* Confirm Password Input */}
-              <View style={styles(theme).inputContainer}>
-                <Text style={styles(theme).inputIcon}>🔒</Text>
+              <Text style={styles(theme).inputLabel}>Konfirmasi Password
+                <Text style={{ color: theme.errorColor }}>*</Text>
+              </Text>
+              <View style={[
+                styles(theme).inputContainer,
+                confirmPasswordError ? { borderColor: theme.errorColor } : null
+              ]}>
+                <Icon name="lock-check" size={20} color={theme.textMuted} style={styles(theme).inputIcon} />
                 <TextInput
                   style={styles(theme).textInput}
-                  placeholder="Konfirmasi Password"
+                  placeholder="Masukkan Konfirmasi Password"
                   placeholderTextColor={theme.textMuted}
                   value={confirmPassword}
-                  onChangeText={setConfirmPassword}
+                  onChangeText={text => {
+                    setConfirmPassword(text);
+                    setConfirmPasswordError('');
+                  }}
                   secureTextEntry={!showConfirmPassword}
                   autoCapitalize="none"
                 />
@@ -203,48 +385,314 @@ const RegisterScreen: React.FC = () => {
                   style={styles(theme).eyeButton}
                   onPress={() => setShowConfirmPassword(!showConfirmPassword)}
                 >
-                  <Text style={styles(theme).eyeIcon}>
-                    {showConfirmPassword ? "👁️" : "🙈"}
-                  </Text>
+                  <Icon
+                    name={showConfirmPassword ? "eye" : "eye-off"}
+                    size={20}
+                    color={theme.textMuted}
+                    style={styles(theme).eyeIcon}
+                  />
                 </TouchableOpacity>
               </View>
-              {/* Gender Selection */}
-              <TouchableOpacity
-                style={styles(theme).inputContainer}
-                onPress={() => setShowGenderModal(true)}
+              {confirmPasswordError ? (<Animated.Text
+                style={[
+                  styles(theme).errorText,
+                  {
+                    opacity: errorAnim,
+                    transform: [
+                      {
+                        translateY: errorAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [10, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
               >
-                <Text style={styles(theme).inputIcon}>👤</Text>
-                <Text style={[styles(theme).textInput, { color: gender ? theme.textMain : theme.textMuted }]}>
-                  {gender || 'Pilih Jenis Kelamin'}
-                </Text>
-                <Text style={styles(theme).dropdownIcon}>▼</Text>
-              </TouchableOpacity>
+                {confirmPasswordError}
+              </Animated.Text>) : null}
+
+              {/* Gender Selection */}
+              <Text style={styles(theme).inputLabel}>Jenis Kelamin
+                <Text style={{ color: theme.errorColor }}>*</Text>
+              </Text>
+              <View style={[
+                styles(theme).inputContainer,
+                genderError ? { borderColor: theme.errorColor } : null
+              ]}>
+                <Icon name="account" size={20} color={theme.textMuted} style={styles(theme).inputIcon} />
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  activeOpacity={0.7}
+                  onPress={() => setShowGenderOptions(!showGenderOptions)}
+                >
+                  <Text style={{
+                    color: gender ? theme.textMain : theme.textMuted,
+                    fontSize: 16,
+                    paddingVertical: 8,
+                  }}>
+                    {gender ? gender : 'Pilih Jenis Kelamin'}
+                  </Text>
+                </TouchableOpacity>
+                <Icon name={showGenderOptions ? "chevron-up" : "chevron-down"} size={20} color={theme.textMuted} />
+              </View>
+              {genderError ? (<Animated.Text
+                style={[
+                  styles(theme).errorText,
+                  {
+                    opacity: errorAnim,
+                    transform: [
+                      {
+                        translateY: errorAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [10, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {genderError}
+              </Animated.Text>) : null}
+
+              {/* Gender Dropdown */}
+              {showGenderOptions && (
+                <View style={styles(theme).dropdownBox}>
+                  <TouchableOpacity
+                    style={styles(theme).dropdownOption}
+                    activeOpacity={0.6}
+                    onPress={() => {
+                      setGender('Laki-laki');
+                      setShowGenderOptions(false);
+                      setGenderError('');
+                    }}
+                  >
+                    <Text style={styles(theme).dropdownText}>Laki-laki</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles(theme).dropdownOption}
+                    activeOpacity={0.6}
+                    onPress={() => {
+                      setGender('Perempuan');
+                      setShowGenderOptions(false);
+                      setGenderError('');
+                    }}
+                  >
+                    <Text style={styles(theme).dropdownText}>Perempuan</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Jabatan/Role Selection */}
+              <Text style={styles(theme).inputLabel}>Jabatan
+                <Text style={{ color: theme.errorColor }}>*</Text>
+              </Text>
+              <View style={[
+                styles(theme).inputContainer,
+                roleError ? { borderColor: theme.errorColor } : null
+              ]}>
+                <Icon name="briefcase" size={20} color={theme.textMuted} style={styles(theme).inputIcon} />
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  activeOpacity={0.7}
+                  onPress={() => setShowRoleOptions(!showRoleOptions)}
+                  disabled={loading}
+                >
+                  <Text style={{
+                    color: selectedRole ? theme.textMain : theme.textMuted,
+                    fontSize: 16,
+                    paddingVertical: 8,
+                  }}>
+                    {selectedRole ? selectedRole : loading ? 'Memuat jabatan...' : 'Pilih Jabatan'}
+                  </Text>
+                </TouchableOpacity>
+                <Icon name={showRoleOptions ? "chevron-up" : "chevron-down"} size={20} color={theme.textMuted} />
+              </View>
+              {roleError ? (<Animated.Text
+                style={[
+                  styles(theme).errorText,
+                  {
+                    opacity: errorAnim,
+                    transform: [
+                      {
+                        translateY: errorAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [10, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {roleError}
+              </Animated.Text>) : null}
+              {error ? <Text style={styles(theme).errorText}>{error}</Text> : null}
+              {showRoleOptions && !loading && (
+                <View style={styles(theme).dropdownBox}>
+                  {roles.map((role, idx) => (
+                    <TouchableOpacity
+                      key={role.RoleName + idx}
+                      style={styles(theme).dropdownOption}
+                      activeOpacity={0.6}
+                      onPress={() => {
+                        setSelectedRole(role.RoleName);
+                        setShowRoleOptions(false);
+                        setRoleError('');
+                      }}
+                    >
+                      <Text style={styles(theme).dropdownText}>{role.RoleName}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+
               {/* Phone Number Input */}
-              <View style={styles(theme).inputContainer}>
-                <Text style={styles(theme).inputIcon}>📱</Text>
+              <Text style={styles(theme).inputLabel}>Nomor Telepon
+                <Text style={{ color: theme.errorColor }}>*</Text>
+              </Text>
+              <View style={[
+                styles(theme).inputContainer,
+                phoneNumberError ? { borderColor: theme.errorColor } : null
+              ]}>
+                <Icon name="phone" size={20} color={theme.textMuted} style={styles(theme).inputIcon} />
                 <TextInput
                   style={styles(theme).textInput}
-                  placeholder="Nomor Telepon"
+                  placeholder="Masukkan Nomor Telepon"
                   placeholderTextColor={theme.textMuted}
                   value={phoneNumber}
-                  onChangeText={setPhoneNumber}
+                  onChangeText={text => {
+                    setPhoneNumber(text.replace(/[^0-9]/g, ''));
+                    setPhoneNumberError('');
+                  }}
                   keyboardType="phone-pad"
+                  maxLength={15}
                 />
               </View>
+              {phoneNumberError ? (<Animated.Text
+                style={[
+                  styles(theme).errorText,
+                  {
+                    opacity: errorAnim,
+                    transform: [
+                      {
+                        translateY: errorAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [10, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {phoneNumberError}
+              </Animated.Text>) : null}
+
               {/* Address Input */}
-              <View style={styles(theme).inputContainer}>
-                <Text style={styles(theme).inputIcon}>🏠</Text>
+              <Text style={styles(theme).inputLabel}>Alamat Lengkap
+                <Text style={{ color: theme.errorColor }}>*</Text>
+              </Text>
+              <View style={[
+                styles(theme).inputContainer,
+                addressError ? { borderColor: theme.errorColor } : null
+              ]}>
+                <Icon name="home" size={20} color={theme.textMuted} style={styles(theme).inputIcon} />
                 <TextInput
                   style={[styles(theme).textInput, styles(theme).addressInput]}
-                  placeholder="Alamat Lengkap"
+                  placeholder="Masukkan Alamat Lengkap"
                   placeholderTextColor={theme.textMuted}
                   value={address}
-                  onChangeText={setAddress}
+                  onChangeText={text => {
+                    setAddress(text);
+                    setAddressError('');
+                  }}
                   multiline={true}
                   numberOfLines={3}
-                  textAlignVertical="top"
                 />
               </View>
+              {addressError ? (<Animated.Text
+                style={[
+                  styles(theme).errorText,
+                  {
+                    opacity: errorAnim,
+                    transform: [
+                      {
+                        translateY: errorAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [10, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {addressError}
+              </Animated.Text>) : null}
+
+              {/* Signature Input */}
+              <Text style={styles(theme).inputLabel}>Tanda Tangan
+                <Text style={{ color: theme.errorColor }}>*</Text>
+              </Text>
+              <View style={styles(theme).signatureContainer}>
+                {showSignature ? (
+                  <SignatureCanvas
+                    onSave={img => {
+                      setSignatureImage(img);
+                      setShowSignature(false);
+                      console.log('signatureImage:', signatureImage);
+                    }}
+                    onCancel={() => setShowSignature(false)}
+                  />
+                ) : (
+                  <>
+                    <TouchableOpacity
+                      style={styles(theme).signatureButton}
+                      onPress={() => setShowSignature(true)}
+                    >
+                      <Icon name="pen" size={20} color={theme.primaryBlue} />
+                      <Text style={styles(theme).signatureButtonText}>
+                        {signatureImage ? 'Ubah Tanda Tangan' : 'Tambah Tanda Tangan'}
+                      </Text>
+                    </TouchableOpacity>
+                    
+                    {signatureImage && !showSignature && (
+                      <View style={{
+                        alignItems: 'center',
+                        marginTop: 8,
+                        marginBottom: 8,
+                      }}>
+                        <Text style={[styles(theme).inputLabel, { alignSelf: 'flex-start' }]}>Pratinjau</Text>
+                        <View
+                          style={{
+                            borderWidth: 1,
+                            borderColor: '#e0e0e0',
+                            borderRadius: 10,
+                            backgroundColor: '#fff',
+                            padding: 10,
+                            width: '100%',
+                            alignItems: 'center',
+                            shadowColor: '#000',
+                            shadowOffset: { width: 0, height: 2 },
+                            shadowOpacity: 0.06,
+                            shadowRadius: 6,
+                            elevation: 2,
+                          }}
+                        >
+                          <Image
+                            source={{ uri: 'file://' + signatureImage }}
+                            style={{
+                              width: '100%',
+                              height: 90,
+                              borderRadius: 6,
+                              resizeMode: 'contain',
+                            }}
+                          />
+                        </View>
+                      </View>
+                    )}
+                  </>
+                )}
+              </View>
+
               {/* Register Button */}
               <TouchableOpacity
                 style={[styles(theme).registerButton, isLoading && styles(theme).disabledButton]}
@@ -255,6 +703,7 @@ const RegisterScreen: React.FC = () => {
                   {isLoading ? 'Mendaftar...' : 'Daftar'}
                 </Text>
               </TouchableOpacity>
+
               {/* Login Link */}
               <View style={styles(theme).loginLinkContainer}>
                 <Text style={styles(theme).loginLinkText}>Sudah punya akun? </Text>
@@ -266,41 +715,6 @@ const RegisterScreen: React.FC = () => {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-      {/* Gender Selection Modal */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={showGenderModal}
-        onRequestClose={() => setShowGenderModal(false)}
-      >
-        <View style={styles(theme).modalOverlay}>
-          <View style={styles(theme).modalContent}>
-            <Text style={styles(theme).modalTitle}>Pilih Jenis Kelamin</Text>
-            <TouchableOpacity
-              style={styles(theme).genderOption}
-              onPress={() => selectGender('Laki-laki')}
-            >
-              <Text style={styles(theme).inputIcon}>👨</Text>
-              <Text style={styles(theme).genderOptionText}>Laki-laki</Text>
-              {gender === 'Laki-laki' && <Text style={styles(theme).checkIcon}>✓</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles(theme).genderOption}
-              onPress={() => selectGender('Perempuan')}
-            >
-              <Text style={styles(theme).inputIcon}>👩</Text>
-              <Text style={styles(theme).genderOptionText}>Perempuan</Text>
-              {gender === 'Perempuan' && <Text style={styles(theme).checkIcon}>✓</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles(theme).cancelButton}
-              onPress={() => setShowGenderModal(false)}
-            >
-              <Text style={styles(theme).cancelButtonText}>Batal</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 };
@@ -309,7 +723,7 @@ const styles = (theme: ColorScheme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.primaryBlue,
+      backgroundColor: '#1A2E6B',
     },
     keyboardAvoidingView: {
       flex: 1,
@@ -331,11 +745,7 @@ const styles = (theme: ColorScheme) =>
       padding: SPACING.sm,
       marginRight: SPACING.md,
     },
-    backIcon: {
-      fontSize: 24,
-      color: theme.white,
-      fontWeight: 'bold',
-    },
+    backIcon: {},
     headerTitle: {
       fontSize: 18,
       fontWeight: 'bold',
@@ -370,12 +780,24 @@ const styles = (theme: ColorScheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: theme.backgroundMain,
-      borderRadius: 12,
+      borderRadius: 16, 
       paddingHorizontal: SPACING.md,
       paddingVertical: SPACING.sm,
       marginBottom: SPACING.md,
       borderWidth: 1,
       borderColor: theme.borderColor,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+    inputLabel: {
+      fontSize: 15,
+      color: theme.textMain,
+      marginBottom: 2,
+      marginLeft: 18,
+      fontWeight: '500',
     },
     inputIcon: {
       marginRight: SPACING.sm,
@@ -385,7 +807,7 @@ const styles = (theme: ColorScheme) =>
       fontSize: 20,
     },
     dropdownIcon: {
-      fontSize: 16,
+      fontSize: 20,
       color: '#9CA3AF',
     },
     checkIcon: {
@@ -401,7 +823,7 @@ const styles = (theme: ColorScheme) =>
     },
     addressInput: {
       minHeight: 80,
-      textAlignVertical: 'top',
+      textAlignVertical: 'center',
     },
     eyeButton: {
       padding: SPACING.xs,
@@ -437,51 +859,62 @@ const styles = (theme: ColorScheme) =>
       color: theme.primaryBlue,
       fontWeight: '600',
     },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    modalContent: {
-      backgroundColor: theme.white,
+    dropdownBox: {
+      marginTop: -SPACING.sm,
+      marginBottom: SPACING.md,
+      backgroundColor: theme.backgroundMain,
       borderRadius: 16,
-      padding: SPACING.xl,
-      width: '80%',
-      maxWidth: 300,
+      borderWidth: 1,
+      borderColor: theme.borderColor,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 6,
+      elevation: 2,
+      zIndex: 10,
     },
-    modalTitle: {
-      fontSize: 18,
-      fontWeight: 'bold',
+    dropdownOption: {
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.borderColor,
+    },
+    dropdownText: {
+      fontSize: 16,
       color: theme.textMain,
-      textAlign: 'center',
-      marginBottom: SPACING.lg,
     },
-    genderOption: {
+    errorText: {
+      color: theme.errorColor,
+      marginTop: -12,
+      marginBottom: 16,
+      marginLeft: 18,
+      fontSize: 13,
+    },
+
+    signatureContainer: {
+      marginBottom: 16,
+    },
+    signatureLabel: {
+      fontSize: 16,
+      color: theme.textMain,
+      marginBottom: 8,
+      fontWeight: '600',
+    },
+    signatureButton: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: SPACING.md,
-      paddingHorizontal: SPACING.sm,
-      borderRadius: 8,
-      marginBottom: SPACING.sm,
+      borderWidth: 1,
+      borderColor: theme.primaryBlue,
+      borderRadius: 10,
+      padding: 12,
+      justifyContent: 'center',
+      backgroundColor: '#F3F4F6',
     },
-    genderOptionText: {
-      flex: 1,
+    signatureButtonText: {
+      color: theme.primaryBlue,
+      fontWeight: 'bold',
+      marginLeft: 8,
       fontSize: 16,
-      color: theme.textMain,
-      marginLeft: SPACING.sm,
-    },
-    cancelButton: {
-      backgroundColor: theme.textMuted,
-      borderRadius: 12,
-      paddingVertical: SPACING.sm,
-      alignItems: 'center',
-      marginTop: SPACING.md,
-    },
-    cancelButtonText: {
-      color: theme.white,
-      fontSize: 16,
-      fontWeight: '500',
     },
   });
 

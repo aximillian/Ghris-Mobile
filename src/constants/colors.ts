@@ -10,6 +10,7 @@ export const COLORS = {
   backgroundMain: '#F5F5F5',
   backgroundCard: '#FFFFFF',
   borderColor: '#E0E0E0',
+  errorColor: '#FF3D00',
   opacity: { low: 0.3, medium: 0.6, high: 0.9 },
 };
 
@@ -25,6 +26,7 @@ export const DARK_COLORS: typeof COLORS = {
   backgroundMain: '#1A1A1A',
   backgroundCard: '#2D2D2D',
   borderColor: '#404040',
+  errorColor: '#FF3D00',
   opacity: { low: 0.3, medium: 0.6, high: 0.9 },
 };
 

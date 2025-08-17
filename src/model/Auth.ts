@@ -1,6 +1,7 @@
 export interface LoginRequest {
   UserEmail: string;
   UserPassword: string;
+  rememberMe: boolean;
 }
 
 export interface LoginResponse {
@@ -16,7 +17,8 @@ export interface RegisterRequest {
   UserProfilePath: string | null;
   UserPhoneNo: string;
   UserAddress: string;
-  UserGender: boolean;
+  UserGender: number;
+  RoleName: string;
 }
 
 export interface RegisterResponse {
