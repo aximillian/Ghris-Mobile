@@ -72,9 +72,13 @@ package-lock.json
 # Environment files
 .env
 .env.*
+!.env.example
 
 # Temporary files created by Metro to check the health of the file watcher
 .metro-health-check*
 
 # testing
 /coverage
+
+# Claude Code
+.claude/

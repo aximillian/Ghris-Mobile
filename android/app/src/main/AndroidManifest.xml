@@ -2,6 +2,7 @@
           xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
@@ -30,6 +31,28 @@
       android:roundIcon="@mipmap/ic_launcher_round"
       android:allowBackup="false"
       android:theme="@style/AppTheme">
+
+      <!-- Channel default untuk notifikasi FCM saat app di background/quit -->
+      <meta-data
+        android:name="com.google.firebase.messaging.default_notification_channel_id"
+        android:value="ghris-default"
+        tools:replace="android:value" />
+
+      <!--
+        react-native-push-notification dan @react-native-firebase/messaging
+        sama-sama mendaftarkan FirebaseMessagingService. Deklarasi eksplisit di
+        manifest app ini memastikan service Firebase yang memproses pesan FCM
+        (sehingga onMessage & setBackgroundMessageHandler terpicu), sementara
+        react-native-push-notification hanya dipakai untuk menampilkan notifikasi.
+      -->
+      <service
+        android:name="io.invertase.firebase.messaging.ReactNativeFirebaseMessagingService"
+        android:exported="false">
+        <intent-filter android:priority="1">
+          <action android:name="com.google.firebase.MESSAGING_EVENT" />
+        </intent-filter>
+      </service>
+
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"

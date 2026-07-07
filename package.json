@@ -13,6 +13,8 @@
     "@react-native-community/checkbox": "^0.5.20",
     "@react-native-community/datetimepicker": "^8.2.0",
     "@react-native-community/push-notification-ios": "^1.11.0",
+    "@react-native-firebase/app": "^20.5.0",
+    "@react-native-firebase/messaging": "^20.5.0",
     "@react-native-picker/picker": "^2.11.1",
     "@react-navigation/bottom-tabs": "^6.6.1",
     "@react-navigation/native": "^6.1.18",
@@ -61,17 +63,9 @@
     "@react-native/eslint-config": "0.73.2",
     "@react-native/gradle-plugin": "^0.73.5",
     "@react-native/metro-config": "0.73.3",
-    "@react-native/typescript-config": "0.73.1",
-    "@types/base-64": "^1.0.2",
-    "@types/react": "^18.2.6",
-    "@types/react-native-dotenv": "^0.2.2",
-    "@types/react-native-push-notification": "^8.1.4",
-    "@types/react-native-signature-capture": "^0.4.8",
-    "@types/react-native-vector-icons": "^6.4.18",
     "eslint": "^8.19.0",
     "prettier": "2.8.8",
-    "reactotron-react-native": "^5.1.14",
-    "typescript": "5.0.4"
+    "reactotron-react-native": "^5.1.14"
   },
   "engines": {
     "node": ">=18"
