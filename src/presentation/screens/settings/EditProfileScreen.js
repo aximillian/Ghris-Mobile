@@ -39,14 +39,20 @@ const EditProfileScreen = () => {
   const [name, setName] = useState('');
   const [phoneNo, setPhoneNo] = useState('');
   const [address, setAddress] = useState('');
-  const [gender, setGender] = useState(true);
   const [email, setEmail] = useState('');
   const [roleName, setRoleName] = useState('');
   const [profilePhoto, setProfilePhoto] = useState(null);
   const [photoUri, setPhotoUri] = useState(null);
+  const [jobTitle, setJobTitle] = useState(null);
+  const [client, setClient] = useState(null);
+  const [skills, setSkills] = useState([]);
 
   const updateUserUseCase = useMemo(
     () => diContainer.get('UpdateUserUseCase'),
+    [],
+  );
+  const getMyProfileUseCase = useMemo(
+    () => diContainer.get('GetMyProfileUseCase'),
     [],
   );
 
@@ -54,20 +60,38 @@ const EditProfileScreen = () => {
     loadUserData();
   }, []);
 
+  const applyUser = user => {
+    setUserId(user.id || '');
+    setName(user.name || '');
+    setPhoneNo(user.phone || '');
+    setEmail(user.email || '');
+    setRoleName(user.roleName || '');
+    setProfilePhoto(user.profilePhoto || null);
+    setAddress(user.address || '');
+    setJobTitle(user.jobTitle || null);
+    setClient(user.client || null);
+    setSkills(user.skills || []);
+  };
+
   const loadUserData = async () => {
     try {
       setIsLoading(true);
-      const userData = await AsyncStorage.getItem(STORAGE_KEYS.USER_DATA);
-      if (userData) {
-        const user = JSON.parse(userData);
-        setUserId(user.id || '');
-        setName(user.name || '');
-        setPhoneNo(user.phone || '');
-        setEmail(user.email || '');
-        setRoleName(user.roleName || '');
-        setProfilePhoto(user.profilePhoto || null);
-        setAddress(user.address || '');
-        setGender(user.gender !== undefined ? Boolean(user.gender) : true);
+      // Render cepat dari cache dulu, lalu refresh dari server untuk
+      // dapatkan jobTitle/client/skills terbaru.
+      const cached = await AsyncStorage.getItem(STORAGE_KEYS.USER_DATA);
+      const hasCache = !!cached;
+      if (cached) {
+        applyUser(JSON.parse(cached));
+      }
+
+      try {
+        const fresh = await getMyProfileUseCase.execute();
+        applyUser(fresh);
+      } catch (fetchError) {
+        Logger.error('❌ Failed to refresh profile from server:', fetchError);
+        if (!hasCache) {
+          throw fetchError;
+        }
       }
     } catch (error) {
       Logger.error('❌ Failed to load user data:', error);
@@ -139,7 +163,7 @@ const EditProfileScreen = () => {
         photoFile = {uri: photoUri, type: `image/${fileType}`, name: fileName};
       }
 
-      const updateData = {userId, name: name.trim(), gender};
+      const updateData = {userId, name: name.trim()};
       if (phoneNo.trim()) updateData.phoneNo = phoneNo.trim();
       if (address.trim()) updateData.address = address.trim();
       if (photoFile) updateData.profilePhoto = photoFile;
@@ -251,7 +275,53 @@ const EditProfileScreen = () => {
                 <Text style={s.infoValue}>{roleName || '-'}</Text>
               </View>
             </View>
+
+            {roleName === 'Tenaga Kerja' && jobTitle && (
+              <>
+                <View style={s.cardDivider} />
+                <View style={s.infoRow}>
+                  <View style={s.infoIconBox}>
+                    <Icon name="briefcase-outline" size={18} color={theme.primaryBlue} />
+                  </View>
+                  <View style={s.infoText}>
+                    <Text style={s.infoLabel}>Job Title</Text>
+                    <Text style={s.infoValue}>{jobTitle}</Text>
+                  </View>
+                </View>
+              </>
+            )}
+
+            {roleName === 'Lead' && client && (
+              <>
+                <View style={s.cardDivider} />
+                <View style={s.infoRow}>
+                  <View style={s.infoIconBox}>
+                    <Icon name="domain" size={18} color={theme.primaryBlue} />
+                  </View>
+                  <View style={s.infoText}>
+                    <Text style={s.infoLabel}>Company</Text>
+                    <Text style={s.infoValue}>
+                      {client.name}
+                      {client.location ? ` · ${client.location}` : ''}
+                    </Text>
+                  </View>
+                </View>
+              </>
+            )}
           </View>
+
+          {roleName === 'Tenaga Kerja' && skills.length > 0 && (
+            <>
+              <Text style={s.sectionTitle}>Skills</Text>
+              <View style={s.skillsWrap}>
+                {skills.map(skill => (
+                  <View key={skill} style={s.skillChip}>
+                    <Text style={s.skillChipText}>{skill}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
 
           {/* Editable Fields */}
           <Text style={s.sectionTitle}>Personal Information</Text>
@@ -310,38 +380,6 @@ const EditProfileScreen = () => {
                 />
               </View>
             </View>
-          </View>
-
-          {/* Gender */}
-          <Text style={s.sectionTitle}>Gender</Text>
-          <View style={s.genderRow}>
-            <TouchableOpacity
-              style={[s.genderBtn, gender && s.genderBtnActive]}
-              onPress={() => setGender(true)}
-              activeOpacity={0.8}>
-              <Icon
-                name="gender-male"
-                size={22}
-                color={gender ? theme.white : theme.primaryBlue}
-              />
-              <Text style={[s.genderLabel, gender && s.genderLabelActive]}>
-                Male
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[s.genderBtn, !gender && s.genderBtnActive]}
-              onPress={() => setGender(false)}
-              activeOpacity={0.8}>
-              <Icon
-                name="gender-female"
-                size={22}
-                color={!gender ? theme.white : theme.primaryBlue}
-              />
-              <Text style={[s.genderLabel, !gender && s.genderLabelActive]}>
-                Female
-              </Text>
-            </TouchableOpacity>
           </View>
 
           {/* Save Button */}
@@ -522,6 +560,25 @@ const styles = theme =>
       fontWeight: TYPOGRAPHY.fontWeight.semibold,
       color: theme.text,
     },
+    // Skills
+    skillsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.sm,
+      marginHorizontal: SPACING.lg,
+      marginBottom: SPACING.lg,
+    },
+    skillChip: {
+      backgroundColor: theme.lightBlue,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: 6,
+      borderRadius: 20,
+    },
+    skillChipText: {
+      fontSize: TYPOGRAPHY.fontSize.sm,
+      fontWeight: TYPOGRAPHY.fontWeight.semibold,
+      color: theme.primaryBlue,
+    },
     // Section title
     sectionTitle: {
       fontSize: TYPOGRAPHY.fontSize.sm,
@@ -565,37 +622,6 @@ const styles = theme =>
     },
     required: {
       color: theme.errorColor,
-    },
-    // Gender
-    genderRow: {
-      flexDirection: 'row',
-      gap: SPACING.md,
-      marginHorizontal: SPACING.lg,
-      marginBottom: SPACING.xl,
-    },
-    genderBtn: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: SPACING.sm,
-      paddingVertical: SPACING.md,
-      borderRadius: 12,
-      borderWidth: 1.5,
-      borderColor: theme.border,
-      backgroundColor: theme.white,
-    },
-    genderBtnActive: {
-      backgroundColor: theme.primaryBlue,
-      borderColor: theme.primaryBlue,
-    },
-    genderLabel: {
-      fontSize: TYPOGRAPHY.fontSize.md,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold,
-      color: theme.primaryBlue,
-    },
-    genderLabelActive: {
-      color: theme.white,
     },
     // Save button
     saveBtn: {

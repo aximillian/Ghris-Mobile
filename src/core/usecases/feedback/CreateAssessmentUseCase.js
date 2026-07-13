@@ -1,25 +1,43 @@
+const SCORE_FIELDS = [
+  'scoreTargetSuitability',
+  'scoreReliability',
+  'scoreDocumentationQuality',
+  'scoreResponseSpeed',
+  'scoreDeadlineAccuracy',
+  'scoreEmergencyHandling',
+  'scoreCommunicationClarity',
+  'scoreInitiative',
+  'scoreAttitudeEthics',
+];
+
 export class CreateAssessmentUseCase {
   constructor(feedbackRepository) {
     this.feedbackRepository = feedbackRepository;
   }
 
   async execute(request) {
-    // Validation
-    if (
-      !request.userId ||
-      !request.projectId ||
-      !request.title ||
-      !request.notes
-    ) {
+    if (!request.userId || !request.projectId || !request.periodStart) {
       throw new Error('All fields are required');
     }
 
-    if (request.title.trim().length < 3) {
-      throw new Error('Title must be at least 3 characters');
+    for (const field of SCORE_FIELDS) {
+      const value = request[field];
+      if (!Number.isInteger(value) || value < 1 || value > 5) {
+        throw new Error('All scores must be rated between 1 and 5');
+      }
     }
 
-    if (request.notes.trim().length < 10) {
-      throw new Error('Notes must be at least 10 characters');
+    if (!['yes', 'no', 'needs_evaluation'].includes(request.recommendation)) {
+      throw new Error('Recommendation is required');
+    }
+
+    if (
+      !request.mainStrengths ||
+      !request.mainStrengths.trim() ||
+      !request.improvementAreas ||
+      !request.improvementAreas.trim()
+    ) {
+      throw new Error('Main strengths and improvement areas are required');
     }
 
     return await this.feedbackRepository.createAssessment(request);

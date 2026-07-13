@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   actionButton: {
-    backgroundColor: '#264295',
+    backgroundColor: COLORS.primaryBlue,
     borderRadius: 16,
     paddingVertical: 8,
     paddingHorizontal: 18,

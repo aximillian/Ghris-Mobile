@@ -8,6 +8,7 @@ import {LeaveModule} from './modules/LeaveModule';
 import {ReimbursementModule} from './modules/ReimbursementModule';
 import {FeedbackModule} from './modules/FeedbackModule';
 import {DashboardModule} from './modules/DashboardModule';
+import {DocumentModule} from './modules/DocumentModule';
 
 export class Container {
   services = new Map();
@@ -76,6 +77,7 @@ LeaveModule.register(container);
 ReimbursementModule.register(container);
 FeedbackModule.register(container);
 DashboardModule.register(container);
+DocumentModule.register(container);
 
 Logger.info('✅ DI Container initialized successfully');
 

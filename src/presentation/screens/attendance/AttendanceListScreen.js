@@ -242,7 +242,7 @@ const AttendanceListScreen = () => {
                       <Icon
                         name="check-circle"
                         size={32}
-                        color={theme.success || '#10b981'}
+                        color={theme.success}
                       />
                     </View>
                     <View>

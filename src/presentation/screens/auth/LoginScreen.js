@@ -70,7 +70,7 @@ const LoginScreen = () => {
 
   return (
     <SafeAreaView style={s.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#1A2E6B" />
+      <StatusBar barStyle="light-content" backgroundColor={theme.darkBlue} />
       <KeyboardAvoidingView
         style={s.keyboardAvoidingView}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -172,7 +172,7 @@ const LoginScreen = () => {
             <TouchableOpacity
               style={s.registerButton}
               onPress={() => navigation.navigate('Register')}>
-              <Icon name="account-plus" size={20} color="#264295" />
+              <Icon name="account-plus" size={20} color={theme.primaryBlue} />
               <Text style={s.registerButtonText}>Create New Account</Text>
             </TouchableOpacity>
 
@@ -241,7 +241,7 @@ const styles = theme =>
     title: {
       fontSize: 24,
       fontWeight: 'bold',
-      color: '#1A2E6B',
+      color: theme.darkBlue,
       marginBottom: 8,
     },
     subtitle: {
@@ -361,12 +361,12 @@ const styles = theme =>
     footer: {
       textAlign: 'center',
       fontSize: 12,
-      color: '#999',
+      color: theme.textMuted,
       marginTop: 24,
       lineHeight: 18,
     },
     footerLink: {
-      color: '#264295',
+      color: theme.primaryBlue,
       fontWeight: '600',
     },
   });

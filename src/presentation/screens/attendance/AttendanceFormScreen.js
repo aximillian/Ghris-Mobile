@@ -586,7 +586,7 @@ const AttendanceFormScreen = () => {
               <Icon
                 name="close-circle"
                 size={20}
-                color={theme.danger || '#ef4444'}
+                color={theme.error}
               />
             </TouchableOpacity>
           </View>
@@ -669,7 +669,7 @@ const styles = theme =>
       marginBottom: SPACING.xs,
     },
     required: {
-      color: '#FF0000',
+      color: theme.error,
       fontWeight: 'bold',
     },
     helperText: {
@@ -732,7 +732,7 @@ const styles = theme =>
       flexDirection: 'row',
       alignItems: 'center',
       borderWidth: 1,
-      borderColor: theme.success || '#10b981',
+      borderColor: theme.success,
     },
     photoThumbnail: {
       width: 60,

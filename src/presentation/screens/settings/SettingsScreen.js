@@ -6,7 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Modal,
+  Image,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -16,9 +16,11 @@ import {useThemeMode} from '../../theme/ThemeContext';
 import {SPACING} from '../../theme/spacing';
 import {TYPOGRAPHY} from '../../theme/typography';
 import {STORAGE_KEYS} from '../../../shared/constants/AppConstants';
+import {API_CONFIG} from '../../../shared/constants/ApiConstants';
 import {diContainer} from '../../../di/container';
 import {useSnackbar} from '../../hooks/useSnackbar';
 import Snackbar from '../../components/common/Snackbar';
+import {Logger} from '../../../infrastructure/logger/Logger';
 
 const SettingsScreen = () => {
   const theme = useAppTheme();
@@ -28,10 +30,12 @@ const SettingsScreen = () => {
   const snackbar = useSnackbar();
   const [userData, setUserData] = useState(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [modalContent, setModalContent] = useState({title: '', content: ''});
 
   const logoutUseCase = useMemo(() => diContainer.get('LogoutUseCase'), []);
+  const getMyProfileUseCase = useMemo(
+    () => diContainer.get('GetMyProfileUseCase'),
+    [],
+  );
 
   useEffect(() => {
     loadUserData();
@@ -53,6 +57,19 @@ const SettingsScreen = () => {
     } catch (error) {
       console.error('Failed to load user data:', error);
     }
+
+    try {
+      const fresh = await getMyProfileUseCase.execute();
+      setUserData(fresh);
+    } catch (error) {
+      Logger.error('❌ Failed to refresh profile from server:', error);
+    }
+  };
+
+  const getImageUrl = path => {
+    if (!path) return null;
+    if (path.startsWith('http')) return path;
+    return `${API_CONFIG.baseUrl}${path}`;
   };
 
   const handleLogout = async () => {
@@ -75,83 +92,6 @@ const SettingsScreen = () => {
       console.error('Logout error:', error);
       snackbar.showError('Failed to logout. Please try again.');
     }
-  };
-
-  const showPrivacyPolicy = () => {
-    setModalContent({
-      title: 'Privacy Policy',
-      content: `Your privacy is important to us. This Privacy Policy explains how we collect, use, and protect your information when you use our application.
-
-1. Information We Collect
-- Personal information (name, email, etc.) provided during registration or use.
-- Usage data (app activity, device information, log data).
-- Location data (if you grant permission).
-
-2. How We Use Your Information
-- To provide and improve app features.
-- To communicate important updates or information.
-- For analytics and troubleshooting.
-
-3. Data Sharing
-- We do not sell or rent your personal data.
-- Data may be shared with trusted third parties only for app functionality (e.g., analytics, authentication), and always with appropriate safeguards.
-
-4. User Rights
-- You may request access, correction, or deletion of your personal data by contacting us.
-
-5. Data Security
-- We implement security measures to protect your data from unauthorized access.
-
-6. Changes to This Policy
-- We may update this policy. Changes will be notified in-app or via email.
-
-7. Contact Us
-If you have questions about this Privacy Policy, contact us at: bryanmaximillian1@gmail.com`,
-    });
-    setModalVisible(true);
-  };
-
-  const showTermsOfService = () => {
-    setModalContent({
-      title: 'Terms of Service',
-      content: `Welcome to our application. By using this app, you agree to comply with and be bound by the following terms and conditions.
-
-1. Acceptance of Terms
-By accessing and using this application, you accept and agree to be bound by the terms and provision of this agreement.
-
-2. Use License
-Permission is granted to temporarily use this application for personal, non-commercial transitory viewing only.
-
-3. User Responsibilities
-- You are responsible for maintaining the confidentiality of your account credentials.
-- You agree not to use the app for any unlawful purpose.
-- You agree not to attempt to gain unauthorized access to any systems or data.
-
-4. Prohibited Activities
-You may not:
-- Modify, copy, or distribute the app without authorization.
-- Attempt to reverse engineer or decompile the application.
-- Use the app in any way that could damage or impair the service.
-
-5. Intellectual Property
-All content, features, and functionality are owned by us and are protected by international copyright, trademark, and other intellectual property laws.
-
-6. Limitation of Liability
-We shall not be liable for any indirect, incidental, special, consequential, or punitive damages resulting from your use of the application.
-
-7. Service Modifications
-We reserve the right to modify or discontinue the service at any time without notice.
-
-8. Termination
-We may terminate or suspend your account and access to the service immediately, without prior notice, for any breach of these Terms.
-
-9. Governing Law
-These terms shall be governed by and construed in accordance with applicable laws.
-
-10. Contact Us
-If you have questions about these Terms of Service, contact us at: bryanmaximillian1@gmail.com`,
-    });
-    setModalVisible(true);
   };
 
   const SettingItem = ({icon, title, subtitle, onPress, rightElement}) => (
@@ -189,7 +129,14 @@ If you have questions about these Terms of Service, contact us at: bryanmaximill
     <ScrollView style={s.container}>
       {/* Profile Section */}
       <View style={s.profileSection}>
-        <Icon name="account-circle" size={80} color={theme.primaryBlue} />
+        {userData?.profilePhoto ? (
+          <Image
+            source={{uri: getImageUrl(userData.profilePhoto)}}
+            style={s.avatarImage}
+          />
+        ) : (
+          <Icon name="account-circle" size={80} color={theme.primaryBlue} />
+        )}
         <Text style={s.userName}>{userData?.name || 'User'}</Text>
         <Text style={s.userEmail}>{userData?.email || ''}</Text>
         <View style={s.roleBadge}>
@@ -198,12 +145,27 @@ If you have questions about these Terms of Service, contact us at: bryanmaximill
             {userData?.roleName || 'Lead'}
           </Text>
         </View>
+        {userData?.jobTitle && (
+          <Text style={s.userMeta}>{userData.jobTitle}</Text>
+        )}
+        {userData?.client?.name && (
+          <Text style={s.userMeta}>{userData.client.name}</Text>
+        )}
       </View>
 
       {/* Account Settings */}
       <View style={s.section}>
         <Text style={s.sectionTitle}>Account</Text>
         <View style={s.settingGroup}>
+          {userData?.roleName === 'Tenaga Kerja' && (
+            <SettingItem
+              icon="file-document-outline"
+              title="My Documents"
+              subtitle="View your active documents"
+              onPress={() => navigation.navigate('MyDocuments')}
+            />
+          )}
+
           <SettingItem
             icon="account-edit"
             title="Edit Profile"
@@ -244,19 +206,6 @@ If you have questions about these Terms of Service, contact us at: bryanmaximill
       <View style={s.section}>
         <Text style={s.sectionTitle}>About</Text>
         <View style={s.settingGroup}>
-
-          <SettingItem
-            icon="file-document"
-            title="Privacy Policy"
-            onPress={showPrivacyPolicy}
-          />
-
-          <SettingItem
-            icon="shield-check"
-            title="Terms of Service"
-            onPress={showTermsOfService}
-          />
-
           <SettingItem
             icon="information"
             title="About App"
@@ -275,38 +224,6 @@ If you have questions about these Terms of Service, contact us at: bryanmaximill
           <Text style={s.logoutText}>Logout</Text>
         </TouchableOpacity>
       </View>
-
-      {/* Modal for Privacy Policy and Terms of Service */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={modalVisible}
-        onRequestClose={() => setModalVisible(false)}>
-        <View style={s.modalContainer}>
-          <View style={s.modalContent}>
-            <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>{modalContent.title}</Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Icon name="close" size={24} color={theme.textPrimary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView
-              style={s.modalBody}
-              showsVerticalScrollIndicator={true}>
-              <Text style={s.modalText}>
-                {modalContent.content}
-              </Text>
-            </ScrollView>
-            <View style={s.modalFooter}>
-              <TouchableOpacity
-                style={s.modalButton}
-                onPress={() => setModalVisible(false)}>
-                <Text style={s.modalButtonText}>Close</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       <Snackbar {...snackbar} />
     </ScrollView>
@@ -346,6 +263,16 @@ const styles = theme =>
       ...TYPOGRAPHY.body,
       color: theme.textSecondary,
       marginTop: SPACING.xs,
+    },
+    userMeta: {
+      ...TYPOGRAPHY.caption,
+      color: theme.textSecondary,
+      marginTop: SPACING.xs,
+    },
+    avatarImage: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
     },
     roleBadge: {
       flexDirection: 'row',
@@ -421,63 +348,6 @@ const styles = theme =>
     logoutText: {
       ...TYPOGRAPHY.body,
       color: theme.error,
-      fontWeight: '600',
-    },
-    modalContainer: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    },
-    modalContent: {
-      backgroundColor: theme.white,
-      borderRadius: 12,
-      width: '90%',
-      maxHeight: '80%',
-      elevation: 5,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.25,
-      shadowRadius: 4,
-    },
-    modalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: SPACING.lg,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
-    },
-    modalTitle: {
-      ...TYPOGRAPHY.h3,
-      color: theme.textPrimary,
-      fontWeight: '600',
-      flex: 1,
-    },
-    modalBody: {
-      padding: SPACING.lg,
-      flexGrow: 1,
-    },
-    modalText: {
-      ...TYPOGRAPHY.body,
-      color: theme.text,
-      lineHeight: 24,
-      paddingBottom: SPACING.xl,
-    },
-    modalFooter: {
-      padding: SPACING.lg,
-      borderTopWidth: 1,
-      borderTopColor: theme.border,
-    },
-    modalButton: {
-      backgroundColor: theme.primaryBlue,
-      padding: SPACING.md,
-      borderRadius: 8,
-      alignItems: 'center',
-    },
-    modalButtonText: {
-      ...TYPOGRAPHY.body,
-      color: theme.white,
       fontWeight: '600',
     },
   });

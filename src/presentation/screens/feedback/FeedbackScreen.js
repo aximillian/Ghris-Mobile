@@ -22,6 +22,79 @@ import {useAppTheme} from '../../theme/useAppTheme';
 import {SPACING} from '../../theme/spacing';
 import {TYPOGRAPHY} from '../../theme/typography';
 import {diContainer} from '../../../di/container';
+import {CustomDatePicker} from '../../components/common/CustomDatePicker';
+
+const QUALITY_ITEMS = [
+  {
+    key: 'scoreTargetSuitability',
+    label: 'Kesesuaian Target',
+    desc: 'Hasil pekerjaan atau perbaikan sistem yang dilakukan sudah sesuai dengan spesifikasi dan kebutuhan Anda.',
+  },
+  {
+    key: 'scoreReliability',
+    label: 'Keandalan (Minimal Error)',
+    desc: 'Sistem atau perangkat yang diperbaiki bekerja dengan stabil dan jarang mengalami masalah berulang.',
+  },
+  {
+    key: 'scoreDocumentationQuality',
+    label: 'Kerapian Dokumentasi',
+    desc: 'Laporan kerja, panduan, atau pencatatan masalah dibuat secara rapi dan mudah dipahami.',
+  },
+];
+
+const RESPONSIVENESS_ITEMS = [
+  {
+    key: 'scoreResponseSpeed',
+    label: 'Kecepatan Respons',
+    desc: 'Tim IT merespons pesan, telepon, atau tiket kendala Anda dalam waktu yang cepat.',
+  },
+  {
+    key: 'scoreDeadlineAccuracy',
+    label: 'Ketepatan Deadline',
+    desc: 'Tugas, proyek, atau perbaikan diselesaikan tepat waktu sesuai dengan jadwal yang dijanjikan.',
+  },
+  {
+    key: 'scoreEmergencyHandling',
+    label: 'Penanganan Darurat',
+    desc: 'Kecepatan dan kesiapan tim IT dalam menangani masalah kritis/darurat yang mengganggu operasional.',
+  },
+];
+
+const SOFT_SKILL_ITEMS = [
+  {
+    key: 'scoreCommunicationClarity',
+    label: 'Kejelasan Komunikasi',
+    desc: 'Tim IT menyampaikan informasi teknis dengan bahasa yang sopan dan mudah dipahami orang awam.',
+  },
+  {
+    key: 'scoreInitiative',
+    label: 'Inisiatif & Proaktif',
+    desc: 'Tim IT rajin memberikan pembaruan (update) status kerja tanpa harus terus-menerus ditanya.',
+  },
+  {
+    key: 'scoreAttitudeEthics',
+    label: 'Sikap & Etika',
+    desc: 'Sikap kerja yang ditunjukkan profesional, ramah, dan membantu selama proses kerja sama.',
+  },
+];
+
+const RECOMMENDATION_OPTIONS = [
+  {value: 'yes', label: 'Ya'},
+  {value: 'no', label: 'Tidak'},
+  {value: 'needs_evaluation', label: 'Butuh Evaluasi'},
+];
+
+const EMPTY_SCORES = {
+  scoreTargetSuitability: 0,
+  scoreReliability: 0,
+  scoreDocumentationQuality: 0,
+  scoreResponseSpeed: 0,
+  scoreDeadlineAccuracy: 0,
+  scoreEmergencyHandling: 0,
+  scoreCommunicationClarity: 0,
+  scoreInitiative: 0,
+  scoreAttitudeEthics: 0,
+};
 
 const FeedbackScreen = () => {
   const theme = useAppTheme();
@@ -35,14 +108,14 @@ const FeedbackScreen = () => {
   const [selectedMember, setSelectedMember] = useState(null);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [showAssessmentTypeDropdown, setShowAssessmentTypeDropdown] =
-    useState(false);
 
   // Form fields
-  const [assessmentType, setAssessmentType] = useState('assessment');
-  const [title, setTitle] = useState('');
-  const [notes, setNotes] = useState('');
-  const [assessmentPeriod, setAssessmentPeriod] = useState('');
+  const [periodStartDate, setPeriodStartDate] = useState(new Date());
+  const [showPeriodDatePicker, setShowPeriodDatePicker] = useState(false);
+  const [scores, setScores] = useState(EMPTY_SCORES);
+  const [recommendation, setRecommendation] = useState('');
+  const [mainStrengths, setMainStrengths] = useState('');
+  const [improvementAreas, setImprovementAreas] = useState('');
 
   const getTeamMembersUseCase = useMemo(
     () => diContainer.get('GetTeamMembersUseCase'),
@@ -85,14 +158,19 @@ const FeedbackScreen = () => {
     setRefreshing(false);
   };
 
+  const resetFormFields = () => {
+    setPeriodStartDate(new Date());
+    setShowPeriodDatePicker(false);
+    setScores(EMPTY_SCORES);
+    setRecommendation('');
+    setMainStrengths('');
+    setImprovementAreas('');
+  };
+
   const openAssessmentModal = (member, projectId) => {
     setSelectedMember(member);
     setSelectedProjectId(projectId);
-    setAssessmentType('assessment');
-    setShowAssessmentTypeDropdown(false);
-    setTitle('');
-    setNotes('');
-    setAssessmentPeriod('');
+    resetFormFields();
     setModalVisible(true);
   };
 
@@ -100,18 +178,37 @@ const FeedbackScreen = () => {
     setModalVisible(false);
     setSelectedMember(null);
     setSelectedProjectId('');
-    setAssessmentType('assessment');
-    setShowAssessmentTypeDropdown(false);
-    setTitle('');
-    setNotes('');
-    setAssessmentPeriod('');
+    resetFormFields();
+  };
+
+  const formatDateForAPI = date => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const formatDateForDisplay = date => {
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}/${month}/${year}`;
   };
 
   const handleSubmitAssessment = async () => {
     if (!selectedMember || !selectedProjectId) return;
 
-    if (!title.trim() || !notes.trim() || !assessmentPeriod.trim()) {
-      show({type: 'info', variant: 'warning', title: 'Required', message: 'Please complete all required fields.'});
+    const allScored = Object.values(scores).every(value => value >= 1 && value <= 5);
+    if (!allScored) {
+      show({type: 'info', variant: 'warning', title: 'Required', message: 'Please rate all criteria (1-5).'});
+      return;
+    }
+    if (!recommendation) {
+      show({type: 'info', variant: 'warning', title: 'Required', message: 'Please select a recommendation.'});
+      return;
+    }
+    if (!mainStrengths.trim() || !improvementAreas.trim()) {
+      show({type: 'info', variant: 'warning', title: 'Required', message: 'Please fill in main strengths and improvement areas.'});
       return;
     }
 
@@ -120,10 +217,11 @@ const FeedbackScreen = () => {
       await createAssessmentUseCase.execute({
         userId: selectedMember.UserId,
         projectId: selectedProjectId,
-        assessmentType: assessmentType,
-        assessmentPeriod: assessmentPeriod.trim(),
-        title: title.trim(),
-        notes: notes.trim(),
+        periodStart: formatDateForAPI(periodStartDate),
+        ...scores,
+        recommendation,
+        mainStrengths: mainStrengths.trim(),
+        improvementAreas: improvementAreas.trim(),
       });
 
       closeModal();
@@ -134,6 +232,40 @@ const FeedbackScreen = () => {
       setSubmitting(false);
     }
   };
+
+  const renderScoreItem = item => (
+    <View key={item.key} style={s.scoreItem}>
+      <Text style={s.scoreItemLabel}>{item.label}</Text>
+      <Text style={s.scoreItemDesc}>{item.desc}</Text>
+      <View style={s.scoreOptions}>
+        {[1, 2, 3, 4, 5].map(value => (
+          <TouchableOpacity
+            key={value}
+            style={[
+              s.scoreOption,
+              scores[item.key] === value && s.scoreOptionSelected,
+            ]}
+            onPress={() => setScores(prev => ({...prev, [item.key]: value}))}
+            disabled={submitting}>
+            <Text
+              style={[
+                s.scoreOptionText,
+                scores[item.key] === value && s.scoreOptionTextSelected,
+              ]}>
+              {value}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+
+  const renderScoreCategory = (categoryTitle, items) => (
+    <View style={s.scoreCategory}>
+      <Text style={s.scoreCategoryTitle}>{categoryTitle}</Text>
+      {items.map(renderScoreItem)}
+    </View>
+  );
 
   const renderMemberCard = (member, projectId) => (
     <View key={member.UserId} style={s.memberCard}>
@@ -245,7 +377,7 @@ const FeedbackScreen = () => {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Create Feedback</Text>
+              <Text style={s.modalTitle}>Employee Assessment</Text>
               <TouchableOpacity onPress={closeModal}>
                 <Icon name="close" size={24} color={theme.text} />
               </TouchableOpacity>
@@ -273,161 +405,80 @@ const FeedbackScreen = () => {
 
               <View style={s.inputContainer}>
                 <Text style={s.label}>
-                  Assessment Type <Text style={s.required}>*</Text>
+                  Periode Penilaian <Text style={s.required}>*</Text>
                 </Text>
-                <View style={s.dropdownContainer}>
-                  <TouchableOpacity
-                    style={s.dropdown}
-                    onPress={() =>
-                      setShowAssessmentTypeDropdown(!showAssessmentTypeDropdown)
-                    }
-                    disabled={submitting}>
-                    <Text style={s.dropdownText}>
-                      {assessmentType === 'complaint'
-                        ? 'Complaint'
-                        : assessmentType === 'assessment'
-                          ? 'Assessment'
-                          : 'Suggestion'}
-                    </Text>
-                    <Icon
-                      name={
-                        showAssessmentTypeDropdown
-                          ? 'chevron-up'
-                          : 'chevron-down'
-                      }
-                      size={20}
-                      color={theme.textMuted}
-                    />
-                  </TouchableOpacity>
+                <TouchableOpacity
+                  style={s.dropdown}
+                  onPress={() => setShowPeriodDatePicker(true)}
+                  disabled={submitting}>
+                  <Text style={s.dropdownText}>
+                    {formatDateForDisplay(periodStartDate)} s/d hari ini
+                  </Text>
+                  <Icon name="calendar" size={20} color={theme.textMuted} />
+                </TouchableOpacity>
+              </View>
 
-                  {showAssessmentTypeDropdown && (
-                    <View style={s.dropdownList}>
-                      <TouchableOpacity
-                        style={[
-                          s.dropdownItem,
-                          assessmentType === 'complaint' &&
-                            s.dropdownItemSelected,
-                        ]}
-                        onPress={() => {
-                          setAssessmentType('complaint');
-                          setShowAssessmentTypeDropdown(false);
-                        }}>
-                        <Text
-                          style={[
-                            s.dropdownItemText,
-                            assessmentType === 'complaint' &&
-                              s.dropdownItemTextSelected,
-                          ]}>
-                          Complaint
-                        </Text>
-                        {assessmentType === 'complaint' && (
-                          <Icon
-                            name="check"
-                            size={20}
-                            color={theme.primaryBlue}
-                          />
-                        )}
-                      </TouchableOpacity>
+              {renderScoreCategory('Quality', QUALITY_ITEMS)}
+              {renderScoreCategory('Responsiveness', RESPONSIVENESS_ITEMS)}
+              {renderScoreCategory('Soft Skills', SOFT_SKILL_ITEMS)}
 
-                      <TouchableOpacity
+              <View style={s.inputContainer}>
+                <Text style={s.label}>
+                  Rekomendasi <Text style={s.required}>*</Text>
+                </Text>
+                <View style={s.recommendationRow}>
+                  {RECOMMENDATION_OPTIONS.map(option => (
+                    <TouchableOpacity
+                      key={option.value}
+                      style={[
+                        s.recommendationOption,
+                        recommendation === option.value &&
+                          s.recommendationOptionSelected,
+                      ]}
+                      onPress={() => setRecommendation(option.value)}
+                      disabled={submitting}>
+                      <Text
                         style={[
-                          s.dropdownItem,
-                          assessmentType === 'assessment' &&
-                            s.dropdownItemSelected,
-                        ]}
-                        onPress={() => {
-                          setAssessmentType('assessment');
-                          setShowAssessmentTypeDropdown(false);
-                        }}>
-                        <Text
-                          style={[
-                            s.dropdownItemText,
-                            assessmentType === 'assessment' &&
-                              s.dropdownItemTextSelected,
-                          ]}>
-                          Assessment
-                        </Text>
-                        {assessmentType === 'assessment' && (
-                          <Icon
-                            name="check"
-                            size={20}
-                            color={theme.primaryBlue}
-                          />
-                        )}
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[
-                          s.dropdownItem,
-                          assessmentType === 'suggestion' &&
-                            s.dropdownItemSelected,
-                        ]}
-                        onPress={() => {
-                          setAssessmentType('suggestion');
-                          setShowAssessmentTypeDropdown(false);
-                        }}>
-                        <Text
-                          style={[
-                            s.dropdownItemText,
-                            assessmentType === 'suggestion' &&
-                              s.dropdownItemTextSelected,
-                          ]}>
-                          Suggestion
-                        </Text>
-                        {assessmentType === 'suggestion' && (
-                          <Icon
-                            name="check"
-                            size={20}
-                            color={theme.primaryBlue}
-                          />
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                  )}
+                          s.recommendationOptionText,
+                          recommendation === option.value &&
+                            s.recommendationOptionTextSelected,
+                        ]}>
+                        {option.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
               </View>
 
               <View style={s.inputContainer}>
                 <Text style={s.label}>
-                  Title <Text style={s.required}>*</Text>
-                </Text>
-                <TextInput
-                  style={s.input}
-                  placeholder="e.g., Monthly Performance Review"
-                  placeholderTextColor={theme.textMuted}
-                  value={title}
-                  onChangeText={setTitle}
-                  editable={!submitting}
-                />
-              </View>
-
-              <View style={s.inputContainer}>
-                <Text style={s.label}>
-                  Assessment Period{' '}
-                  <Text style={s.required}>*</Text>
-                </Text>
-                <TextInput
-                  style={s.input}
-                  placeholder="e.g., Desember 2025"
-                  placeholderTextColor={theme.textMuted}
-                  value={assessmentPeriod}
-                  onChangeText={setAssessmentPeriod}
-                  editable={!submitting}
-                />
-              </View>
-
-              <View style={s.inputContainer}>
-                <Text style={s.label}>
-                  Notes <Text style={s.required}>*</Text>
+                  Kelebihan Utama <Text style={s.required}>*</Text>
                 </Text>
                 <TextInput
                   style={[s.input, s.textArea]}
-                  placeholder="Enter your assessment notes..."
+                  placeholder="Apa hal paling positif dari kinerja mereka selama periode ini?"
                   placeholderTextColor={theme.textMuted}
-                  value={notes}
-                  onChangeText={setNotes}
+                  value={mainStrengths}
+                  onChangeText={setMainStrengths}
                   multiline
-                  numberOfLines={6}
+                  numberOfLines={4}
+                  textAlignVertical="top"
+                  editable={!submitting}
+                />
+              </View>
+
+              <View style={s.inputContainer}>
+                <Text style={s.label}>
+                  Area Perbaikan <Text style={s.required}>*</Text>
+                </Text>
+                <TextInput
+                  style={[s.input, s.textArea]}
+                  placeholder="Apa saran atau kritik agar kinerja mereka bisa lebih baik ke depannya?"
+                  placeholderTextColor={theme.textMuted}
+                  value={improvementAreas}
+                  onChangeText={setImprovementAreas}
+                  multiline
+                  numberOfLines={4}
                   textAlignVertical="top"
                   editable={!submitting}
                 />
@@ -462,6 +513,18 @@ const FeedbackScreen = () => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <CustomDatePicker
+        visible={showPeriodDatePicker}
+        date={periodStartDate}
+        mode="date"
+        maximumDate={new Date()}
+        onConfirm={selectedDate => {
+          setPeriodStartDate(selectedDate);
+          setShowPeriodDatePicker(false);
+        }}
+        onCancel={() => setShowPeriodDatePicker(false)}
+      />
 
       <ConfirmModal {...dialogProps} />
     </SafeAreaView>
@@ -652,7 +715,7 @@ const styles = theme =>
       marginBottom: SPACING.sm,
     },
     required: {
-      color: '#FF0000',
+      color: theme.error,
       fontWeight: 'bold',
     },
     input: {
@@ -663,9 +726,6 @@ const styles = theme =>
       borderRadius: 8,
       padding: SPACING.md,
       color: theme.text,
-    },
-    dropdownContainer: {
-      width: '100%',
     },
     dropdown: {
       ...TYPOGRAPHY.body,
@@ -682,36 +742,88 @@ const styles = theme =>
       ...TYPOGRAPHY.body,
       color: theme.text,
     },
-    dropdownList: {
-      backgroundColor: theme.backgroundSecondary,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 8,
-      marginTop: SPACING.xs,
-      overflow: 'hidden',
-    },
-    dropdownItem: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: SPACING.md,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
-    },
-    dropdownItemSelected: {
-      backgroundColor: theme.primaryBlue + '10',
-    },
-    dropdownItemText: {
-      ...TYPOGRAPHY.body,
-      color: theme.text,
-    },
-    dropdownItemTextSelected: {
-      color: theme.primaryBlue,
-      fontWeight: '600',
-    },
     textArea: {
       height: 120,
       textAlignVertical: 'top',
+    },
+    scoreCategory: {
+      marginBottom: SPACING.md,
+    },
+    scoreCategoryTitle: {
+      ...TYPOGRAPHY.body,
+      color: theme.primaryBlue,
+      fontWeight: '700',
+      marginBottom: SPACING.sm,
+    },
+    scoreItem: {
+      backgroundColor: theme.backgroundSecondary,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: theme.border,
+      padding: SPACING.md,
+      marginBottom: SPACING.sm,
+    },
+    scoreItemLabel: {
+      ...TYPOGRAPHY.body,
+      color: theme.text,
+      fontWeight: '600',
+      marginBottom: 4,
+    },
+    scoreItemDesc: {
+      ...TYPOGRAPHY.caption,
+      color: theme.textSecondary,
+      marginBottom: SPACING.sm,
+    },
+    scoreOptions: {
+      flexDirection: 'row',
+      gap: SPACING.sm,
+    },
+    scoreOption: {
+      flex: 1,
+      paddingVertical: SPACING.sm,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.backgroundCard,
+      alignItems: 'center',
+    },
+    scoreOptionSelected: {
+      backgroundColor: theme.primaryBlue,
+      borderColor: theme.primaryBlue,
+    },
+    scoreOptionText: {
+      ...TYPOGRAPHY.body,
+      color: theme.text,
+      fontWeight: '600',
+    },
+    scoreOptionTextSelected: {
+      color: theme.white,
+    },
+    recommendationRow: {
+      flexDirection: 'row',
+      gap: SPACING.sm,
+    },
+    recommendationOption: {
+      flex: 1,
+      paddingVertical: SPACING.md,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.backgroundSecondary,
+      alignItems: 'center',
+    },
+    recommendationOptionSelected: {
+      backgroundColor: theme.primaryBlue,
+      borderColor: theme.primaryBlue,
+    },
+    recommendationOptionText: {
+      ...TYPOGRAPHY.caption,
+      color: theme.text,
+      fontWeight: '600',
+      textAlign: 'center',
+    },
+    recommendationOptionTextSelected: {
+      color: theme.white,
     },
     modalActions: {
       flexDirection: 'row',

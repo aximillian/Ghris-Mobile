@@ -48,35 +48,35 @@ export const getStatusBadgeStyles = theme => ({
     marginLeft: 8,
   },
   statusPending: {
-    backgroundColor: theme.text === '#FFFFFF' ? '#3D2817' : '#FFE8D6',
+    backgroundColor: theme.statusPendingBg,
   },
   statusTextPending: {
     fontSize: 11,
     fontWeight: '600',
-    color: theme.text === '#FFFFFF' ? '#FF9800' : '#E65100',
+    color: theme.statusPendingText,
   },
   statusRejected: {
-    backgroundColor: theme.text === '#FFFFFF' ? '#3D1717' : '#FFEBEE',
+    backgroundColor: theme.statusRejectedBg,
   },
   statusTextRejected: {
     fontSize: 11,
     fontWeight: '600',
-    color: theme.text === '#FFFFFF' ? '#EF5350' : '#C62828',
+    color: theme.statusRejectedText,
   },
   statusApprovedLead: {
-    backgroundColor: theme.text === '#FFFFFF' ? '#3D3617' : '#FFF9C4',
+    backgroundColor: theme.statusLeadBg,
   },
   statusTextApprovedLead: {
     fontSize: 11,
     fontWeight: '600',
-    color: theme.text === '#FFFFFF' ? '#FDD835' : '#F57F17',
+    color: theme.statusLeadText,
   },
   statusApprovedHR: {
-    backgroundColor: theme.text === '#FFFFFF' ? '#1A2E1A' : '#E8F5E9',
+    backgroundColor: theme.statusHrBg,
   },
   statusTextApprovedHR: {
     fontSize: 11,
     fontWeight: '600',
-    color: theme.text === '#FFFFFF' ? '#66BB6A' : '#2E7D32',
+    color: theme.statusHrText,
   },
 });

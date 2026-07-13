@@ -31,8 +31,9 @@ export const API_ENDPOINTS = {
     LIST: '/auth/roles/Mo',
   },
   USER: {
-    PROFILE: '/users/profile',
+    PROFILE: '/master/users/me',
     UPDATE: '/master/users/update',
+    DOCUMENTS: '/master/users/me/documents',
   },
   NOTIFICATION: {
     REGISTER_TOKEN: '/notification/register-token',

@@ -703,8 +703,7 @@ const styles = theme =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#F44336',
-      // Warna merah Material Design
+      backgroundColor: theme.error,
       paddingVertical: 14,
       borderRadius: 8,
       gap: 8,

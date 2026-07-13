@@ -319,6 +319,46 @@ export class AuthRepository {
     }
   }
 
+  async getMyProfile() {
+    try {
+      Logger.info('👤 AuthRepository.getMyProfile');
+
+      const response = await this.remoteDataSource.getProfile();
+      const data = response.data || response;
+
+      const user = {
+        id: data.UserId,
+        name: data.UserName,
+        email: data.UserEmail,
+        phone: data.UserPhoneNo || '',
+        address: data.UserAddress || '',
+        gender: data.UserGender,
+        profilePhoto: data.UserProfilePath || null,
+        roleName: data.role?.RoleName || '',
+        jobTitle: data.jobTitle?.JobTitleName || null,
+        client: data.client
+          ? {name: data.client.ClientName, location: data.client.ClientLocation}
+          : null,
+        skills: (data.skills || []).map(skill => skill.SkillName),
+      };
+
+      // Cache ke AsyncStorage supaya layar lain (Settings, EditProfile) bisa
+      // langsung render dari cache sebelum fetch berikutnya.
+      await this.localDataSource.saveUser(user);
+
+      Logger.info('✅ Profile loaded and cached:', user.name);
+      return user;
+    } catch (error) {
+      Logger.error('❌ AuthRepository.getMyProfile error:', error);
+
+      if (error instanceof AppError) {
+        throw error;
+      }
+
+      throw new AppError(getErrorMessage(error, 'Failed to load profile'), 500);
+    }
+  }
+
   async getStoredToken() {
     try {
       return await this.localDataSource.getToken();
@@ -424,7 +464,6 @@ export class AuthRepository {
         const formData = new FormData();
         formData.append('UserId', data.userId);
         formData.append('UserName', data.name);
-        formData.append('UserGender', String(data.gender));
 
         // Only append optional fields if they have values
         if (data.phoneNo) {
@@ -442,7 +481,6 @@ export class AuthRepository {
         const obj = {
           UserId: data.userId,
           UserName: data.name,
-          UserGender: data.gender,
         };
 
         if (data.phoneNo) {

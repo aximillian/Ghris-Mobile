@@ -29,6 +29,11 @@ export class AttendanceRemoteDataSource {
       const response = await this.httpClient.post(
         '/attendance/create',
         formData,
+        {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        },
       );
 
       Logger.info('✅ Attendance created:', response);
@@ -155,6 +160,11 @@ export class AttendanceRemoteDataSource {
       const response = await this.httpClient.post(
         '/attendance/update',
         formData,
+        {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        },
       );
 
       Logger.info('✅ Attendance updated');

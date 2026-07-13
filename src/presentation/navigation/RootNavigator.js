@@ -27,6 +27,8 @@ import ReimbursementFormScreen from '../screens/reimbursement/ReimbursementFormS
 import ReimbursementDetailScreen from '../screens/reimbursement/ReimbursementDetailScreen';
 import ChangePasswordScreen from '../screens/settings/ChangePasswordScreen';
 import EditProfileScreen from '../screens/settings/EditProfileScreen';
+import MyDocumentsScreen from '../screens/settings/MyDocumentsScreen';
+import ApprovalScreen from '../screens/approval/ApprovalScreen';
 
 const Stack = createStackNavigator();
 
@@ -99,6 +101,10 @@ const RootNavigator = ({isOnboarded}) => {
       {/* Main App - Role-based Bottom Tab Navigator */}
       <Stack.Screen name="Home" component={MainNavigator} />
 
+      {/* Approval Screen (Lead) — juga dipakai sebagai deep-link target dari
+          push notification "ada pengajuan baru menunggu approval Anda" */}
+      <Stack.Screen name="Approval" component={ApprovalScreen} />
+
       {/* Attendance Screens */}
       <Stack.Screen name="Attendance" component={AttendanceListScreen} />
       <Stack.Screen name="NewAttendance" component={AttendanceFormScreen} />
@@ -108,6 +114,7 @@ const RootNavigator = ({isOnboarded}) => {
       />
 
       {/* Settings Screens */}
+      <Stack.Screen name="MyDocuments" component={MyDocumentsScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
 

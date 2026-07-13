@@ -603,7 +603,7 @@ const styles = theme =>
       marginBottom: SPACING.xs,
     },
     required: {
-      color: '#FF0000',
+      color: theme.error,
       fontWeight: 'bold',
     },
     input: {

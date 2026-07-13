@@ -10,6 +10,7 @@ import {
   Animated,
   PanResponder,
 } from 'react-native';
+import {useRoute} from '@react-navigation/native';
 import {useAppTheme} from '../../theme/useAppTheme';
 import {SPACING} from '../../theme/spacing';
 import {TYPOGRAPHY} from '../../theme/typography';
@@ -21,13 +22,20 @@ const ApprovalScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
   const layout = useWindowDimensions();
-  const [activeTab, setActiveTab] = useState(0);
-  const scrollX = useRef(new Animated.Value(0)).current;
+  const route = useRoute();
   const tabs = [
     {key: 'attendance', label: 'Attendance'},
     {key: 'reimbursement', label: 'Reimbursement'},
     {key: 'leave', label: 'Leave'},
   ];
+  // Dibuka lewat push notification (mis. "Presensi Baru") bisa membawa
+  // initialTabKey supaya langsung terbuka di tab yang relevan.
+  const initialTabIndex = Math.max(
+    0,
+    tabs.findIndex(tab => tab.key === route?.params?.initialTabKey),
+  );
+  const [activeTab, setActiveTab] = useState(initialTabIndex);
+  const scrollX = useRef(new Animated.Value(0)).current;
 
   const panResponder = useRef(
     PanResponder.create({

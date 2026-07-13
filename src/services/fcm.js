@@ -166,7 +166,17 @@ export function setupForegroundHandler() {
 // ── Navigasi berdasarkan payload data ─────────────────────────────────────────
 export function navigateFromData(data) {
   if (!data || !data.type) return;
-  const screen = SCREEN_BY_TYPE[String(data.type).toLowerCase()];
+  const type = String(data.type).toLowerCase();
+
+  // action:'created' -> notifikasi ini dikirim ke Lead (approver), bukan ke
+  // pengaju, jadi arahkan ke tab approval yang relevan, bukan list milik TK.
+  if (data.action === 'created') {
+    Logger.info(`➡️ Navigasi ke Approval (tab=${type})`);
+    navigate('Approval', {initialTabKey: type});
+    return;
+  }
+
+  const screen = SCREEN_BY_TYPE[type];
   if (!screen) {
     Logger.warn('🤷 Tipe notifikasi tidak dikenali:', data.type);
     return;

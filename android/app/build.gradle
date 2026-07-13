@@ -104,13 +104,15 @@ android {
         }
     }
     
+   
     applicationVariants.all { variant ->
-        variant.outputs.all { output ->
-            def versionName = variant.versionName
-            def buildType = variant.buildType.name
-            def formattedDate = new Date().format('yyyy-MM-dd')
-            
-            outputFileName = "HRIS-${versionName}-${buildType}-${formattedDate}.apk"
+        if (variant.buildType.name == "release") {
+            variant.outputs.all { output ->
+                def versionName = variant.versionName
+                def formattedDate = new Date().format('yyyy-MM-dd')
+
+                outputFileName = "HRIS-${versionName}-release-${formattedDate}.apk"
+            }
         }
     }
 }

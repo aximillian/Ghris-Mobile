@@ -20,28 +20,28 @@ export const RADIUS = {
 // Branded soft shadows — use primary blue tint instead of harsh black
 export const SHADOWS = {
   sm: {
-    shadowColor: '#264295',
+    shadowColor: '#1C449B',
     shadowOffset: {width: 0, height: 1},
     shadowOpacity: 0.06,
     shadowRadius: 4,
     elevation: 2,
   },
   md: {
-    shadowColor: '#264295',
+    shadowColor: '#1C449B',
     shadowOffset: {width: 0, height: 3},
     shadowOpacity: 0.09,
     shadowRadius: 8,
     elevation: 4,
   },
   lg: {
-    shadowColor: '#264295',
+    shadowColor: '#1C449B',
     shadowOffset: {width: 0, height: 6},
     shadowOpacity: 0.12,
     shadowRadius: 14,
     elevation: 6,
   },
   xl: {
-    shadowColor: '#264295',
+    shadowColor: '#1C449B',
     shadowOffset: {width: 0, height: 10},
     shadowOpacity: 0.15,
     shadowRadius: 20,

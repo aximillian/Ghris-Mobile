@@ -188,30 +188,6 @@ const ChangePasswordScreen = () => {
             )}
           </TouchableOpacity>
         </View>
-
-        {/* Security Tips */}
-        <View style={s.tipsCard}>
-          <View style={s.tipsHeader}>
-            <Icon name="lightbulb-on" size={16} color={theme.warning} />
-            <Text style={s.tipsTitle}>Security Tips</Text>
-          </View>
-          <View style={s.tipItem}>
-            <Icon name="check" size={16} color={theme.success} />
-            <Text style={s.tipText}>Use at least 6 characters</Text>
-          </View>
-          <View style={s.tipItem}>
-            <Icon name="check" size={16} color={theme.success} />
-            <Text style={s.tipText}>
-              Mix letters, numbers, and symbols
-            </Text>
-          </View>
-          <View style={s.tipItem}>
-            <Icon name="check" size={16} color={theme.success} />
-            <Text style={s.tipText}>
-              Don't use common words or patterns
-            </Text>
-          </View>
-        </View>
       </ScrollView>
 
       <Snackbar {...snackbar} />
@@ -289,7 +265,7 @@ const styles = theme =>
       marginBottom: SPACING.xs,
     },
     required: {
-      color: '#FF0000',
+      color: theme.error,
       fontWeight: 'bold',
     },
     helperText: {
@@ -319,36 +295,6 @@ const styles = theme =>
       ...TYPOGRAPHY.body,
       fontWeight: '600',
       color: theme.white,
-    },
-    tipsCard: {
-      backgroundColor: theme.backgroundCard,
-      borderRadius: 12,
-      padding: SPACING.lg,
-      marginBottom: SPACING.xl,
-      borderLeftWidth: 4,
-      borderLeftColor: theme.warning,
-    },
-    tipsHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.xs,
-      marginBottom: SPACING.md,
-    },
-    tipsTitle: {
-      ...TYPOGRAPHY.body,
-      fontWeight: '600',
-      color: theme.text,
-    },
-    tipItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.sm,
-      marginBottom: SPACING.xs,
-    },
-    tipText: {
-      ...TYPOGRAPHY.caption,
-      color: theme.textSecondary,
-      flex: 1,
     },
   });
 

@@ -95,14 +95,14 @@ export const SHADOW = {
     elevation: 0,
   },
   xs: {
-    shadowColor: '#6BB67E',
+    shadowColor: '#2AB574',
     shadowOffset: {width: 0, height: 1},
     shadowOpacity: 0.05,
     shadowRadius: 2,
     elevation: 1,
   },
   sm: {
-    shadowColor: '#264295',
+    shadowColor: '#1C449B',
     shadowOffset: {width: 0, height: 2},
     shadowOpacity: 0.1,
     shadowRadius: 4,

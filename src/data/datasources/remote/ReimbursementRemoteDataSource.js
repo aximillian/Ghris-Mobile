@@ -12,7 +12,7 @@ export class ReimbursementRemoteDataSource {
       isActive,
     });
     const response = await this.httpClient.post(
-      '/master/reimburse-types/list',
+      '/master/reimburse-types/list-mo',
       {isActive},
     );
     logger.info(

@@ -8,6 +8,7 @@ import {VerifyOtpUseCase} from '../../core/usecases/auth/VerifyOtpUseCase';
 import {ResendOtpUseCase} from '../../core/usecases/auth/ResendOtpUseCase';
 import {ChangePasswordUseCase} from '../../core/usecases/auth/ChangePasswordUseCase';
 import {UpdateUserUseCase} from '../../core/usecases/auth/UpdateUserUseCase';
+import {GetMyProfileUseCase} from '../../core/usecases/auth/GetMyProfileUseCase';
 import {Logger} from '../../infrastructure/logger/Logger';
 
 export class AuthModule {
@@ -75,6 +76,12 @@ export class AuthModule {
       Logger.debug('🔧 Creating UpdateUserUseCase');
       const authRepository = container.resolve('AuthRepository');
       return new UpdateUserUseCase(authRepository);
+    });
+
+    container.register('GetMyProfileUseCase', () => {
+      Logger.debug('🔧 Creating GetMyProfileUseCase');
+      const authRepository = container.resolve('AuthRepository');
+      return new GetMyProfileUseCase(authRepository);
     });
   }
 }

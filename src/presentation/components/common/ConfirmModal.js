@@ -134,9 +134,9 @@ const ConfirmModal = ({
               ))}
             </View>
           ) : type === 'info' || !onCancel ? (
-            /* Info mode: single centered OK button */
+            /* Info mode: single full-width OK button */
             <TouchableOpacity
-              style={[s.btn, {backgroundColor: theme.primaryBlue, flex: 1}]}
+              style={[s.btn, s.btnFull, {backgroundColor: theme.primaryBlue}]}
               activeOpacity={0.8}
               onPress={onConfirm}>
               <Text style={s.btnText}>{confirmText}</Text>
@@ -229,6 +229,9 @@ const styles = theme =>
       backgroundColor: theme.backgroundMain,
       borderWidth: 1,
       borderColor: theme.border,
+    },
+    btnFull: {
+      alignSelf: 'stretch',
     },
     btnText: {
       fontSize: 14,

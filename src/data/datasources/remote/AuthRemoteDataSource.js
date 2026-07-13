@@ -90,6 +90,11 @@ export class AuthRemoteDataSource {
     });
   }
 
+  async getProfile() {
+    Logger.info('📡 AuthRemoteDataSource.getProfile');
+    return await this.httpClient.post(API_ENDPOINTS.USER.PROFILE, {});
+  }
+
   async updateUser(data, hasFile = false) {
     Logger.info(
       '📡 AuthRemoteDataSource.updateUser:',

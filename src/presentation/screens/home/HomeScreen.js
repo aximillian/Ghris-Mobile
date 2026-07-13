@@ -592,13 +592,13 @@ const styles = theme =>
       textAlign: 'center',
     },
     statCardOrange: {
-      backgroundColor: theme.text === '#FFFFFF' ? '#3D2817' : '#FFE8D6',
+      backgroundColor: theme.statusPendingBg,
     },
     statCardYellow: {
-      backgroundColor: theme.text === '#FFFFFF' ? '#3D3617' : '#FFF9C4',
+      backgroundColor: theme.statusLeadBg,
     },
     statCardGreen: {
-      backgroundColor: theme.text === '#FFFFFF' ? '#1A2E1A' : '#E8F5E9',
+      backgroundColor: theme.statusHrBg,
     },
     listContainer: {
       paddingHorizontal: SPACING.lg,

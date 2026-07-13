@@ -10,6 +10,7 @@ import {
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {SPACING} from '../../theme/spacing';
 import {TYPOGRAPHY} from '../../theme/typography';
+import {useAppTheme} from '../../theme/useAppTheme';
 
 const {width} = Dimensions.get('window');
 
@@ -21,6 +22,7 @@ const Snackbar = ({
   onDismiss,
   action,
 }) => {
+  const theme = useAppTheme();
   const translateY = useRef(new Animated.Value(100)).current;
 
   useEffect(() => {
@@ -66,26 +68,26 @@ const Snackbar = ({
     switch (type) {
       case 'success':
         return {
-          backgroundColor: '#4CAF50',
+          backgroundColor: theme.success,
           icon: 'check-circle',
           iconColor: '#FFFFFF',
         };
       case 'error':
         return {
-          backgroundColor: '#F44336',
+          backgroundColor: theme.error,
           icon: 'alert-circle',
           iconColor: '#FFFFFF',
         };
       case 'warning':
         return {
-          backgroundColor: '#FF9800',
+          backgroundColor: theme.warning,
           icon: 'alert',
           iconColor: '#FFFFFF',
         };
       case 'info':
       default:
         return {
-          backgroundColor: '#2196F3',
+          backgroundColor: theme.primaryBlue,
           icon: 'information',
           iconColor: '#FFFFFF',
         };

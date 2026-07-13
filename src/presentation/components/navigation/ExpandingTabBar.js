@@ -1,19 +1,23 @@
 /**
  * ExpandingTabBar — "Zen Minimalism" Expanding Tabs
  *
- * Active tab  : pill (#6BB67E) icon + label, smooth width expansion
- * Inactive tab: icon only, #264295 @ 42% opacity
+ * Active tab  : pill (#2AB574) icon + label, smooth width expansion
+ * Inactive tab: icon only, #1C449B @ 42% opacity
  *
  * All animations use useNativeDriver:false because we animate layout
  * properties (flex, backgroundColor). Duration 260ms feels instant yet
  * smooth for users who are tired and just want to tap and go.
+ *
+ * NOTE: not currently wired into any navigator (BottomTabNavigator /
+ * LeadBottomTabNavigator use the default tab bar instead) — colors below
+ * are static brand-token values, not read from useAppTheme().
  */
 import React, {useRef, useEffect} from 'react';
 import {View, Text, TouchableOpacity, StyleSheet, Animated} from 'react-native';
 
 // ─── Tokens ──────────────────────────────────────────────────────────────────
-const PILL_COLOR = '#6BB67E';
-const ICON_INACTIVE = 'rgba(38, 66, 149, 0.42)';
+const PILL_COLOR = '#2AB574';
+const ICON_INACTIVE = 'rgba(28, 68, 155, 0.42)';
 const BAR_BG = '#FFFFFF';
 const ICON_SIZE = 22;
 const DURATION = 260;
@@ -69,7 +73,7 @@ const ExpandingTabBar = ({state, descriptors, navigation, insets}) => {
         // pill background fades in
         const pillBg = a.interpolate({
           inputRange: [0, 1],
-          outputRange: ['rgba(107,182,126,0)', PILL_COLOR],
+          outputRange: ['rgba(42,181,116,0)', PILL_COLOR],
         });
 
         // label slides in (maxWidth 0 → 80) and fades in (second half)
@@ -165,7 +169,7 @@ const styles = StyleSheet.create({
     // Rounded top + soft branded shadow
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    shadowColor: '#264295',
+    shadowColor: '#1C449B',
     shadowOffset: {width: 0, height: -4},
     shadowOpacity: 0.08,
     shadowRadius: 16,

@@ -41,10 +41,19 @@ export class FeedbackRepository {
       const dto = {
         UserId: request.userId,
         ProjectId: request.projectId,
-        AssessmentType: request.assessmentType,
-        AssessmentPeriod: request.assessmentPeriod,
-        Title: request.title,
-        Notes: request.notes,
+        PeriodStart: request.periodStart,
+        ScoreTargetSuitability: request.scoreTargetSuitability,
+        ScoreReliability: request.scoreReliability,
+        ScoreDocumentationQuality: request.scoreDocumentationQuality,
+        ScoreResponseSpeed: request.scoreResponseSpeed,
+        ScoreDeadlineAccuracy: request.scoreDeadlineAccuracy,
+        ScoreEmergencyHandling: request.scoreEmergencyHandling,
+        ScoreCommunicationClarity: request.scoreCommunicationClarity,
+        ScoreInitiative: request.scoreInitiative,
+        ScoreAttitudeEthics: request.scoreAttitudeEthics,
+        Recommendation: request.recommendation,
+        MainStrengths: request.mainStrengths,
+        ImprovementAreas: request.improvementAreas,
       };
 
       const response = await this.remoteDataSource.createAssessment(dto);

@@ -270,7 +270,7 @@ const LeadHomeScreen = () => {
                 s.actionIcon,
                 s.actionIconPurple,
               ]}>
-              <Icon name="comment-text-multiple" size={32} color="#9C27B0" />
+              <Icon name="comment-text-multiple" size={32} color={theme.accentPurple} />
             </View>
             <View style={s.actionContent}>
               <Text style={s.actionTitle}>Team Feedback</Text>
@@ -415,18 +415,18 @@ const styles = theme =>
       textAlign: 'center',
     },
     statCardOrange: {
-      backgroundColor: theme.text === '#FFFFFF' ? '#3D2817' : '#FFE8D6',
+      backgroundColor: theme.statusPendingBg,
     },
     statCardYellow: {
-      backgroundColor: theme.text === '#FFFFFF' ? '#3D3617' : '#FFF9C4',
+      backgroundColor: theme.statusLeadBg,
     },
     statCardGreen: {
-      backgroundColor: theme.text === '#FFFFFF' ? '#1A2E1A' : '#E8F5E9',
+      backgroundColor: theme.statusHrBg,
     },
     alertBanner: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: theme.text === '#FFFFFF' ? '#3D3617' : '#FFF9C4',
+      backgroundColor: theme.statusLeadBg,
       paddingHorizontal: SPACING.md,
       paddingVertical: SPACING.sm,
       borderRadius: 8,
@@ -435,7 +435,7 @@ const styles = theme =>
     },
     alertText: {
       ...TYPOGRAPHY.caption,
-      color: theme.text === '#FFFFFF' ? '#FFA726' : '#F57F17',
+      color: theme.statusLeadText,
       fontWeight: '600',
       flex: 1,
     },
@@ -466,10 +466,10 @@ const styles = theme =>
       marginRight: SPACING.md,
     },
     actionIconBlue: {
-      backgroundColor: theme.text === '#FFFFFF' ? '#1E3A5F' : '#E3F2FD',
+      backgroundColor: theme.tintBlueBg,
     },
     actionIconPurple: {
-      backgroundColor: theme.text === '#FFFFFF' ? '#3D2A4D' : '#F3E5F5',
+      backgroundColor: theme.tintPurpleBg,
     },
     actionContent: {
       flex: 1,
