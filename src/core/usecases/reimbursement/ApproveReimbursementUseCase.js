@@ -1,4 +1,4 @@
-import {Logger} from '../../../infrastructure/logger/Logger';
+import {Logger} from "../../../infrastructure/logger/Logger";
 
 const logger = Logger;
 
@@ -8,10 +8,10 @@ export class ApproveReimbursementUseCase {
   }
 
   async execute(request) {
-    logger.info('ApproveReimbursementUseCase: Executing', request);
+    logger.info("ApproveReimbursementUseCase: Executing", request);
     const reimbursement =
       await this.reimbursementRepository.approveReimbursement(request);
-    logger.info('ApproveReimbursementUseCase: Success', {
+    logger.info("ApproveReimbursementUseCase: Success", {
       reimbursementId: reimbursement.id,
       status: reimbursement.approvalStatus,
     });

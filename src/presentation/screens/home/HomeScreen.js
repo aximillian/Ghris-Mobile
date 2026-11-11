@@ -1,37 +1,41 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
   RefreshControl,
-  Image,
-} from 'react-native';
-import ConfirmModal from '../../components/common/ConfirmModal';
-import {useDialog} from '../../hooks/useDialog';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {useNavigation, useFocusEffect} from '@react-navigation/native';
-import {diContainer} from '../../../di/container';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {API_CONFIG} from '../../../shared/constants/ApiConstants';
+} from "react-native";
+import Screen from "../../components/common/Screen";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import {useDialog} from "../../hooks/useDialog";
+import {useNotificationPrompt} from "../../hooks/useNotificationPrompt";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import Avatar from "../../components/common/Avatar";
+import {useNavigation, useFocusEffect} from "@react-navigation/native";
+import {diContainer} from "../../../di/container";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
 import {
   getStatusBadgeConfig,
   getStatusBadgeStyles,
-} from '../../../shared/utils/StatusBadgeHelper';
-import {useThemeMode} from '../../theme/ThemeContext';
+} from "../../../shared/utils/StatusBadgeHelper";
 
+import {surface} from "../../theme/commonStyles";
+import {roleLabel} from "../../../shared/utils/roleLabel";
 const HomeScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
-  const {mode} = useThemeMode();
   const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
+  useNotificationPrompt(
+    show,
+    "Dapatkan kabar saat pengajuan presensi, cuti dan reimbursement Anda disetujui atau ditolak.",
+  );
 
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -47,13 +51,13 @@ const HomeScreen = () => {
   const [pendingLeave, setPendingLeave] = useState([]);
 
   // Get Repository from DI container
-  const authRepository = useMemo(() => diContainer.get('AuthRepository'), []);
+  const authRepository = useMemo(() => diContainer.get("AuthRepository"), []);
   const getTodayAttendanceUseCase = useMemo(
-    () => diContainer.get('GetTodayAttendanceUseCase'),
+    () => diContainer.get("GetTodayAttendanceUseCase"),
     [],
   );
   const getDashboardSummaryUseCase = useMemo(
-    () => diContainer.get('GetDashboardSummaryUseCase'),
+    () => diContainer.get("GetDashboardSummaryUseCase"),
     [],
   );
 
@@ -74,7 +78,7 @@ const HomeScreen = () => {
       const attendance = await getTodayAttendanceUseCase.execute();
       setTodayAttendance(attendance);
     } catch (error) {
-      console.log('No attendance today or failed to load:', error);
+      console.log("No attendance today or failed to load:", error);
       setTodayAttendance(null);
     }
   };
@@ -87,7 +91,7 @@ const HomeScreen = () => {
       setPendingReimbursement(dashboard.reimbursement || []);
       setPendingLeave(dashboard.leave || []);
     } catch (error) {
-      console.error('Failed to load dashboard stats:', error);
+      console.error("Failed to load dashboard stats:", error);
     }
   };
 
@@ -117,10 +121,10 @@ const HomeScreen = () => {
           setPendingLeave(dashboard.leave || []);
         }
       } catch (error) {
-        console.log('Failed to load attendance or dashboard data:', error);
+        console.log("Failed to load attendance or dashboard data:", error);
       }
     } catch (error) {
-      console.error('Failed to load user data:', error);
+      console.error("Failed to load user data:", error);
     } finally {
       setIsLoading(false);
     }
@@ -131,22 +135,24 @@ const HomeScreen = () => {
     if (todayAttendance) {
       const status = todayAttendance.approvalStatus?.toLowerCase();
 
-      if (status?.includes('approved')) {
+      if (status?.includes("approved")) {
         show({
-          type: 'info',
-          variant: 'info',
-          title: 'Already Submitted',
-          message: "Today's attendance has already been approved. You cannot submit again today.",
+          type: "info",
+          variant: "info",
+          title: "Already Submitted",
+          message:
+            "Today's attendance has already been approved. You cannot submit again today.",
         });
         return;
       }
 
-      if (status?.includes('pending')) {
+      if (status?.includes("pending")) {
         show({
-          type: 'info',
-          variant: 'warning',
-          title: 'Pending Approval',
-          message: "Today's attendance is awaiting approval. Please wait before submitting again.",
+          type: "info",
+          variant: "warning",
+          title: "Pending Approval",
+          message:
+            "Today's attendance is awaiting approval. Please wait before submitting again.",
         });
         return;
       }
@@ -155,30 +161,30 @@ const HomeScreen = () => {
     }
 
     // Navigate to attendance screen
-    navigation.navigate('NewAttendance');
+    navigation.navigate("NewAttendance");
   };
 
   const handleLogout = () => {
     show({
-      type: 'confirm',
-      variant: 'logout',
-      title: 'Logout',
-      message: 'Are you sure you want to sign out of the app?',
-      confirmText: 'Logout',
-      confirmVariant: 'destructive',
+      type: "confirm",
+      variant: "logout",
+      title: "Logout",
+      message: "Are you sure you want to sign out of the app?",
+      confirmText: "Logout",
+      confirmVariant: "destructive",
       onConfirm: async () => {
         try {
           setIsLoading(true);
           await authRepository.logout();
           await new Promise(resolve => setTimeout(resolve, 100));
-          navigation.reset({index: 0, routes: [{name: 'Login'}]});
+          navigation.reset({index: 0, routes: [{name: "Login"}]});
         } catch (error) {
           setIsLoading(false);
           show({
-            type: 'info',
-            variant: 'error',
-            title: 'Logout Failed',
-            message: 'An error occurred. Please try again.',
+            type: "info",
+            variant: "error",
+            title: "Logout Failed",
+            message: "An error occurred. Please try again.",
           });
         }
       },
@@ -187,54 +193,49 @@ const HomeScreen = () => {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={s.container}>
+      <Screen style={s.container}>
         <View style={s.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primaryBlue} />
           <Text style={s.loadingText}>Loading data...</Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={s.container}>
-      <StatusBar
-        barStyle={mode === 'dark' ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.primaryBlue}
-      />
+    <Screen style={s.container}>
+      <StatusBar barStyle="light-content" backgroundColor={theme.primaryBlue} />
 
       {/* Header */}
       <View style={s.header}>
         <View style={s.headerContent}>
           <View style={s.userInfo}>
-            <View style={s.avatarContainer}>
-              {user?.profilePhoto ? (
-                <Image
-                  source={{uri: `${API_CONFIG.baseUrl}${user.profilePhoto}`}}
-                  style={s.avatarImage}
-                />
-              ) : (
-                <Icon
-                  name="account-circle"
-                  size={56}
-                  color={theme.iconOnPrimary}
-                />
-              )}
-            </View>
+            <Avatar
+              name={user?.name}
+              photo={user?.profilePhoto}
+              size={56}
+              variant="onPrimary"
+              style={s.avatarContainer}
+            />
             <View style={s.userTextContainer}>
               <Text style={s.greeting}>Welcome back,</Text>
               <Text style={s.username} numberOfLines={1}>
-                {user?.name || 'User'}
+                {user?.name || "User"}
               </Text>
               <Text style={s.email} numberOfLines={1}>
-                {user?.email || '-'}
+                {user?.email || "-"}
               </Text>
               <View style={s.roleBadge}>
-                <Text style={s.roleText}>{user?.roleName || 'No Role'}</Text>
+                <Text style={s.roleText}>
+                  {roleLabel(user?.roleName) || "No Role"}
+                </Text>
               </View>
             </View>
           </View>
-          <TouchableOpacity onPress={handleLogout} style={s.settingsButton}>
+          <TouchableOpacity
+            onPress={handleLogout}
+            style={s.settingsButton}
+            accessibilityLabel="Logout">
             <Icon name="logout" size={22} color={theme.iconOnPrimary} />
           </TouchableOpacity>
         </View>
@@ -254,27 +255,36 @@ const HomeScreen = () => {
         {/* Stats Overview */}
         <View style={s.statsContainer}>
           <View style={s.statsGrid}>
-            <View style={[s.statCard, s.statCardOrange]}>
-              <Icon name="calendar-check" size={32} color={theme.primaryBlue} />
+            <View style={s.statCard}>
+              <View style={[s.statIcon, s.tileInfo]}>
+                <Icon
+                  name="calendar-check"
+                  size={22}
+                  color={theme.primaryBlue}
+                />
+              </View>
               <Text style={s.statNumber}>
                 {dashboardStats.attendanceApprovedLead}
               </Text>
               <Text style={s.statLabel}>Attendance</Text>
             </View>
 
-            <View style={[s.statCard, s.statCardYellow]}>
-              <Icon
-                name="file-document-outline"
-                size={32}
-                color={theme.warning}
-              />
-
+            <View style={s.statCard}>
+              <View style={[s.statIcon, s.tileWarning]}>
+                <Icon
+                  name="file-document-outline"
+                  size={22}
+                  color={theme.warning}
+                />
+              </View>
               <Text style={s.statNumber}>{dashboardStats.leaveApprovedHR}</Text>
               <Text style={s.statLabel}>Leave</Text>
             </View>
 
-            <View style={[s.statCard, s.statCardGreen]}>
-              <Icon name="receipt" size={32} color={theme.success} />
+            <View style={s.statCard}>
+              <View style={[s.statIcon, s.tileSuccess]}>
+                <Icon name="receipt" size={22} color={theme.success} />
+              </View>
               <Text style={s.statNumber}>
                 {dashboardStats.reimbursementApprovedHR}
               </Text>
@@ -292,9 +302,9 @@ const HomeScreen = () => {
             {pendingAttendance.map((item, index) => {
               const statusConfig = getStatusBadgeConfig(item.ApprovalStatus, s);
               const formatTime = timeString => {
-                const [hours, minutes] = timeString.split(':');
+                const [hours, minutes] = timeString.split(":");
                 const hour = parseInt(hours);
-                const ampm = hour >= 12 ? 'PM' : 'AM';
+                const ampm = hour >= 12 ? "PM" : "AM";
                 const displayHour = hour % 12 || 12;
                 return `${displayHour}:${minutes} ${ampm}`;
               };
@@ -304,26 +314,22 @@ const HomeScreen = () => {
                   key={item.AttendanceId || index}
                   style={s.listItem}
                   onPress={() =>
-                    navigation.navigate('AttendanceDetail', {
+                    navigation.navigate("AttendanceDetail", {
                       attendanceId: item.AttendanceId,
                     })
                   }>
-                  <View style={s.listItemIconContainer}>
-                    <Icon
-                      name="calendar"
-                      size={24}
-                      color={theme.iconOnPrimary}
-                    />
+                  <View style={[s.listItemIconContainer, s.tileInfo]}>
+                    <Icon name="calendar" size={22} color={theme.primaryBlue} />
                   </View>
                   <View style={s.listItemContent}>
                     <View style={s.listItemHeader}>
                       <Text style={s.listItemDate}>
                         {new Date(
                           item.AttendanceDateTaskReceived,
-                        ).toLocaleDateString('id-ID', {
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric',
+                        ).toLocaleDateString("id-ID", {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
                         })}
                       </Text>
                       {item.ApprovalStatus && (
@@ -335,10 +341,10 @@ const HomeScreen = () => {
                       )}
                     </View>
                     <Text style={s.listItemTime}>
-                      {formatTime(item.AttendanceStartTime)} -{' '}
+                      {formatTime(item.AttendanceStartTime)} -{" "}
                       {item.AttendanceEndTime
                         ? formatTime(item.AttendanceEndTime)
-                        : '-'}
+                        : "-"}
                     </Text>
                     {item.project?.ProjectName && (
                       <Text style={s.listItemProject} numberOfLines={1}>
@@ -346,7 +352,7 @@ const HomeScreen = () => {
                       </Text>
                     )}
                     {item.AttendanceActivity && (
-                      <Text style={s.listItemActivity} numberOfLines={2}>
+                      <Text style={s.listItemActivity} numberOfLines={1}>
                         {item.AttendanceActivity}
                       </Text>
                     )}
@@ -367,21 +373,21 @@ const HomeScreen = () => {
               const statusConfig = getStatusBadgeConfig(item.ApprovalStatus, s);
               return (
                 <View key={item.ReimbursesId || index} style={s.listItem}>
-                  <View style={s.listItemIconContainer}>
-                    <Icon name="cash" size={20} color={theme.success} />
+                  <View style={[s.listItemIconContainer, s.tileSuccess]}>
+                    <Icon name="cash" size={22} color={theme.success} />
                   </View>
                   <View style={s.listItemContent}>
                     <Text style={s.listItemTitle}>
-                      Rp{' '}
+                      Rp{" "}
                       {parseFloat(item.TotalReimbursesAmount).toLocaleString(
-                        'id-ID',
+                        "id-ID",
                       )}
                     </Text>
                     <Text style={s.listItemSubtitle}>
-                      {item.project?.ProjectName || 'Project'}
+                      {item.project?.ProjectName || "Team"}
                     </Text>
                     <Text style={s.listItemDate}>
-                      {new Date(item.createdAt).toLocaleDateString('id-ID')}
+                      {new Date(item.createdAt).toLocaleDateString("id-ID")}
                     </Text>
                   </View>
                   <View style={[s.statusBadge, statusConfig.style]}>
@@ -405,10 +411,10 @@ const HomeScreen = () => {
               const statusConfig = getStatusBadgeConfig(item.ApprovalStatus, s);
               return (
                 <View key={item.LeaveRequestId || index} style={s.listItem}>
-                  <View style={s.listItemIconContainer}>
+                  <View style={[s.listItemIconContainer, s.tileWarning]}>
                     <Icon
                       name="calendar-remove"
-                      size={20}
+                      size={22}
                       color={theme.warning}
                     />
                   </View>
@@ -417,15 +423,15 @@ const HomeScreen = () => {
                       {item.LeaveRequestReason}
                     </Text>
                     <Text style={s.listItemSubtitle}>
-                      {item.project?.ProjectName || 'Project'}
+                      {item.project?.ProjectName || "Team"}
                     </Text>
                     <Text style={s.listItemDate}>
                       {new Date(item.LeaveRequestStart).toLocaleDateString(
-                        'id-ID',
-                      )}{' '}
-                      -{' '}
+                        "id-ID",
+                      )}{" "}
+                      -{" "}
                       {new Date(item.LeaveRequestEnd).toLocaleDateString(
-                        'id-ID',
+                        "id-ID",
                       )}
                     </Text>
                   </View>
@@ -447,8 +453,8 @@ const HomeScreen = () => {
             <View style={s.emptyStateContainer}>
               <Icon
                 name="check-circle-outline"
-                size={64}
-                color={theme.textMuted}
+                size={48}
+                color={theme.borderStrong}
               />
 
               <Text style={s.emptyStateTitle}>All Clear!</Text>
@@ -460,7 +466,7 @@ const HomeScreen = () => {
       </ScrollView>
 
       <ConfirmModal {...dialogProps} />
-    </SafeAreaView>
+    </Screen>
   );
 };
 
@@ -472,8 +478,8 @@ const styles = theme =>
     },
     loadingContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
     },
     loadingText: {
       ...TYPOGRAPHY.body,
@@ -484,194 +490,176 @@ const styles = theme =>
       backgroundColor: theme.primaryBlue,
       paddingTop: SPACING.md,
       paddingBottom: SPACING.lg,
-      paddingHorizontal: SPACING.lg,
-      elevation: 4,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.15,
-      shadowRadius: 6,
+      paddingHorizontal: SPACING.mlg,
     },
     headerContent: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
     },
     userInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       flex: 1,
       paddingRight: SPACING.sm,
     },
     avatarContainer: {
       marginRight: SPACING.sm,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      overflow: 'hidden',
-      backgroundColor: 'rgba(255,255,255,0.2)',
-    },
-    avatarImage: {
-      width: '100%',
-      height: '100%',
     },
     userTextContainer: {
       flex: 1,
     },
     greeting: {
-      fontSize: 12,
-      color: 'rgba(255, 255, 255, 0.8)',
-      fontWeight: '400',
-      marginBottom: 2,
+      ...TYPOGRAPHY.footnote,
+      color: theme.onPrimaryMuted,
     },
     username: {
-      ...TYPOGRAPHY.h3,
-      color: theme.white,
-      fontWeight: '700',
-      marginBottom: 2,
+      ...TYPOGRAPHY.title3,
+      color: theme.onPrimary,
+      marginVertical: 2,
     },
     email: {
-      fontSize: 12,
-      color: 'rgba(255, 255, 255, 0.85)',
-      fontWeight: '400',
-      marginBottom: 4,
+      ...TYPOGRAPHY.footnote,
+      color: theme.onPrimaryMuted,
+      marginBottom: SPACING.xs,
     },
     roleBadge: {
-      backgroundColor: 'rgba(255, 255, 255, 0.2)',
+      backgroundColor: theme.onPrimaryFill,
       paddingHorizontal: SPACING.sm,
       paddingVertical: 2,
-      borderRadius: 12,
-      alignSelf: 'flex-start',
+      borderRadius: RADIUS.full,
+      alignSelf: "flex-start",
     },
     roleText: {
-      fontSize: 11,
-      color: theme.white,
-      fontWeight: '600',
+      ...TYPOGRAPHY.caption,
+      fontWeight: "600",
+      color: theme.onPrimary,
     },
     settingsButton: {
-      backgroundColor: 'rgba(255, 255, 255, 0.2)',
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      justifyContent: 'center',
-      alignItems: 'center',
+      backgroundColor: theme.onPrimaryFill,
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.full,
+      justifyContent: "center",
+      alignItems: "center",
     },
     content: {
+      ...surface.content(),
       flex: 1,
     },
     statsContainer: {
-      paddingHorizontal: SPACING.lg,
-      paddingTop: SPACING.xl,
-      paddingBottom: SPACING.md,
+      paddingHorizontal: SPACING.md,
+      paddingTop: SPACING.mlg,
+      paddingBottom: SPACING.sm,
     },
     statsGrid: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
+      flexDirection: "row",
+      justifyContent: "space-between",
       gap: SPACING.sm,
     },
+    // Kartu statistik (B §8): kartu putih + ikon dalam kotak tonal.
     statCard: {
       flex: 1,
-      borderRadius: 16,
-      padding: SPACING.md,
-      alignItems: 'center',
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 1},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
+      minWidth: 0,
+      backgroundColor: theme.backgroundCard,
+      borderRadius: RADIUS.lg,
+      padding: SPACING.smd,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
+    },
+    statIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: RADIUS.md,
+      alignItems: "center",
+      justifyContent: "center",
     },
     statNumber: {
-      ...TYPOGRAPHY.h1,
-      fontWeight: '700',
-      color: theme.text,
-      marginTop: SPACING.xs,
+      ...TYPOGRAPHY.title1,
+      color: theme.textMain,
+      marginTop: SPACING.smd,
     },
     statLabel: {
-      ...TYPOGRAPHY.caption,
+      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: SPACING.xs,
-      textAlign: 'center',
     },
-    statCardOrange: {
-      backgroundColor: theme.statusPendingBg,
+    tileInfo: {
+      backgroundColor: theme.primaryBlueLight,
     },
-    statCardYellow: {
-      backgroundColor: theme.statusLeadBg,
+    tileWarning: {
+      backgroundColor: theme.warningLight,
     },
-    statCardGreen: {
-      backgroundColor: theme.statusHrBg,
+    tileSuccess: {
+      backgroundColor: theme.successLight,
     },
     listContainer: {
-      paddingHorizontal: SPACING.lg,
+      paddingHorizontal: SPACING.md,
       paddingTop: SPACING.md,
       paddingBottom: SPACING.md,
     },
     listHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       marginBottom: SPACING.md,
       gap: SPACING.sm,
     },
     listTitle: {
-      ...TYPOGRAPHY.h3,
-      fontWeight: '700',
-      color: theme.text,
+      ...TYPOGRAPHY.title3,
+      color: theme.textMain,
     },
     listItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       backgroundColor: theme.backgroundCard,
-      borderRadius: 12,
-      padding: SPACING.md,
+      borderRadius: RADIUS.lg,
+      padding: SPACING.smd,
       marginBottom: SPACING.sm,
-      elevation: 1,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 1},
-      shadowOpacity: 0.05,
-      shadowRadius: 2,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
     },
     listItemIconContainer: {
-      width: 48,
-      height: 48,
-      borderRadius: 12,
-      backgroundColor: theme.primaryBlue,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginRight: SPACING.md,
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: SPACING.smd,
     },
     listItemContent: {
       flex: 1,
-      justifyContent: 'center',
+      justifyContent: "center",
     },
     listItemHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: 4,
     },
     listItemDate: {
+      ...TYPOGRAPHY.headline,
       fontSize: TYPOGRAPHY.fontSize.md,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold,
-      color: theme.text,
+      color: theme.textMain,
       flex: 1,
     },
     listItemTime: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      color: theme.primaryBlue,
+      ...TYPOGRAPHY.footnote,
+      color: theme.textBody,
     },
     listItemProject: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
+      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: 4,
+      marginTop: 2,
     },
     listItemActivity: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      color: theme.text,
-      marginTop: 4,
-      fontStyle: 'italic',
+      ...TYPOGRAPHY.footnote,
+      color: theme.textSecondary,
+      marginTop: 2,
     },
     listItemTitle: {
       ...TYPOGRAPHY.body,
-      fontWeight: '600',
+      fontWeight: "600",
       color: theme.text,
       marginBottom: 4,
     },
@@ -683,27 +671,25 @@ const styles = theme =>
     statusBadge: {
       paddingHorizontal: SPACING.sm,
       paddingVertical: 4,
-      borderRadius: 8,
+      borderRadius: RADIUS.full,
       marginLeft: SPACING.sm,
     },
     ...getStatusBadgeStyles(theme),
     emptyStateContainer: {
-      alignItems: 'center',
+      alignItems: "center",
       paddingVertical: SPACING.xxl * 2,
       paddingHorizontal: SPACING.lg,
     },
     emptyStateTitle: {
-      ...TYPOGRAPHY.h2,
-      fontWeight: '700',
-      color: theme.text,
-      marginTop: SPACING.lg,
-      marginBottom: SPACING.sm,
+      ...TYPOGRAPHY.headline,
+      color: theme.textMain,
+      marginTop: SPACING.md,
+      marginBottom: SPACING.xs,
     },
     emptyStateMessage: {
-      ...TYPOGRAPHY.body,
+      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      textAlign: 'center',
-      lineHeight: 22,
+      textAlign: "center",
     },
   });
 

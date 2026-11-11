@@ -1,5 +1,7 @@
-import React from 'react';
-import {View, Text, StyleSheet} from 'react-native';
+import React from "react";
+import {View, Text, StyleSheet} from "react-native";
+import {COLORS} from "../../theme/colors";
+import {TYPOGRAPHY} from "../../theme/typography";
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -8,12 +10,12 @@ class ErrorBoundary extends React.Component {
   }
 
   static getDerivedStateFromError(error) {
-    console.error('❌ ERROR BOUNDARY CAUGHT:', error);
+    console.error("❌ ERROR BOUNDARY CAUGHT:", error);
     return {hasError: true, error};
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('❌ ERROR BOUNDARY DETAIL:', error, errorInfo);
+    console.error("❌ ERROR BOUNDARY DETAIL:", error, errorInfo);
   }
 
   render() {
@@ -32,21 +34,20 @@ class ErrorBoundary extends React.Component {
 const styles = StyleSheet.create({
   errorContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-    backgroundColor: '#fff',
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+    backgroundColor: COLORS.background,
   },
   errorText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 10,
-    color: '#000',
+    ...TYPOGRAPHY.headline,
+    marginBottom: 8,
+    color: COLORS.textMain,
   },
   errorDetail: {
-    fontSize: 14,
-    color: 'red',
-    textAlign: 'center',
+    ...TYPOGRAPHY.footnote,
+    color: COLORS.errorColor,
+    textAlign: "center",
   },
 });
 

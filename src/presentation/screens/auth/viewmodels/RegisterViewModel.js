@@ -1,17 +1,17 @@
-import {useState, useCallback, useEffect} from 'react';
-import {Logger} from '../../../../infrastructure/logger/Logger';
-import {AppError} from '../../../../infrastructure/error/AppError';
-import {APP_CONSTANTS} from '../../../../shared/constants/AppConstants';
+import {useState, useCallback, useEffect} from "react";
+import {Logger} from "../../../../infrastructure/logger/Logger";
+import {AppError} from "../../../../infrastructure/error/AppError";
+import {APP_CONSTANTS} from "../../../../shared/constants/AppConstants";
 
 export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
   const [state, setState] = useState({
-    email: '',
-    password: '',
-    confirmPassword: '',
-    name: '',
-    phone: '',
-    address: '',
-    roleId: '',
+    email: "",
+    password: "",
+    confirmPassword: "",
+    name: "",
+    phone: "",
+    address: "",
+    roleId: "",
     gender: true,
     signature: null,
     showPassword: false,
@@ -19,16 +19,16 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
     isLoading: false,
     roles: [],
     rolesLoading: true,
-    rolesError: '',
-    emailError: '',
-    passwordError: '',
-    confirmPasswordError: '',
-    nameError: '',
-    phoneError: '',
-    addressError: '',
-    roleError: '',
-    signatureError: '',
-    registerError: '',
+    rolesError: "",
+    emailError: "",
+    passwordError: "",
+    confirmPasswordError: "",
+    nameError: "",
+    phoneError: "",
+    addressError: "",
+    roleError: "",
+    signatureError: "",
+    registerError: "",
   });
 
   // Load roles on mount
@@ -37,21 +37,21 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
   }, []);
 
   const loadRoles = useCallback(async () => {
-    Logger.info('📋 Loading roles...');
-    setState(prev => ({...prev, rolesLoading: true, rolesError: ''}));
+    Logger.info("📋 Loading roles...");
+    setState(prev => ({...prev, rolesLoading: true, rolesError: ""}));
 
     try {
       const roles = await getRolesUseCase.execute();
-      Logger.info('✅ Roles loaded:', roles.length);
+      Logger.info("✅ Roles loaded:", roles.length);
       setState(prev => ({...prev, roles, rolesLoading: false}));
     } catch (error) {
-      Logger.error('❌ Error loading roles:', error);
+      Logger.error("❌ Error loading roles:", error);
       const errorMessage =
         error instanceof AppError
           ? error.message
           : error instanceof Error
-            ? error.message
-            : "Failed to load role list";
+          ? error.message
+          : "Failed to load role list";
       setState(prev => ({
         ...prev,
         rolesLoading: false,
@@ -61,15 +61,15 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
   }, [getRolesUseCase]);
 
   const setEmail = useCallback(email => {
-    setState(prev => ({...prev, email, emailError: '', registerError: ''}));
+    setState(prev => ({...prev, email, emailError: "", registerError: ""}));
   }, []);
 
   const setPassword = useCallback(password => {
     setState(prev => ({
       ...prev,
       password,
-      passwordError: '',
-      registerError: '',
+      passwordError: "",
+      registerError: "",
     }));
   }, []);
 
@@ -77,48 +77,53 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
     setState(prev => ({
       ...prev,
       confirmPassword,
-      confirmPasswordError: '',
-      registerError: '',
+      confirmPasswordError: "",
+      registerError: "",
     }));
   }, []);
 
   const setName = useCallback(name => {
-    setState(prev => ({...prev, name, nameError: '', registerError: ''}));
+    setState(prev => ({...prev, name, nameError: "", registerError: ""}));
   }, []);
 
   const setPhone = useCallback(phone => {
     // Allow only numbers and limit to reasonable phone number length
-    const cleaned = phone.replace(/[^0-9]/g, '');
+    const cleaned = phone.replace(/[^0-9]/g, "");
     if (cleaned.length <= 15) {
       setState(prev => ({
         ...prev,
         phone: cleaned,
-        phoneError: '',
-        registerError: '',
+        phoneError: "",
+        registerError: "",
       }));
     }
   }, []);
 
   const setAddress = useCallback(address => {
-    setState(prev => ({...prev, address, addressError: '', registerError: ''}));
+    setState(prev => ({...prev, address, addressError: "", registerError: ""}));
   }, []);
 
   const setRoleId = useCallback(roleId => {
-    Logger.debug('👤 Role selected:', roleId);
-    setState(prev => ({...prev, roleId, roleError: '', registerError: ''}));
+    Logger.debug("👤 Role selected:", roleId);
+    setState(prev => ({...prev, roleId, roleError: "", registerError: ""}));
   }, []);
 
   const setGender = useCallback(gender => {
-    Logger.debug('⚧ Gender selected:', gender ? 'Male' : 'Female');
-    setState(prev => ({...prev, gender, registerError: ''}));
+    Logger.debug("⚧ Gender selected:", gender ? "Male" : "Female");
+    setState(prev => ({...prev, gender, registerError: ""}));
   }, []);
 
   const setSignature = useCallback(base64 => {
-    setState(prev => ({...prev, signature: base64, signatureError: '', registerError: ''}));
+    setState(prev => ({
+      ...prev,
+      signature: base64,
+      signatureError: "",
+      registerError: "",
+    }));
   }, []);
 
   const clearSignature = useCallback(() => {
-    setState(prev => ({...prev, signature: null, signatureError: ''}));
+    setState(prev => ({...prev, signature: null, signatureError: ""}));
   }, []);
 
   const toggleShowPassword = useCallback(() => {
@@ -183,15 +188,21 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
       return false;
     }
     if (name.trim().length < 3) {
-      setState(prev => ({...prev, nameError: "*Name must be at least 3 characters"}));
+      setState(prev => ({
+        ...prev,
+        nameError: "*Name must be at least 3 characters",
+      }));
       return false;
     }
     return true;
   };
 
   const validatePhone = phone => {
-    // Phone is optional, but if provided, must be valid
-    if (phone && phone.length < 10) {
+    if (!phone.trim()) {
+      setState(prev => ({...prev, phoneError: "*Phone number is required"}));
+      return false;
+    }
+    if (phone.length < 10) {
       setState(prev => ({
         ...prev,
         phoneError: "*Phone number must be at least 10 digits",
@@ -219,26 +230,26 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
 
   const validateSignature = signature => {
     if (!signature) {
-      setState(prev => ({...prev, signatureError: '*Signature is required'}));
+      setState(prev => ({...prev, signatureError: "*Signature is required"}));
       return false;
     }
     return true;
   };
 
   const validate = () => {
-    Logger.debug('🔍 Validating registration form...');
+    Logger.debug("🔍 Validating registration form...");
 
     setState(prev => ({
       ...prev,
-      emailError: '',
-      passwordError: '',
-      confirmPasswordError: '',
-      nameError: '',
-      phoneError: '',
-      addressError: '',
-      roleError: '',
-      signatureError: '',
-      registerError: '',
+      emailError: "",
+      passwordError: "",
+      confirmPasswordError: "",
+      nameError: "",
+      phoneError: "",
+      addressError: "",
+      roleError: "",
+      signatureError: "",
+      registerError: "",
     }));
 
     const emailValid = validateEmail(state.email);
@@ -262,19 +273,19 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
       addressValid &&
       roleValid &&
       signatureValid;
-    Logger.debug('🔍 Validation result:', isValid);
+    Logger.debug("🔍 Validation result:", isValid);
     return isValid;
   };
 
   const register = useCallback(async () => {
-    Logger.info('📝 Register attempt for:', state.email);
+    Logger.info("📝 Register attempt for:", state.email);
 
     if (!validate()) {
-      Logger.warn('❌ Validation failed');
+      Logger.warn("❌ Validation failed");
       return false;
     }
 
-    setState(prev => ({...prev, isLoading: true, registerError: ''}));
+    setState(prev => ({...prev, isLoading: true, registerError: ""}));
 
     try {
       const data = {
@@ -287,7 +298,7 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
         gender: state.gender,
       };
 
-      Logger.debug('📝 Registering with data:', {
+      Logger.debug("📝 Registering with data:", {
         email: data.email,
         name: data.name,
         phone: data.phone,
@@ -296,16 +307,16 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
       });
 
       const result = await registerUseCase.execute(data);
-      Logger.info('✅ Register success:', result.user.email);
+      Logger.info("✅ Register success:", result.user.email);
       return true;
     } catch (error) {
-      Logger.error('❌ Register error:', error);
+      Logger.error("❌ Register error:", error);
       const errorMessage =
         error instanceof AppError
           ? error.message
           : error instanceof Error
-            ? error.message
-            : 'An error occurred during registration';
+          ? error.message
+          : "An error occurred during registration";
       setState(prev => ({...prev, registerError: errorMessage}));
       return false;
     } finally {
@@ -314,15 +325,15 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
   }, [state, registerUseCase]);
 
   const resetForm = useCallback(() => {
-    Logger.info('🔄 Resetting registration form');
+    Logger.info("🔄 Resetting registration form");
     setState({
-      email: '',
-      password: '',
-      confirmPassword: '',
-      name: '',
-      phone: '',
-      address: '',
-      roleId: '',
+      email: "",
+      password: "",
+      confirmPassword: "",
+      name: "",
+      phone: "",
+      address: "",
+      roleId: "",
       gender: true,
       signature: null,
       showPassword: false,
@@ -330,16 +341,16 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
       isLoading: false,
       roles: state.roles,
       rolesLoading: false,
-      rolesError: '',
-      emailError: '',
-      passwordError: '',
-      confirmPasswordError: '',
-      nameError: '',
-      phoneError: '',
-      addressError: '',
-      roleError: '',
-      signatureError: '',
-      registerError: '',
+      rolesError: "",
+      emailError: "",
+      passwordError: "",
+      confirmPasswordError: "",
+      nameError: "",
+      phoneError: "",
+      addressError: "",
+      roleError: "",
+      signatureError: "",
+      registerError: "",
     });
   }, [state.roles]);
 
@@ -357,6 +368,7 @@ export const useRegisterViewModel = (registerUseCase, getRolesUseCase) => {
     clearSignature,
     toggleShowPassword,
     toggleShowConfirmPassword,
+    validate,
     register,
     loadRoles,
     resetForm,

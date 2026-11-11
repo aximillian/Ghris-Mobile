@@ -1,4 +1,4 @@
-import {Logger} from '../../../infrastructure/logger/Logger';
+import {Logger} from "../../../infrastructure/logger/Logger";
 
 export class ProjectRemoteDataSource {
   constructor(httpClient) {
@@ -7,15 +7,15 @@ export class ProjectRemoteDataSource {
 
   async getActiveProject() {
     try {
-      Logger.info('📡 ProjectRemoteDataSource.getActiveProject');
+      Logger.info("📡 ProjectRemoteDataSource.getActiveProject");
       const response = await this.httpClient.post(
-        '/user-project/active-project',
+        "/user-project/active-project",
         {}, // Empty body as specified
       );
-      Logger.info('✅ Active project fetched:', response.data);
+      Logger.info("✅ Active project fetched:", response.data);
       return response.data;
     } catch (error) {
-      Logger.error('❌ ProjectRemoteDataSource.getActiveProject error:', error);
+      Logger.error("❌ ProjectRemoteDataSource.getActiveProject error:", error);
       throw error;
     }
   }

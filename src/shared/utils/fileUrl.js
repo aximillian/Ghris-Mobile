@@ -1,4 +1,4 @@
-import {API_CONFIG} from '../constants/ApiConstants';
+import {API_CONFIG} from "../constants/ApiConstants";
 
 // Backend menyimpan sebagian path file sebagai absolute filesystem path
 // (mis. "C:/Data/.../public/document/xxx.pdf") alih-alih relative URL.
@@ -7,13 +7,13 @@ import {API_CONFIG} from '../constants/ApiConstants';
 export function buildFileUrl(path) {
   if (!path) return null;
 
-  const normalized = String(path).replace(/\\/g, '/');
-  const baseUrl = API_CONFIG.baseUrl.replace(/\/$/, '');
+  const normalized = String(path).replace(/\\/g, "/");
+  const baseUrl = API_CONFIG.baseUrl.replace(/\/$/, "");
 
-  if (normalized.startsWith('http')) return normalized;
-  if (normalized.startsWith('/')) return `${baseUrl}${normalized}`;
+  if (normalized.startsWith("http")) return normalized;
+  if (normalized.startsWith("/")) return `${baseUrl}${normalized}`;
 
-  const idx = normalized.indexOf('public/');
+  const idx = normalized.indexOf("public/");
   if (idx !== -1) {
     return `${baseUrl}/${normalized.substring(idx)}`;
   }

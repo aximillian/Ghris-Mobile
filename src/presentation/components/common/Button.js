@@ -1,126 +1,143 @@
-import React from 'react';
+import React from "react";
 import {
-  TouchableOpacity,
+  Pressable,
   Text,
   StyleSheet,
   ActivityIndicator,
-} from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {SPACING, RADIUS, SHADOWS} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {useAppTheme} from '../../theme/useAppTheme';
+  View,
+} from "react-native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {SPACING, RADIUS, CONTROL} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {useAppTheme} from "../../theme/useAppTheme";
+
+// Hierarki tombol (UI-GUIDELINES B §8):
+//   primary     — aksi utama (Submit, Save, Login): biru terisi
+//   tonal       — aksi sekunder: latar primary 50, teks primary 600
+//   tertiary    — tanpa latar (Cancel)
+//   danger      — destruktif dalam konfirmasi: merah terisi
+//   dangerTonal — destruktif di luar dialog: latar merah muda, teks merah
+//   success     — Approve / Activate: hijau 700, teks putih
+// Alias lama: 'secondary' & 'outline' -> tonal, 'text' -> tertiary.
+const ALIASES = {secondary: "tonal", outline: "tonal", text: "tertiary"};
+
+const getPalette = (variant, theme) => {
+  switch (variant) {
+    case "tonal":
+      return {
+        bg: theme.primaryBlueLight,
+        pressed: theme.primaryTonalPressed,
+        fg: theme.primaryHover,
+      };
+    case "tertiary":
+      return {
+        bg: "transparent",
+        pressed: theme.backgroundSecondary,
+        fg: theme.primaryBlue,
+      };
+    case "danger":
+      return {
+        bg: theme.errorColor,
+        pressed: theme.errorPressed,
+        fg: theme.onPrimary,
+      };
+    case "dangerTonal":
+      return {
+        bg: theme.errorLight,
+        pressed: theme.errorBorder,
+        fg: theme.errorColor,
+      };
+    case "success":
+      return {
+        bg: theme.success,
+        pressed: theme.successHover,
+        fg: theme.onPrimary,
+      };
+    default:
+      return {
+        bg: theme.primaryBlue,
+        pressed: theme.primaryHover,
+        fg: theme.onPrimary,
+      };
+  }
+};
+
+const SIZES = {
+  small: {
+    height: CONTROL.heightSm,
+    paddingHorizontal: SPACING.md,
+    text: TYPOGRAPHY.subheadline,
+    icon: 18,
+  },
+  medium: {
+    height: CONTROL.height,
+    paddingHorizontal: SPACING.mlg,
+    text: TYPOGRAPHY.headline,
+    icon: 20,
+  },
+  large: {
+    height: CONTROL.heightLg,
+    paddingHorizontal: SPACING.lg,
+    text: TYPOGRAPHY.headline,
+    icon: 22,
+  },
+};
 
 const Button = ({
   title,
   onPress,
-  variant = 'primary',
-  size = 'medium',
+  variant = "primary",
+  size = "medium",
   disabled = false,
   loading = false,
   leftIcon,
   rightIcon,
+  fullWidth = false,
   style,
   textStyle,
 }) => {
   const theme = useAppTheme();
-
-  const getVariantStyle = () => {
-    switch (variant) {
-      case 'primary':
-        return {backgroundColor: theme.primaryGreen};
-      case 'secondary':
-        return {backgroundColor: theme.primaryBlue};
-      case 'outline':
-        return {
-          backgroundColor: 'transparent',
-          borderWidth: 2,
-          borderColor: theme.primaryGreen,
-        };
-      case 'danger':
-        return {backgroundColor: theme.errorColor};
-      default:
-        return {backgroundColor: theme.primaryGreen};
-    }
-  };
-
-  const getTextVariantStyle = () => {
-    switch (variant) {
-      case 'primary':
-        return {color: theme.iconOnPrimary};
-      case 'secondary':
-        return {color: theme.iconOnPrimary};
-      case 'outline':
-        return {color: theme.primaryGreen};
-      case 'danger':
-        return {color: theme.iconOnPrimary};
-      default:
-        return {color: theme.iconOnPrimary};
-    }
-  };
-
-  const getSizeStyle = () => {
-    switch (size) {
-      case 'small':
-        return {paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md};
-      case 'medium':
-        return {paddingVertical: SPACING.md, paddingHorizontal: SPACING.lg};
-      case 'large':
-        return {paddingVertical: SPACING.lg, paddingHorizontal: SPACING.xl};
-      default:
-        return {paddingVertical: SPACING.md, paddingHorizontal: SPACING.lg};
-    }
-  };
-
-  const getTextSizeStyle = () => {
-    switch (size) {
-      case 'small':
-        return {fontSize: TYPOGRAPHY.fontSize.sm};
-      case 'medium':
-        return {fontSize: TYPOGRAPHY.fontSize.md};
-      case 'large':
-        return {fontSize: TYPOGRAPHY.fontSize.lg};
-      default:
-        return {fontSize: TYPOGRAPHY.fontSize.md};
-    }
-  };
-
+  const v = ALIASES[variant] || variant;
+  const palette = getPalette(v, theme);
+  const sz = SIZES[size] || SIZES.medium;
   const isDisabled = disabled || loading;
+  const fg = isDisabled && v !== "tertiary" ? theme.textTertiary : palette.fg;
 
   return (
-    <TouchableOpacity
-      style={[
-        styles.button,
-        getVariantStyle(),
-        getSizeStyle(),
-        isDisabled && styles.disabledButton,
-        style,
-      ]}
+    <Pressable
       onPress={onPress}
       disabled={isDisabled}
-      activeOpacity={0.7}>
+      accessibilityRole="button"
+      accessibilityState={{disabled: isDisabled, busy: loading}}
+      style={({pressed}) => [
+        styles.button,
+        {
+          minHeight: sz.height,
+          paddingHorizontal: sz.paddingHorizontal,
+          backgroundColor: pressed ? palette.pressed : palette.bg,
+        },
+        isDisabled && v !== "tertiary" && {backgroundColor: theme.fill},
+        isDisabled && v === "tertiary" && styles.disabledText,
+        fullWidth && styles.fullWidth,
+        style,
+      ]}>
       {loading ? (
-        <ActivityIndicator
-          color={
-            variant === 'outline' ? theme.primaryGreen : theme.iconOnPrimary
-          }
-        />
+        <ActivityIndicator color={palette.fg} />
       ) : (
-        <>
+        <View style={styles.row}>
           {leftIcon && (
             <Icon
               name={leftIcon}
-              size={20}
-              color={
-                variant === 'outline' ? theme.primaryGreen : theme.iconOnPrimary
-              }
+              size={sz.icon}
+              color={fg}
               style={styles.leftIcon}
             />
           )}
           <Text
+            numberOfLines={1}
             style={[
               styles.text,
-              getTextVariantStyle(),
-              getTextSizeStyle(),
+              {fontSize: sz.text.fontSize, color: fg},
               textStyle,
             ]}>
             {title}
@@ -128,32 +145,37 @@ const Button = ({
           {rightIcon && (
             <Icon
               name={rightIcon}
-              size={20}
-              color={
-                variant === 'outline' ? theme.primaryGreen : theme.iconOnPrimary
-              }
+              size={sz.icon}
+              color={fg}
               style={styles.rightIcon}
             />
           )}
-        </>
+        </View>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: RADIUS.lg,
-    ...SHADOWS.md,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: RADIUS.md,
   },
-  disabledButton: {
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fullWidth: {
+    alignSelf: "stretch",
+  },
+  disabledText: {
     opacity: 0.5,
   },
   text: {
-    fontWeight: TYPOGRAPHY.fontWeight.semibold,
+    fontWeight: "600",
+    flexShrink: 1,
   },
   leftIcon: {
     marginRight: SPACING.sm,

@@ -1,32 +1,31 @@
-import React, {useState, useRef, useMemo} from 'react';
+import React, {useState, useRef, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
-  useWindowDimensions,
   Animated,
   PanResponder,
-} from 'react-native';
-import {useRoute} from '@react-navigation/native';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import AttendanceApprovalScreen from '../approval/AttendanceApprovalScreen';
-import ReimbursementApprovalScreen from '../approval/ReimbursementApprovalScreen';
-import LeaveApprovalScreen from '../approval/LeaveApprovalScreen';
+} from "react-native";
+import Screen from "../../components/common/Screen";
+import {useRoute} from "@react-navigation/native";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, RADIUS, SHADOWS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import AttendanceApprovalScreen from "../approval/AttendanceApprovalScreen";
+import ReimbursementApprovalScreen from "../approval/ReimbursementApprovalScreen";
+import LeaveApprovalScreen from "../approval/LeaveApprovalScreen";
+import {surface} from "../../theme/commonStyles";
 
 const ApprovalScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
-  const layout = useWindowDimensions();
   const route = useRoute();
   const tabs = [
-    {key: 'attendance', label: 'Attendance'},
-    {key: 'reimbursement', label: 'Reimbursement'},
-    {key: 'leave', label: 'Leave'},
+    {key: "attendance", label: "Attendance"},
+    {key: "reimbursement", label: "Reimburse"},
+    {key: "leave", label: "Leave"},
   ];
   // Dibuka lewat push notification (mis. "Presensi Baru") bisa membawa
   // initialTabKey supaya langsung terbuka di tab yang relevan.
@@ -66,9 +65,9 @@ const ApprovalScreen = () => {
   };
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar
-        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        barStyle={theme.isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.white}
       />
 
@@ -79,32 +78,31 @@ const ApprovalScreen = () => {
         <View style={s.backButton} />
       </View>
 
-      {/* Custom Tab Bar */}
+      {/* Segmented control (B §8: 2–3 pilihan setara) */}
       <View style={s.tabBar}>
-        {tabs.map((tab, index) => (
-          <TouchableOpacity
-            key={tab.key}
-            style={[
-              s.tabButton,
-              activeTab === index && s.activeTabButton,
-            ]}
-            onPress={() => setActiveTab(index)}>
-            <Text
-              style={[
-                s.tabLabel,
-                activeTab === index && s.activeTabLabel,
-              ]}>
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        <View style={s.segmented}>
+          {tabs.map((tab, index) => (
+            <TouchableOpacity
+              key={tab.key}
+              accessibilityRole="tab"
+              accessibilityState={{selected: activeTab === index}}
+              style={[s.tabButton, activeTab === index && s.activeTabButton]}
+              onPress={() => setActiveTab(index)}>
+              <Text
+                numberOfLines={1}
+                style={[s.tabLabel, activeTab === index && s.activeTabLabel]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
 
       {/* Tab Content with Swipe */}
       <View style={s.content} {...panResponder.panHandlers}>
         {renderContent()}
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 };
 
@@ -112,54 +110,51 @@ const styles = theme =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.white,
+      backgroundColor: theme.background,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: SPACING.md,
-      paddingVertical: SPACING.md,
-      backgroundColor: theme.white,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
+      ...surface.header(theme),
+      borderBottomWidth: 0,
     },
     backButton: {
-      width: 40,
-      height: 40,
-      alignItems: 'center',
-      justifyContent: 'center',
+      ...surface.iconButton(),
     },
     headerTitle: {
-      ...TYPOGRAPHY.h2,
-      fontSize: 20,
-      fontWeight: '700',
-      color: theme.text,
+      ...surface.headerTitle(theme),
     },
     tabBar: {
-      flexDirection: 'row',
       backgroundColor: theme.white,
+      paddingHorizontal: SPACING.md,
+      paddingBottom: SPACING.smd,
       borderBottomWidth: 1,
-      borderBottomColor: theme.border,
+      borderBottomColor: theme.separator,
+    },
+    segmented: {
+      ...surface.content(),
+      flexDirection: "row",
+      backgroundColor: theme.backgroundSecondary,
+      borderRadius: RADIUS.md,
+      padding: 3,
     },
     tabButton: {
       flex: 1,
-      paddingVertical: SPACING.md,
-      alignItems: 'center',
-      borderBottomWidth: 3,
-      borderBottomColor: 'transparent',
+      minHeight: 38,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: RADIUS.sm + 1,
+      paddingHorizontal: SPACING.xs,
     },
     activeTabButton: {
-      borderBottomColor: theme.primaryBlue,
+      backgroundColor: theme.white,
+      ...SHADOWS.sm,
     },
     tabLabel: {
-      ...TYPOGRAPHY.body,
-      fontSize: 13,
-      fontWeight: '600',
+      ...TYPOGRAPHY.footnote,
+      fontWeight: "600",
       color: theme.textSecondary,
     },
     activeTabLabel: {
-      color: theme.primaryBlue,
+      color: theme.textMain,
     },
     content: {
       flex: 1,

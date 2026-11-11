@@ -1,79 +1,101 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
   Image,
-  PermissionsAndroid,
-  Platform,
-  Modal,
-} from 'react-native';
-import {useNavigation} from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
-import {diContainer} from '../../../di/container';
-import {Logger} from '../../../infrastructure/logger/Logger';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {CustomDatePicker} from '../../components/common/CustomDatePicker';
-import Snackbar from '../../components/common/Snackbar';
-import {useSnackbar} from '../../hooks/useSnackbar';
+} from "react-native";
+import AppModal from "../../components/common/AppModal";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import Screen from "../../components/common/Screen";
+import {useNavigation, useRoute} from "@react-navigation/native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {launchCamera, launchImageLibrary} from "react-native-image-picker";
+import {diContainer} from "../../../di/container";
+import {Logger} from "../../../infrastructure/logger/Logger";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {MultiDatePicker} from "../../components/common/MultiDatePicker";
+import Snackbar from "../../components/common/Snackbar";
+import {useSnackbar} from "../../hooks/useSnackbar";
+import {usePhotoStamp} from "../../hooks/usePhotoStamp";
+import {useDialog} from "../../hooks/useDialog";
+import {useCameraPermission} from "../../hooks/useCameraPermission";
 
+import {surface} from "../../theme/commonStyles";
 const logger = Logger;
 
 export const LeaveFormScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
   const navigation = useNavigation();
+  const route = useRoute();
   const snackbar = useSnackbar();
+  const {dialogProps, show} = useDialog();
+  const ensureCamera = useCameraPermission(show);
+  const stampPhoto = usePhotoStamp();
+
+  // Kalau dibuka dari tombol Edit di LeaveDetailScreen, param ini berisi
+  // leave request (hasil mapLeaveRequest) yang sedang diedit.
+  const editingRequest = route.params?.leaveRequest;
+  const isEditMode = !!editingRequest;
 
   const [leaveTypes, setLeaveTypes] = useState([]);
-  const [selectedLeaveType, setSelectedLeaveType] = useState('');
-  const [selectedLeaveTypeName, setSelectedLeaveTypeName] = useState('');
+  const [selectedLeaveType, setSelectedLeaveType] = useState(
+    editingRequest?.leaveTypeId || "",
+  );
+  const [selectedLeaveTypeName, setSelectedLeaveTypeName] = useState(
+    editingRequest?.leaveTypeName || "",
+  );
   const [showTypeModal, setShowTypeModal] = useState(false);
-  const [startDate, setStartDate] = useState(new Date());
-  const [endDate, setEndDate] = useState(new Date());
-  const [reason, setReason] = useState('');
+  const [selectedDates, setSelectedDates] = useState(
+    editingRequest?.days || [],
+  ); // array 'YYYY-MM-DD'
+  const [reason, setReason] = useState(
+    editingRequest?.leaveRequestReason || "",
+  );
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingTypes, setIsLoadingTypes] = useState(true);
 
-  const [showStartDatePicker, setShowStartDatePicker] = useState(false);
-  const [showEndDatePicker, setShowEndDatePicker] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const getLeaveTypesUseCase = useMemo(
-    () => diContainer.resolve('GetLeaveTypesUseCase'),
+    () => diContainer.resolve("GetLeaveTypesUseCase"),
     [],
   );
   const createLeaveRequestUseCase = useMemo(
-    () => diContainer.resolve('CreateLeaveRequestUseCase'),
+    () => diContainer.resolve("CreateLeaveRequestUseCase"),
+    [],
+  );
+  const updateLeaveRequestUseCase = useMemo(
+    () => diContainer.resolve("UpdateLeaveRequestUseCase"),
     [],
   );
 
-  useEffect(() => {
-    loadLeaveTypes();
-  }, []);
-
-  const loadLeaveTypes = async () => {
+  const loadLeaveTypes = useCallback(async () => {
     try {
-      logger.info('LeaveFormScreen: Loading leave types');
+      logger.info("LeaveFormScreen: Loading leave types");
       const types = await getLeaveTypesUseCase.execute(true);
       setLeaveTypes(types);
-      logger.info('LeaveFormScreen: Leave types loaded', types);
+      logger.info("LeaveFormScreen: Leave types loaded", types);
     } catch (error) {
-      logger.error('LeaveFormScreen: Error loading leave types', error);
-      snackbar.showError('Failed to load leave types');
+      logger.error("LeaveFormScreen: Error loading leave types", error);
+      snackbar.showError("Failed to load leave types");
     } finally {
       setIsLoadingTypes(false);
     }
-  };
+  }, [getLeaveTypesUseCase, snackbar]);
+
+  useEffect(() => {
+    loadLeaveTypes();
+  }, [loadLeaveTypes]);
 
   const handleTypeSelect = type => {
     setSelectedLeaveType(type.id);
@@ -81,59 +103,32 @@ export const LeaveFormScreen = () => {
     setShowTypeModal(false);
   };
 
-  const requestCameraPermission = async () => {
-    if (Platform.OS === 'android') {
-      try {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.CAMERA,
-          {
-            title: 'Camera Permission',
-            message: 'App needs access to your camera to take photos',
-            buttonNeutral: 'Ask Me Later',
-            buttonNegative: 'Cancel',
-            buttonPositive: 'OK',
-          },
-        );
-        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-          snackbar.showWarning(
-            'Camera permission is required. Please enable it in Settings.',
-          );
-          return false;
-        }
-        return true;
-      } catch (err) {
-        logger.error(
-          'LeaveFormScreen: Error requesting camera permission',
-          err,
-        );
-        return false;
-      }
-    }
-    return true;
-  };
-
   const handleTakePhoto = async () => {
-    const hasPermission = await requestCameraPermission();
-    if (!hasPermission) return;
+    if (!(await ensureCamera("foto lampiran cuti"))) {
+      return;
+    }
 
     launchCamera(
       {
-        mediaType: 'photo',
+        mediaType: "photo",
         quality: 0.8,
-        saveToPhotos: true,
+        saveToPhotos: false,
       },
-      response => {
+      async response => {
         if (response.didCancel) {
-          logger.info('LeaveFormScreen: User cancelled camera');
+          logger.info("LeaveFormScreen: User cancelled camera");
         } else if (response.errorCode) {
-          logger.error(
-            'LeaveFormScreen: Camera error',
-            response.errorMessage,
-          );
-          snackbar.showError('Failed to take photo');
+          logger.error("LeaveFormScreen: Camera error", response.errorMessage);
+          snackbar.showError("Failed to take photo");
         } else if (response.assets && response.assets.length > 0) {
-          setSelectedPhoto(response.assets[0]);
-          logger.info('LeaveFormScreen: Photo taken', response.assets[0]);
+          try {
+            const stamped = await stampPhoto(response.assets[0]);
+            setSelectedPhoto(stamped);
+            logger.info("LeaveFormScreen: Photo taken", stamped);
+          } catch (error) {
+            logger.error("LeaveFormScreen: Photo stamp error", error);
+            snackbar.showError(error.message);
+          }
         }
       },
     );
@@ -142,24 +137,18 @@ export const LeaveFormScreen = () => {
   const handleChooseFromGallery = () => {
     launchImageLibrary(
       {
-        mediaType: 'photo',
+        mediaType: "photo",
         quality: 0.8,
       },
       response => {
         if (response.didCancel) {
-          logger.info('LeaveFormScreen: User cancelled gallery');
+          logger.info("LeaveFormScreen: User cancelled gallery");
         } else if (response.errorCode) {
-          logger.error(
-            'LeaveFormScreen: Gallery error',
-            response.errorMessage,
-          );
-          snackbar.showError('Failed to choose photo');
+          logger.error("LeaveFormScreen: Gallery error", response.errorMessage);
+          snackbar.showError("Failed to choose photo");
         } else if (response.assets && response.assets.length > 0) {
           setSelectedPhoto(response.assets[0]);
-          logger.info(
-            'LeaveFormScreen: Photo selected',
-            response.assets[0],
-          );
+          logger.info("LeaveFormScreen: Photo selected", response.assets[0]);
         }
       },
     );
@@ -169,33 +158,25 @@ export const LeaveFormScreen = () => {
     setSelectedPhoto(null);
   };
 
-  const formatDateForDisplay = date => {
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
+  // item berupa 'YYYY-MM-DD' -> 'DD/MM/YYYY' untuk ditampilkan.
+  const formatDateForDisplay = isoDate => {
+    const [year, month, day] = isoDate.split("-");
     return `${day}/${month}/${year}`;
-  };
-
-  const formatDateForAPI = date => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
   };
 
   const validateForm = () => {
     if (!selectedLeaveType) {
-      snackbar.showError('Please select a leave type');
+      snackbar.showError("Please select a leave type");
       return false;
     }
 
-    if (startDate > endDate) {
-      snackbar.showError('Start date cannot be after end date');
+    if (selectedDates.length === 0) {
+      snackbar.showError("Please select at least one leave date");
       return false;
     }
 
     if (!reason.trim()) {
-      snackbar.showError('Please enter a reason');
+      snackbar.showError("Please enter a reason");
       return false;
     }
 
@@ -203,50 +184,64 @@ export const LeaveFormScreen = () => {
   };
 
   const handleSubmit = async () => {
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      return;
+    }
 
     setIsLoading(true);
     try {
-      logger.info('LeaveFormScreen: Submitting leave request');
+      if (isEditMode) {
+        logger.info("LeaveFormScreen: Updating leave request", {
+          id: editingRequest.id,
+        });
 
-      let fileObject = null;
-      if (selectedPhoto) {
-        fileObject = {
-          uri: selectedPhoto.uri,
-          type: selectedPhoto.type,
-          name: selectedPhoto.fileName || 'leave_attachment.jpg',
+        await updateLeaveRequestUseCase.execute({
+          id: editingRequest.id,
+          leaveTypeId: selectedLeaveType,
+          days: selectedDates,
+          leaveRequestReason: reason,
+        });
+
+        snackbar.showSuccess("Leave request updated successfully");
+      } else {
+        logger.info("LeaveFormScreen: Submitting leave request");
+
+        let fileObject = null;
+        if (selectedPhoto) {
+          fileObject = {
+            uri: selectedPhoto.uri,
+            type: selectedPhoto.type,
+            name: selectedPhoto.fileName || "leave_attachment.jpg",
+          };
+        }
+
+        const request = {
+          leaveTypeId: selectedLeaveType,
+          days: selectedDates,
+          leaveRequestReason: reason,
+          leaveFile: fileObject,
         };
+
+        logger.info("LeaveFormScreen: Request data", request);
+
+        await createLeaveRequestUseCase.execute(request);
+
+        snackbar.showSuccess("Leave request submitted successfully");
       }
 
-      const request = {
-        leaveTypeId: selectedLeaveType,
-        leaveRequestStart: formatDateForAPI(startDate),
-        leaveRequestEnd: formatDateForAPI(endDate),
-        leaveRequestReason: reason,
-        leaveFile: fileObject,
-      };
-
-      logger.info('LeaveFormScreen: Request data', request);
-
-      await createLeaveRequestUseCase.execute(request);
-
-      snackbar.showSuccess('Leave request submitted successfully');
       setTimeout(() => {
         navigation.goBack();
       }, 1500);
     } catch (error) {
-      logger.error(
-        'LeaveFormScreen: Error submitting leave request',
-        error,
-      );
-      snackbar.showError(error.message || 'Failed to submit leave request');
+      logger.error("LeaveFormScreen: Error submitting leave request", error);
+      snackbar.showError(error.message || "Failed to submit leave request");
     } finally {
       setIsLoading(false);
     }
   };
 
   const renderTypeModal = () => (
-    <Modal
+    <AppModal
       visible={showTypeModal}
       transparent
       animationType="slide"
@@ -271,14 +266,14 @@ export const LeaveFormScreen = () => {
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 
   if (isLoadingTypes) {
     return (
-      <SafeAreaView style={s.container}>
+      <Screen style={s.container}>
         <StatusBar
-          barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+          barStyle={theme.isDark ? "light-content" : "dark-content"}
           backgroundColor={theme.white}
         />
 
@@ -289,22 +284,24 @@ export const LeaveFormScreen = () => {
             style={s.backButton}>
             <Icon name="arrow-left" size={24} color={theme.textMain} />
           </TouchableOpacity>
-          <Text style={s.headerTitle}>New Leave Request</Text>
-          <View style={{width: 40}} />
+          <Text style={s.headerTitle}>
+            {isEditMode ? "Edit Leave Request" : "New Leave Request"}
+          </Text>
+          <View style={s.headerSpacer} />
         </View>
 
         <View style={s.centerContainer}>
           <ActivityIndicator size="large" color={theme.primaryBlue} />
           <Text style={s.loadingText}>Loading...</Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar
-        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        barStyle={theme.isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.white}
       />
 
@@ -315,8 +312,10 @@ export const LeaveFormScreen = () => {
           style={s.backButton}>
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>New Leave Request</Text>
-        <View style={{width: 40}} />
+        <Text style={s.headerTitle}>
+          {isEditMode ? "Edit Leave Request" : "New Leave Request"}
+        </Text>
+        <View style={s.headerSpacer} />
       </View>
 
       <ScrollView style={s.content}>
@@ -330,45 +329,40 @@ export const LeaveFormScreen = () => {
               style={s.typeSelector}
               onPress={() => setShowTypeModal(true)}>
               <Text
-                style={
-                  selectedLeaveTypeName
-                    ? s.typeText
-                    : s.typePlaceholder
-                }>
-                {selectedLeaveTypeName || 'Select leave type'}
+                style={selectedLeaveTypeName ? s.typeText : s.typePlaceholder}>
+                {selectedLeaveTypeName || "Select leave type"}
               </Text>
               <Icon name="chevron-down" size={20} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
 
-          {/* Start Date */}
+          {/* Leave Dates (multi-select) */}
           <View style={s.fieldContainer}>
             <Text style={s.label}>
-              Start Date <Text style={s.required}>*</Text>
+              Leave Dates <Text style={s.required}>*</Text>
             </Text>
             <TouchableOpacity
               style={s.dateButton}
-              onPress={() => setShowStartDatePicker(true)}>
+              onPress={() => setShowDatePicker(true)}>
               <Icon name="calendar" size={20} color={theme.primaryBlue} />
               <Text style={s.dateButtonText}>
-                {formatDateForDisplay(startDate)}
+                {selectedDates.length > 0
+                  ? `${selectedDates.length} day(s) selected`
+                  : "Select leave date(s)"}
               </Text>
             </TouchableOpacity>
-          </View>
 
-          {/* End Date */}
-          <View style={s.fieldContainer}>
-            <Text style={s.label}>
-              End Date <Text style={s.required}>*</Text>
-            </Text>
-            <TouchableOpacity
-              style={s.dateButton}
-              onPress={() => setShowEndDatePicker(true)}>
-              <Icon name="calendar" size={20} color={theme.primaryBlue} />
-              <Text style={s.dateButtonText}>
-                {formatDateForDisplay(endDate)}
-              </Text>
-            </TouchableOpacity>
+            {selectedDates.length > 0 && (
+              <View style={s.dateChipContainer}>
+                {selectedDates.map(d => (
+                  <View key={d} style={s.dateChip}>
+                    <Text style={s.dateChipText}>
+                      {formatDateForDisplay(d)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
 
           {/* Reason */}
@@ -388,59 +382,58 @@ export const LeaveFormScreen = () => {
             />
           </View>
 
-          {/* Photo Attachment */}
-          <View style={s.fieldContainer}>
-            <Text style={s.label}>Attachment (Optional)</Text>
+          {/* Photo Attachment (tidak bisa diganti saat edit - backend belum mendukungnya) */}
+          {!isEditMode && (
+            <View style={s.fieldContainer}>
+              <Text style={s.label}>Attachment (Optional)</Text>
 
-            {!selectedPhoto && (
-              <View style={s.imageActions}>
-                <TouchableOpacity
-                  style={s.imageButton}
-                  onPress={handleTakePhoto}>
-                  <Icon name="camera" size={24} color={theme.primaryBlue} />
-                  <Text style={s.imageButtonText}>Camera</Text>
-                </TouchableOpacity>
+              {!selectedPhoto && (
+                <View style={s.imageActions}>
+                  <TouchableOpacity
+                    style={s.imageButton}
+                    onPress={handleTakePhoto}>
+                    <Icon name="camera" size={24} color={theme.primaryBlue} />
+                    <Text style={s.imageButtonText}>Camera</Text>
+                  </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={s.imageButton}
-                  onPress={handleChooseFromGallery}>
-                  <Icon name="image" size={24} color={theme.primaryBlue} />
-                  <Text style={s.imageButtonText}>Gallery</Text>
-                </TouchableOpacity>
-              </View>
-            )}
+                  <TouchableOpacity
+                    style={s.imageButton}
+                    onPress={handleChooseFromGallery}>
+                    <Icon name="image" size={24} color={theme.primaryBlue} />
+                    <Text style={s.imageButtonText}>Gallery</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
 
-            {selectedPhoto && (
-              <View style={s.photoPreviewContainer}>
-                <Image
-                  source={{uri: selectedPhoto.uri}}
-                  style={s.photoPreview}
-                />
+              {selectedPhoto && (
+                <View style={s.photoPreviewContainer}>
+                  <Image
+                    source={{uri: selectedPhoto.uri}}
+                    style={s.photoPreview}
+                  />
 
-                <TouchableOpacity
-                  style={s.removePhotoButton}
-                  onPress={handleRemovePhoto}>
-                  <Icon name="close-circle" size={24} color={theme.error} />
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
+                  <TouchableOpacity
+                    style={s.removePhotoButton}
+                    onPress={handleRemovePhoto}>
+                    <Icon name="close-circle" size={24} color={theme.error} />
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
 
           {/* Submit Button */}
           <TouchableOpacity
-            style={[
-              s.submitButton,
-              isLoading && s.submitButtonDisabled,
-            ]}
+            style={[s.submitButton, isLoading && s.submitButtonDisabled]}
             onPress={handleSubmit}
             disabled={isLoading}>
             {isLoading ? (
-              <ActivityIndicator color={theme.white} />
+              <ActivityIndicator color={theme.iconOnPrimary} />
             ) : (
               <>
-                <Icon name="send" size={20} color={theme.white} />
+                <Icon name="send" size={20} color={theme.iconOnPrimary} />
                 <Text style={s.submitButtonText}>
-                  Submit Request
+                  {isEditMode ? "Update Request" : "Submit Request"}
                 </Text>
               </>
             )}
@@ -448,39 +441,24 @@ export const LeaveFormScreen = () => {
         </View>
       </ScrollView>
 
-      {/* Date Pickers */}
-      <CustomDatePicker
-        visible={showStartDatePicker}
-        date={startDate}
-        mode="date"
-        minimumDate={new Date()}
-        onConfirm={selectedDate => {
-          setStartDate(selectedDate);
-          // If end date is before the new start date, update end date to match start date
-          if (endDate < selectedDate) {
-            setEndDate(selectedDate);
-          }
-          setShowStartDatePicker(false);
+      {/* Date Picker (multi-select) */}
+      <MultiDatePicker
+        visible={showDatePicker}
+        selectedDates={selectedDates}
+        // §3.5: boleh mundur maksimal 7 hari (cuti sakit/mendadak).
+        minimumDate={new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)}
+        onConfirm={dates => {
+          setSelectedDates(dates);
+          setShowDatePicker(false);
         }}
-        onCancel={() => setShowStartDatePicker(false)}
-      />
-
-      <CustomDatePicker
-        visible={showEndDatePicker}
-        date={endDate}
-        mode="date"
-        minimumDate={startDate}
-        onConfirm={selectedDate => {
-          setEndDate(selectedDate);
-          setShowEndDatePicker(false);
-        }}
-        onCancel={() => setShowEndDatePicker(false)}
+        onCancel={() => setShowDatePicker(false)}
       />
 
       {renderTypeModal()}
 
       <Snackbar {...snackbar} />
-    </SafeAreaView>
+      <ConfirmModal {...dialogProps} />
+    </Screen>
   );
 };
 
@@ -491,38 +469,25 @@ const styles = theme =>
       backgroundColor: theme.background,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: SPACING.md,
-      paddingVertical: SPACING.md,
-      backgroundColor: theme.white,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.borderColor,
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
+      ...surface.header(theme),
     },
     backButton: {
-      width: 40,
-      height: 40,
-      justifyContent: 'center',
-      alignItems: 'center',
+      ...surface.iconButton(),
+    },
+    headerSpacer: {
+      width: 44,
     },
     headerTitle: {
-      fontSize: TYPOGRAPHY.h2.fontSize,
-      fontWeight: TYPOGRAPHY.h2.fontWeight,
-      color: theme.textMain,
+      ...surface.headerTitle(theme),
     },
     content: {
+      ...surface.content(),
       flex: 1,
     },
     centerContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
       backgroundColor: theme.background,
     },
     loadingText: {
@@ -537,25 +502,25 @@ const styles = theme =>
       marginBottom: SPACING.lg,
     },
     label: {
-      fontSize: TYPOGRAPHY.body.fontSize,
-      fontWeight: '600',
-      color: theme.text,
-      marginBottom: SPACING.xs,
+      ...TYPOGRAPHY.subheadline,
+      color: theme.textBody,
+      marginBottom: SPACING.sm,
     },
     required: {
       color: theme.error,
-      fontWeight: 'bold',
+      fontWeight: "bold",
     },
     typeSelector: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      minHeight: 48,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       backgroundColor: theme.white,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       paddingHorizontal: SPACING.md,
       paddingVertical: SPACING.sm,
       borderWidth: 1,
-      borderColor: theme.borderColor,
+      borderColor: theme.border,
     },
     typeText: {
       fontSize: TYPOGRAPHY.body.fontSize,
@@ -566,12 +531,13 @@ const styles = theme =>
       color: theme.textMuted,
     },
     dateButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
       backgroundColor: theme.white,
       borderWidth: 1,
-      borderColor: theme.borderColor,
-      borderRadius: 8,
+      borderColor: theme.border,
+      borderRadius: RADIUS.md,
       padding: SPACING.md,
       gap: SPACING.sm,
     },
@@ -580,28 +546,45 @@ const styles = theme =>
       fontSize: TYPOGRAPHY.body.fontSize,
       color: theme.text,
     },
+    dateChipContainer: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: SPACING.xs,
+      marginTop: SPACING.sm,
+    },
+    dateChip: {
+      backgroundColor: theme.lightBlue,
+      borderRadius: RADIUS.full,
+      paddingHorizontal: SPACING.sm,
+      paddingVertical: SPACING.xs / 2,
+    },
+    dateChipText: {
+      fontSize: TYPOGRAPHY.fontSize.sm,
+      color: theme.primaryBlue,
+      fontWeight: "500",
+    },
     textArea: {
       backgroundColor: theme.white,
       borderWidth: 1,
-      borderColor: theme.borderColor,
-      borderRadius: 8,
+      borderColor: theme.border,
+      borderRadius: RADIUS.md,
       padding: SPACING.md,
       fontSize: TYPOGRAPHY.body.fontSize,
       color: theme.text,
       minHeight: 100,
     },
     imageActions: {
-      flexDirection: 'row',
+      flexDirection: "row",
       gap: SPACING.md,
     },
     imageButton: {
       flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
       gap: SPACING.xs,
       backgroundColor: theme.white,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       paddingVertical: SPACING.md,
       borderWidth: 1,
       borderColor: theme.primaryBlue,
@@ -609,75 +592,75 @@ const styles = theme =>
     imageButtonText: {
       fontSize: TYPOGRAPHY.body.fontSize,
       color: theme.primaryBlue,
-      fontWeight: '500',
+      fontWeight: "500",
     },
     photoButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
       backgroundColor: theme.white,
       borderWidth: 1,
       borderColor: theme.borderColor,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       padding: SPACING.lg,
       gap: SPACING.sm,
     },
     photoButtonText: {
       fontSize: TYPOGRAPHY.body.fontSize,
       color: theme.primaryBlue,
-      fontWeight: '500',
+      fontWeight: "500",
     },
     photoPreviewContainer: {
-      position: 'relative',
-      alignSelf: 'flex-start',
+      position: "relative",
+      alignSelf: "flex-start",
     },
     photoPreview: {
       width: 100,
       height: 100,
-      borderRadius: 8,
+      borderRadius: RADIUS.lg,
       borderWidth: 2,
       borderColor: theme.success,
     },
     removePhotoButton: {
-      position: 'absolute',
+      position: "absolute",
       top: -8,
       right: -8,
       backgroundColor: theme.white,
-      borderRadius: 12,
+      borderRadius: RADIUS.full,
     },
     submitButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
       backgroundColor: theme.primaryBlue,
-      borderRadius: 8,
-      padding: SPACING.md,
+      borderRadius: RADIUS.md,
       marginTop: SPACING.md,
       gap: SPACING.sm,
+      minHeight: 52,
+      paddingHorizontal: SPACING.md,
     },
     submitButtonDisabled: {
       opacity: 0.6,
     },
     submitButtonText: {
-      fontSize: TYPOGRAPHY.body.fontSize,
-      fontWeight: '600',
-      color: theme.white,
+      ...TYPOGRAPHY.headline,
+      color: theme.onPrimary,
     },
     modalOverlay: {
       flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
-      justifyContent: 'flex-end',
+      backgroundColor: theme.overlay,
+      justifyContent: "flex-end",
     },
     modalContent: {
       backgroundColor: theme.white,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      maxHeight: '50%',
+      borderTopLeftRadius: RADIUS.xl,
+      borderTopRightRadius: RADIUS.xl,
+      maxHeight: "50%",
     },
     modalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       padding: SPACING.md,
       borderBottomWidth: 1,
       borderBottomColor: theme.border,
@@ -685,7 +668,7 @@ const styles = theme =>
     modalTitle: {
       ...TYPOGRAPHY.h3,
       color: theme.textMain,
-      fontWeight: '600',
+      fontWeight: "600",
     },
     modalList: {
       maxHeight: 280,

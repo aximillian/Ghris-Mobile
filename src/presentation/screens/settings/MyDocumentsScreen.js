@@ -1,25 +1,26 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
   StatusBar,
   Linking,
-} from 'react-native';
-import ConfirmModal from '../../components/common/ConfirmModal';
-import {useDialog} from '../../hooks/useDialog';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {useNavigation} from '@react-navigation/native';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {diContainer} from '../../../di/container';
-import {Logger} from '../../../infrastructure/logger/Logger';
+} from "react-native";
+import Screen from "../../components/common/Screen";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import {useDialog} from "../../hooks/useDialog";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {useNavigation} from "@react-navigation/native";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {diContainer} from "../../../di/container";
+import {Logger} from "../../../infrastructure/logger/Logger";
 
+import {surface} from "../../theme/commonStyles";
 const MyDocumentsScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
@@ -28,9 +29,10 @@ const MyDocumentsScreen = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [documents, setDocuments] = useState([]);
+  const [personalFiles, setPersonalFiles] = useState([]);
 
   const getMyDocumentsUseCase = useMemo(
-    () => diContainer.get('GetMyDocumentsUseCase'),
+    () => diContainer.get("GetMyDocumentsUseCase"),
     [],
   );
 
@@ -41,11 +43,21 @@ const MyDocumentsScreen = () => {
   const loadDocuments = async () => {
     try {
       setIsLoading(true);
-      const myDocuments = await getMyDocumentsUseCase.execute();
+      // Kontrak & berkas pribadi (§3.2) dimuat bersamaan.
+      const [myDocuments, myPersonalFiles] = await Promise.all([
+        getMyDocumentsUseCase.execute(),
+        getMyDocumentsUseCase.personalFiles(),
+      ]);
       setDocuments(myDocuments);
+      setPersonalFiles(myPersonalFiles);
     } catch (error) {
-      Logger.error('❌ Failed to load documents:', error);
-      show({type: 'info', variant: 'error', title: 'Failed to Load', message: 'Failed to load documents'});
+      Logger.error("❌ Failed to load documents:", error);
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed to Load",
+        message: "Failed to load documents",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -53,27 +65,55 @@ const MyDocumentsScreen = () => {
 
   const handleOpenFile = async file => {
     if (!file.url) {
-      show({type: 'info', variant: 'error', title: 'File Unavailable', message: 'File tidak tersedia.'});
+      show({
+        type: "info",
+        variant: "error",
+        title: "File Unavailable",
+        message: "File tidak tersedia.",
+      });
       return;
     }
     try {
       await Linking.openURL(file.url);
     } catch (error) {
-      Logger.error('❌ Failed to open file:', error);
-      show({type: 'info', variant: 'error', title: 'Failed to Open', message: 'Gagal membuka file.'});
+      Logger.error("❌ Failed to open file:", error);
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed to Open",
+        message: "Gagal membuka file.",
+      });
+    }
+  };
+
+  // Berkas pribadi: URL diminta saat dibuka (server mencatat pembukaan).
+  const handleOpenPersonalFile = async file => {
+    try {
+      const url = await getMyDocumentsUseCase.personalFileUrl(file.id);
+      await handleOpenFile({url});
+    } catch (error) {
+      Logger.error("❌ Failed to open personal file:", error);
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed to Open",
+        message: "Gagal membuka file.",
+      });
     }
   };
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar barStyle="light-content" backgroundColor={theme.primaryBlue} />
 
       <View style={s.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={s.headerBack}>
-          <Icon name="arrow-left" size={24} color={theme.white} />
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={s.headerBack}>
+          <Icon name="arrow-left" size={24} color={theme.onPrimary} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>My Documents</Text>
-        <View style={{width: 40}} />
+        <View style={s.headerSpacer} />
       </View>
 
       {isLoading ? (
@@ -86,10 +126,15 @@ const MyDocumentsScreen = () => {
           style={s.scrollView}
           contentContainerStyle={s.scrollContent}
           showsVerticalScrollIndicator={false}>
+          <Text style={s.sectionTitle}>Contracts</Text>
           {documents.length === 0 ? (
             <View style={s.emptyContainer}>
-              <Icon name="file-document-outline" size={56} color={theme.textSecondary} />
-              <Text style={s.emptyText}>No active documents found</Text>
+              <Icon
+                name="file-document-outline"
+                size={56}
+                color={theme.textSecondary}
+              />
+              <Text style={s.emptyText}>No active contracts found</Text>
             </View>
           ) : (
             <View style={s.card}>
@@ -106,13 +151,63 @@ const MyDocumentsScreen = () => {
                       style={s.docFileRow}
                       onPress={() => handleOpenFile(file)}
                       activeOpacity={0.7}>
-                      <Icon name="file-pdf-box" size={20} color={theme.primaryBlue} />
+                      <Icon
+                        name="file-pdf-box"
+                        size={20}
+                        color={theme.primaryBlue}
+                      />
                       <Text style={s.docFileName} numberOfLines={1}>
                         {file.name}
                       </Text>
-                      <Icon name="open-in-new" size={16} color={theme.textSecondary} />
+                      <Icon
+                        name="open-in-new"
+                        size={16}
+                        color={theme.textSecondary}
+                      />
                     </TouchableOpacity>
                   ))}
+                </View>
+              ))}
+            </View>
+          )}
+
+          <Text style={s.sectionTitle}>Personal Files</Text>
+          {personalFiles.length === 0 ? (
+            <View style={s.emptySmall}>
+              <Text style={s.emptyText}>No personal files yet</Text>
+            </View>
+          ) : (
+            <View style={s.card}>
+              {personalFiles.map((file, idx) => (
+                <View key={file.id}>
+                  {idx > 0 && <View style={s.cardDivider} />}
+                  <TouchableOpacity
+                    style={s.docFileRow}
+                    onPress={() => handleOpenPersonalFile(file)}
+                    activeOpacity={0.7}>
+                    <Icon
+                      name={
+                        file.format === "pdf" ? "file-pdf-box" : "file-image"
+                      }
+                      size={20}
+                      color={theme.primaryBlue}
+                    />
+                    <View style={s.personalText}>
+                      <Text style={s.docFileName} numberOfLines={1}>
+                        {file.type || file.name}
+                      </Text>
+                      {file.type && (
+                        <Text style={s.docType} numberOfLines={1}>
+                          {file.name}
+                        </Text>
+                      )}
+                    </View>
+                    <Icon
+                      name="open-in-new"
+                      size={16}
+                      color={theme.textSecondary}
+                    />
+                  </TouchableOpacity>
                 </View>
               ))}
             </View>
@@ -121,7 +216,7 @@ const MyDocumentsScreen = () => {
       )}
 
       <ConfirmModal {...dialogProps} />
-    </SafeAreaView>
+    </Screen>
   );
 };
 
@@ -132,30 +227,32 @@ const styles = theme =>
       backgroundColor: theme.background,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
       backgroundColor: theme.primaryBlue,
       paddingHorizontal: SPACING.lg,
       paddingVertical: SPACING.md,
     },
     headerBack: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: 'rgba(255,255,255,0.15)',
-      alignItems: 'center',
-      justifyContent: 'center',
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.full,
+      backgroundColor: theme.onPrimaryFill,
+      alignItems: "center",
+      justifyContent: "center",
     },
     headerTitle: {
-      fontSize: TYPOGRAPHY.fontSize.lg,
-      fontWeight: TYPOGRAPHY.fontWeight.bold,
-      color: theme.white,
+      ...TYPOGRAPHY.headline,
+      color: theme.onPrimary,
+    },
+    headerSpacer: {
+      width: 44,
     },
     loadingContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
     },
     loadingText: {
       fontSize: TYPOGRAPHY.fontSize.md,
@@ -166,12 +263,13 @@ const styles = theme =>
       flex: 1,
     },
     scrollContent: {
+      ...surface.content(),
       padding: SPACING.lg,
       paddingBottom: SPACING.xxl,
     },
     emptyContainer: {
-      alignItems: 'center',
-      justifyContent: 'center',
+      alignItems: "center",
+      justifyContent: "center",
       paddingVertical: SPACING.xxl * 2,
       gap: SPACING.md,
     },
@@ -179,15 +277,25 @@ const styles = theme =>
       fontSize: TYPOGRAPHY.fontSize.md,
       color: theme.textSecondary,
     },
+    emptySmall: {
+      alignItems: "center",
+      paddingVertical: SPACING.lg,
+    },
+    sectionTitle: {
+      fontSize: TYPOGRAPHY.fontSize.sm,
+      fontWeight: TYPOGRAPHY.fontWeight.semibold,
+      color: theme.textSecondary,
+      marginTop: SPACING.lg,
+      marginBottom: SPACING.sm,
+    },
+    personalText: {
+      flex: 1,
+    },
     card: {
       backgroundColor: theme.white,
-      borderRadius: 16,
+      borderRadius: RADIUS.lg,
       paddingHorizontal: SPACING.md,
-      elevation: 3,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
+      ...SHADOWS.md,
     },
     cardDivider: {
       height: 1,
@@ -208,8 +316,8 @@ const styles = theme =>
       marginTop: 2,
     },
     docFileRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       gap: SPACING.sm,
       paddingVertical: SPACING.sm,
       paddingHorizontal: SPACING.xs,

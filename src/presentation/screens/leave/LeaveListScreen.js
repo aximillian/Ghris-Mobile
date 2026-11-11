@@ -1,27 +1,29 @@
-import React, {useState, useCallback, useMemo} from 'react';
+import React, {useState, useCallback, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   FlatList,
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
-} from 'react-native';
-import {useFocusEffect, useNavigation} from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {diContainer} from '../../../di/container';
-import {Logger} from '../../../infrastructure/logger/Logger';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
+} from "react-native";
+import Screen from "../../components/common/Screen";
+import {useFocusEffect, useNavigation} from "@react-navigation/native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {diContainer} from "../../../di/container";
+import {Logger} from "../../../infrastructure/logger/Logger";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
 import {
   getStatusBadgeConfig,
   getStatusBadgeStyles,
-} from '../../../shared/utils/StatusBadgeHelper';
+} from "../../../shared/utils/StatusBadgeHelper";
 
+import {surface} from "../../theme/commonStyles";
+import LeaveUsageCard from "./LeaveUsageCard";
 const logger = Logger;
 
 export const LeaveListScreen = () => {
@@ -35,44 +37,62 @@ export const LeaveListScreen = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
 
+  const [usageSummary, setUsageSummary] = useState(null);
+
   const getMyLeaveRequestsUseCase = useMemo(
-    () => diContainer.resolve('GetMyLeaveRequestsUseCase'),
+    () => diContainer.resolve("GetMyLeaveRequestsUseCase"),
+    [],
+  );
+  const getUsageSummaryUseCase = useMemo(
+    () => diContainer.resolve("GetLeaveUsageSummaryUseCase"),
     [],
   );
 
-  const loadLeaveRequests = async (page = 1, isRefresh = false) => {
+  // Kartu pemakaian cuti; kalau gagal dimuat, kartunya disembunyikan saja.
+  const loadUsageSummary = useCallback(async () => {
     try {
-      if (page === 1) {
-        logger.info('LeaveListScreen: Loading leave requests (first page)');
-      } else {
-        logger.info('LeaveListScreen: Loading more leave requests', {page});
-      }
-
-      const result = await getMyLeaveRequestsUseCase.execute(page, 10);
-
-      if (isRefresh || page === 1) {
-        setLeaveRequests(result.data);
-        setCurrentPage(1);
-      } else {
-        setLeaveRequests(prev => [...prev, ...result.data]);
-      }
-
-      // Check if there's more data
-      setHasMore(result.data.length >= 10);
-
-      logger.info('LeaveListScreen: Leave requests loaded', {
-        page,
-        count: result.data.length,
-        hasMore: result.data.length >= 10,
-      });
+      setUsageSummary(await getUsageSummaryUseCase.execute());
     } catch (error) {
-      logger.error('LeaveListScreen: Error loading leave requests', error);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-      setIsLoadingMore(false);
+      logger.error("LeaveListScreen: Error loading usage summary", error);
+      setUsageSummary(null);
     }
-  };
+  }, [getUsageSummaryUseCase]);
+
+  const loadLeaveRequests = useCallback(
+    async (page = 1, isRefresh = false) => {
+      try {
+        if (page === 1) {
+          logger.info("LeaveListScreen: Loading leave requests (first page)");
+        } else {
+          logger.info("LeaveListScreen: Loading more leave requests", {page});
+        }
+
+        const result = await getMyLeaveRequestsUseCase.execute(page, 10);
+
+        if (isRefresh || page === 1) {
+          setLeaveRequests(result.data);
+          setCurrentPage(1);
+        } else {
+          setLeaveRequests(prev => [...prev, ...result.data]);
+        }
+
+        setHasMore(result.data.length >= 10);
+
+        logger.info("LeaveListScreen: Leave requests loaded", {
+          page,
+          count: result.data.length,
+          hasMore: result.data.length >= 10,
+        });
+      } catch (error) {
+        logger.error("LeaveListScreen: Error loading leave requests", error);
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+        setIsLoadingMore(false);
+      }
+    },
+    [getMyLeaveRequestsUseCase],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -80,7 +100,8 @@ export const LeaveListScreen = () => {
       setCurrentPage(1);
       setHasMore(true);
       loadLeaveRequests(1, false);
-    }, []),
+      loadUsageSummary();
+    }, [loadLeaveRequests, loadUsageSummary]),
   );
 
   const handleRefresh = () => {
@@ -88,6 +109,7 @@ export const LeaveListScreen = () => {
     setCurrentPage(1);
     setHasMore(true);
     loadLeaveRequests(1, true);
+    loadUsageSummary();
   };
 
   const handleLoadMore = () => {
@@ -100,32 +122,36 @@ export const LeaveListScreen = () => {
   };
 
   const handleCreateNew = () => {
-    navigation.navigate('NewLeaveRequest');
+    navigation.navigate("NewLeaveRequest");
   };
 
   const formatDate = dateString => {
+    if (!dateString) {
+      return "-";
+    }
     const date = new Date(dateString);
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
     const year = date.getFullYear();
     return `${day}/${month}/${year}`;
   };
 
   const renderLeaveItem = ({item}) => {
     const statusConfig = getStatusBadgeConfig(
-      item.approvalStatus || '',
+      item.approvalStatus || "",
       s,
+      item.rejectionLevel,
     );
     return (
       <TouchableOpacity
         style={s.leaveCard}
         onPress={() =>
-          navigation.navigate('LeaveDetail', {leaveRequestId: item.id})
+          navigation.navigate("LeaveDetail", {leaveRequestId: item.id})
         }
         activeOpacity={0.7}>
         <View style={s.leaveHeader}>
           <Text style={s.leaveType}>
-            {item.leaveTypeName || 'Leave Request'}
+            {item.leaveTypeName || "Leave Request"}
           </Text>
           <View style={[s.statusBadge, statusConfig.style]}>
             <Text style={statusConfig.textStyle}>{statusConfig.text}</Text>
@@ -134,16 +160,20 @@ export const LeaveListScreen = () => {
 
         <View style={s.leaveContent}>
           <View style={s.dateRow}>
-            <Icon name="calendar-range" size={16} color={theme.primaryBlue} />
+            <Icon name="calendar" size={16} color={theme.primaryBlue} />
             <Text style={s.dateText}>
-              {formatDate(item.leaveRequestStart)} -{' '}
-              {formatDate(item.leaveRequestEnd)}
+              {item.leaveRequestStart === item.leaveRequestEnd
+                ? formatDate(item.leaveRequestStart)
+                : `${formatDate(item.leaveRequestStart)} - ${formatDate(
+                    item.leaveRequestEnd,
+                  )}`}
+              {item.daysCount ? ` (${item.daysCount} day(s))` : ""}
             </Text>
           </View>
 
           <View style={s.reasonRow}>
             <Icon name="text" size={16} color={theme.textSecondary} />
-            <Text style={s.reasonText} numberOfLines={2}>
+            <Text style={s.reasonText} numberOfLines={1}>
               {item.leaveRequestReason}
             </Text>
           </View>
@@ -153,7 +183,9 @@ export const LeaveListScreen = () => {
   };
 
   const renderFooter = () => {
-    if (!isLoadingMore) return null;
+    if (!isLoadingMore) {
+      return null;
+    }
     return (
       <View style={s.footerLoader}>
         <ActivityIndicator size="small" color={theme.primaryBlue} />
@@ -163,23 +195,23 @@ export const LeaveListScreen = () => {
   };
 
   const renderEmpty = () => {
-    if (isLoading) return null;
+    if (isLoading) {
+      return null;
+    }
     return (
       <View style={s.emptyContainer}>
-        <Icon name="calendar-blank" size={64} color={theme.textMuted} />
+        <Icon name="calendar-blank" size={48} color={theme.borderStrong} />
         <Text style={s.emptyText}>No leave requests found</Text>
-        <Text style={s.emptySubText}>
-          Create your first leave request
-        </Text>
+        <Text style={s.emptySubText}>Create your first leave request</Text>
       </View>
     );
   };
 
   if (isLoading) {
     return (
-      <SafeAreaView style={s.container}>
+      <Screen style={s.container}>
         <StatusBar
-          barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+          barStyle={theme.isDark ? "light-content" : "dark-content"}
           backgroundColor={theme.white}
         />
 
@@ -191,23 +223,21 @@ export const LeaveListScreen = () => {
             <Icon name="arrow-left" size={24} color={theme.textMain} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>Leave</Text>
-          <View style={{width: 40}} />
+          <View style={s.headerSpacer} />
         </View>
 
         <View style={s.centerContainer}>
           <ActivityIndicator size="large" color={theme.primaryBlue} />
-          <Text style={s.loadingText}>
-            Loading leave requests...
-          </Text>
+          <Text style={s.loadingText}>Loading leave requests...</Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar
-        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        barStyle={theme.isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.white}
       />
 
@@ -219,13 +249,13 @@ export const LeaveListScreen = () => {
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Leave</Text>
-        <View style={{width: 40}} />
+        <View style={s.headerSpacer} />
       </View>
 
       <FlatList
         data={leaveRequests}
         renderItem={renderLeaveItem}
-        keyExtractor={(item, index) => item.id || `leave-${index}`}
+        keyExtractor={item => String(item.id || item.createdAt)}
         contentContainerStyle={s.listContent}
         refreshControl={
           <RefreshControl
@@ -237,6 +267,7 @@ export const LeaveListScreen = () => {
         }
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
+        ListHeaderComponent={<LeaveUsageCard summary={usageSummary} />}
         ListFooterComponent={renderFooter}
         ListEmptyComponent={renderEmpty}
       />
@@ -244,7 +275,7 @@ export const LeaveListScreen = () => {
       <TouchableOpacity style={s.fab} onPress={handleCreateNew}>
         <Icon name="plus" size={24} color={theme.iconOnPrimary} />
       </TouchableOpacity>
-    </SafeAreaView>
+    </Screen>
   );
 };
 
@@ -255,38 +286,24 @@ const styles = theme =>
       backgroundColor: theme.background,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: SPACING.md,
-      paddingVertical: SPACING.md,
-      backgroundColor: theme.white,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.lightGray,
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
+      ...surface.header(theme),
     },
     backButton: {
-      width: 40,
-      height: 40,
-      justifyContent: 'center',
-      alignItems: 'center',
+      ...surface.iconButton(),
+    },
+    headerSpacer: {
+      width: 44,
     },
     headerTitle: {
-      fontSize: TYPOGRAPHY.h2.fontSize,
-      fontWeight: TYPOGRAPHY.h2.fontWeight,
-      color: theme.textMain,
+      ...surface.headerTitle(theme),
     },
     content: {
       flex: 1,
     },
     centerContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
       backgroundColor: theme.background,
     },
     loadingText: {
@@ -295,23 +312,22 @@ const styles = theme =>
       color: theme.textSecondary,
     },
     listContent: {
+      ...surface.content(),
       padding: SPACING.md,
     },
     leaveCard: {
       backgroundColor: theme.white,
-      borderRadius: 8,
+      borderRadius: RADIUS.lg,
       padding: SPACING.md,
       marginBottom: SPACING.md,
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
     },
     leaveHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: SPACING.sm,
     },
     leaveType: {
@@ -323,30 +339,30 @@ const styles = theme =>
     statusBadge: {
       paddingHorizontal: SPACING.sm,
       paddingVertical: 4,
-      borderRadius: 12,
+      borderRadius: RADIUS.full,
     },
     ...getStatusBadgeStyles(theme),
     statusText: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: theme.white,
+      fontSize: TYPOGRAPHY.fontSize.xs,
+      fontWeight: "600",
+      color: theme.iconOnPrimary,
     },
     leaveContent: {
       gap: SPACING.sm,
     },
     dateRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       gap: SPACING.xs,
     },
     dateText: {
       fontSize: TYPOGRAPHY.body.fontSize,
       color: theme.text,
-      fontWeight: '500',
+      fontWeight: "500",
     },
     reasonRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
+      flexDirection: "row",
+      alignItems: "flex-start",
       gap: SPACING.xs,
     },
     reasonText: {
@@ -357,8 +373,8 @@ const styles = theme =>
     },
     emptyContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
       paddingVertical: 100,
     },
     emptyText: {
@@ -374,7 +390,7 @@ const styles = theme =>
     },
     footerLoader: {
       paddingVertical: SPACING.md,
-      alignItems: 'center',
+      alignItems: "center",
     },
     footerText: {
       marginTop: SPACING.xs,
@@ -382,20 +398,16 @@ const styles = theme =>
       color: theme.textSecondary,
     },
     fab: {
-      position: 'absolute',
+      position: "absolute",
       right: SPACING.lg,
       bottom: SPACING.lg,
       width: 56,
       height: 56,
-      borderRadius: 28,
+      borderRadius: RADIUS.full,
       backgroundColor: theme.primaryBlue,
-      justifyContent: 'center',
-      alignItems: 'center',
-      elevation: 4,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.25,
-      shadowRadius: 4,
+      justifyContent: "center",
+      alignItems: "center",
+      ...SHADOWS.md,
     },
   });
 

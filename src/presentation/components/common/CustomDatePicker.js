@@ -1,15 +1,17 @@
-import React, {useState, useEffect} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from "react";
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-} from 'react-native';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
+} from "react-native";
+import AppModal from "./AppModal";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 export const CustomDatePicker = ({
   visible,
@@ -30,81 +32,126 @@ export const CustomDatePicker = ({
     }
   }, [visible, date]);
 
-  const currentYear = new Date().getFullYear();
-  const minYear = minimumDate ? minimumDate.getFullYear() : currentYear - 5;
-  const maxYear = maximumDate ? maximumDate.getFullYear() : currentYear + 5;
-  const years = Array.from(
-    {length: maxYear - minYear + 1},
-    (_, i) => minYear + i,
+  const years = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    const minYear = minimumDate ? minimumDate.getFullYear() : currentYear - 5;
+    const maxYear = maximumDate ? maximumDate.getFullYear() : currentYear + 5;
+
+    return Array.from({length: maxYear - minYear + 1}, (_, i) => minYear + i);
+  }, [maximumDate, minimumDate]);
+
+  const months = useMemo(
+    () => [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ],
+    [],
   );
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  // Calculate days in selected month
-  const daysInMonth = new Date(
-    selectedDate.getFullYear(),
-    selectedDate.getMonth() + 1,
-    0,
-  ).getDate();
-  const days = Array.from({length: daysInMonth}, (_, i) => i + 1);
-  const hours = Array.from({length: 24}, (_, i) => i);
-  const minutes = Array.from({length: 60}, (_, i) => i);
 
-  const isDateDisabled = (year, month, day) => {
-    const checkDate = new Date(year, month, day);
-    if (maximumDate && checkDate > maximumDate) return true;
-    if (minimumDate && checkDate < minimumDate) return true;
-    return false;
-  };
+  const days = useMemo(() => {
+    const daysInMonth = new Date(
+      selectedDate.getFullYear(),
+      selectedDate.getMonth() + 1,
+      0,
+    ).getDate();
 
-  const handleDateChange = (type, value) => {
-    const newDate = new Date(selectedDate);
-    switch (type) {
-      case 'year':
-        newDate.setFullYear(value);
-        break;
-      case 'month':
-        newDate.setMonth(value);
-        break;
-      case 'day':
-        newDate.setDate(value);
-        break;
-      case 'hour':
-        newDate.setHours(value);
-        break;
-      case 'minute':
-        newDate.setMinutes(value);
-        break;
-    }
-    // Validate against min/max dates
-    if (maximumDate && newDate > maximumDate) {
-      return; // Don't update if exceeds maximum
-    }
-    if (minimumDate && newDate < minimumDate) {
-      return; // Don't update if below minimum
-    }
-    setSelectedDate(newDate);
-  };
+    return Array.from({length: daysInMonth}, (_, i) => i + 1);
+  }, [selectedDate]);
 
-  const handleConfirm = () => {
+  const hours = useMemo(() => Array.from({length: 24}, (_, i) => i), []);
+  const minutes = useMemo(() => Array.from({length: 60}, (_, i) => i), []);
+
+  // Batas tanggal dibandingkan per HARI, bukan jam: minimumDate yang membawa jam
+  // (mis. "3 hari lalu, jam sekarang") tidak boleh mematikan hari itu sendiri.
+  const minDay = minimumDate ? startOfDay(minimumDate) : null;
+  const maxDay = maximumDate ? startOfDay(maximumDate) : null;
+
+  const isDateDisabled = useCallback(
+    (year, month, day) => {
+      const checkDate = new Date(year, month, day);
+      return (
+        (maxDay !== null && checkDate > maxDay) ||
+        (minDay !== null && checkDate < minDay)
+      );
+    },
+    [maxDay, minDay],
+  );
+
+  // Bulan tanpa satu pun hari yang boleh dipilih.
+  const isMonthDisabled = useCallback(
+    (year, month) =>
+      (maxDay !== null && new Date(year, month, 1) > maxDay) ||
+      (minDay !== null && new Date(year, month + 1, 0) < minDay),
+    [maxDay, minDay],
+  );
+
+  const handleDateChange = useCallback(
+    (type, value) => {
+      const newDate = new Date(selectedDate);
+
+      if (type === "hour" || type === "minute") {
+        if (type === "hour") {
+          newDate.setHours(value);
+        } else {
+          newDate.setMinutes(value);
+        }
+        if (
+          (maximumDate && newDate > maximumDate) ||
+          (minimumDate && newDate < minimumDate)
+        ) {
+          return;
+        }
+        setSelectedDate(newDate);
+        return;
+      }
+
+      // Tanggal: hari dijepit ke panjang bulan (31 Okt → Sep = 30 Sep, bukan
+      // 1 Okt), lalu ke rentang min–max. Pindah bulan/tahun tidak pernah
+      // "terkunci" walau rentangnya hanya beberapa hari melintasi batas bulan.
+      const year = type === "year" ? value : newDate.getFullYear();
+      const month = type === "month" ? value : newDate.getMonth();
+      const wantedDay = type === "day" ? value : newDate.getDate();
+      const day = Math.min(wantedDay, new Date(year, month + 1, 0).getDate());
+      newDate.setFullYear(year, month, day);
+
+      const bound =
+        minDay !== null && startOfDay(newDate) < minDay
+          ? minDay
+          : maxDay !== null && startOfDay(newDate) > maxDay
+          ? maxDay
+          : null;
+      if (bound) {
+        newDate.setFullYear(
+          bound.getFullYear(),
+          bound.getMonth(),
+          bound.getDate(),
+        );
+      }
+      setSelectedDate(newDate);
+    },
+    [maximumDate, minimumDate, maxDay, minDay, selectedDate],
+  );
+
+  const handleConfirm = useCallback(() => {
     onConfirm(selectedDate);
-  };
+  }, [onConfirm, selectedDate]);
 
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
 
   return (
-    <Modal
+    <AppModal
       transparent
       visible={visible}
       animationType="fade"
@@ -113,11 +160,11 @@ export const CustomDatePicker = ({
         <View
           style={[styles.container, {backgroundColor: theme.backgroundCard}]}>
           <Text style={[styles.title, {color: theme.textMain}]}>
-            {mode === 'date' ? 'Select Date' : 'Select Time'}
+            {mode === "date" ? "Select Date" : "Select Time"}
           </Text>
 
           <View style={styles.pickerContainer}>
-            {mode === 'date' ? (
+            {mode === "date" ? (
               <>
                 <View style={styles.pickerColumn}>
                   <Text style={[styles.label, {color: theme.textSecondary}]}>
@@ -136,12 +183,12 @@ export const CustomDatePicker = ({
                           style={[
                             styles.pickerItem,
                             selectedDate.getDate() === day && {
-                              backgroundColor: theme.primaryBlue,
+                              backgroundColor: theme.primaryBlueLight,
                             },
                             disabled && styles.disabledItem,
                           ]}
                           onPress={() =>
-                            !disabled && handleDateChange('day', day)
+                            !disabled && handleDateChange("day", day)
                           }
                           disabled={disabled}>
                           <Text
@@ -149,7 +196,7 @@ export const CustomDatePicker = ({
                               styles.pickerText,
                               {color: theme.textMain},
                               selectedDate.getDate() === day && {
-                                color: theme.white,
+                                color: theme.primaryHover,
                                 fontWeight: TYPOGRAPHY.fontWeight.bold,
                               },
                               disabled && {color: theme.textSecondary},
@@ -167,29 +214,38 @@ export const CustomDatePicker = ({
                     Month
                   </Text>
                   <ScrollView style={styles.scrollView}>
-                    {months.map((month, index) => (
-                      <TouchableOpacity
-                        key={index}
-                        style={[
-                          styles.pickerItem,
-                          selectedDate.getMonth() === index && {
-                            backgroundColor: theme.primaryBlue,
-                          },
-                        ]}
-                        onPress={() => handleDateChange('month', index)}>
-                        <Text
+                    {months.map((month, index) => {
+                      const disabled = isMonthDisabled(
+                        selectedDate.getFullYear(),
+                        index,
+                      );
+                      return (
+                        <TouchableOpacity
+                          key={index}
                           style={[
-                            styles.pickerText,
-                            {color: theme.textMain},
+                            styles.pickerItem,
                             selectedDate.getMonth() === index && {
-                              color: theme.white,
-                              fontWeight: TYPOGRAPHY.fontWeight.bold,
+                              backgroundColor: theme.primaryBlueLight,
                             },
-                          ]}>
-                          {month}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
+                            disabled && styles.disabledItem,
+                          ]}
+                          onPress={() => handleDateChange("month", index)}
+                          disabled={disabled}>
+                          <Text
+                            style={[
+                              styles.pickerText,
+                              {color: theme.textMain},
+                              selectedDate.getMonth() === index && {
+                                color: theme.primaryHover,
+                                fontWeight: TYPOGRAPHY.fontWeight.bold,
+                              },
+                              disabled && {color: theme.textSecondary},
+                            ]}>
+                            {month}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </ScrollView>
                 </View>
 
@@ -204,16 +260,16 @@ export const CustomDatePicker = ({
                         style={[
                           styles.pickerItem,
                           selectedDate.getFullYear() === year && {
-                            backgroundColor: theme.primaryBlue,
+                            backgroundColor: theme.primaryBlueLight,
                           },
                         ]}
-                        onPress={() => handleDateChange('year', year)}>
+                        onPress={() => handleDateChange("year", year)}>
                         <Text
                           style={[
                             styles.pickerText,
                             {color: theme.textMain},
                             selectedDate.getFullYear() === year && {
-                              color: theme.white,
+                              color: theme.primaryHover,
                               fontWeight: TYPOGRAPHY.fontWeight.bold,
                             },
                           ]}>
@@ -237,20 +293,20 @@ export const CustomDatePicker = ({
                         style={[
                           styles.pickerItem,
                           selectedDate.getHours() === hour && {
-                            backgroundColor: theme.primaryBlue,
+                            backgroundColor: theme.primaryBlueLight,
                           },
                         ]}
-                        onPress={() => handleDateChange('hour', hour)}>
+                        onPress={() => handleDateChange("hour", hour)}>
                         <Text
                           style={[
                             styles.pickerText,
                             {color: theme.textMain},
                             selectedDate.getHours() === hour && {
-                              color: theme.white,
+                              color: theme.primaryHover,
                               fontWeight: TYPOGRAPHY.fontWeight.bold,
                             },
                           ]}>
-                          {hour.toString().padStart(2, '0')}
+                          {hour.toString().padStart(2, "0")}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -268,20 +324,20 @@ export const CustomDatePicker = ({
                         style={[
                           styles.pickerItem,
                           selectedDate.getMinutes() === minute && {
-                            backgroundColor: theme.primaryBlue,
+                            backgroundColor: theme.primaryBlueLight,
                           },
                         ]}
-                        onPress={() => handleDateChange('minute', minute)}>
+                        onPress={() => handleDateChange("minute", minute)}>
                         <Text
                           style={[
                             styles.pickerText,
                             {color: theme.textMain},
                             selectedDate.getMinutes() === minute && {
-                              color: theme.white,
+                              color: theme.primaryHover,
                               fontWeight: TYPOGRAPHY.fontWeight.bold,
                             },
                           ]}>
-                          {minute.toString().padStart(2, '0')}
+                          {minute.toString().padStart(2, "0")}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -293,9 +349,13 @@ export const CustomDatePicker = ({
 
           <View style={styles.buttonContainer}>
             <TouchableOpacity
-              style={[styles.cancelButton, {backgroundColor: theme.lightBlue}]}
+              style={[
+                styles.cancelButton,
+                {backgroundColor: theme.backgroundSecondary},
+              ]}
               onPress={onCancel}>
-              <Text style={[styles.cancelButtonText, {color: theme.textMain}]}>
+              <Text
+                style={[styles.cancelButtonText, {color: theme.primaryBlue}]}>
                 Cancel
               </Text>
             </TouchableOpacity>
@@ -305,39 +365,44 @@ export const CustomDatePicker = ({
                 {backgroundColor: theme.primaryBlue},
               ]}
               onPress={handleConfirm}>
-              <Text style={[styles.confirmButtonText, {color: theme.white}]}>
+              <Text
+                style={[
+                  styles.confirmButtonText,
+                  {color: theme.iconOnPrimary},
+                ]}>
                 Confirm
               </Text>
             </TouchableOpacity>
           </View>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(6,6,6,0.40)",
+    paddingHorizontal: SPACING.lg,
+    justifyContent: "center",
+    alignItems: "center",
   },
   container: {
-    borderRadius: 16,
+    borderRadius: RADIUS.xl,
     padding: SPACING.lg,
-    width: '85%',
-    maxHeight: '70%',
+    width: "100%",
+    maxWidth: 420,
+    maxHeight: "70%",
   },
   title: {
-    fontSize: TYPOGRAPHY.fontSize.xl,
-    fontWeight: TYPOGRAPHY.fontWeight.bold,
-    textAlign: 'center',
+    ...TYPOGRAPHY.headline,
+    textAlign: "center",
     marginBottom: SPACING.lg,
   },
   pickerContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
+    flexDirection: "row",
+    justifyContent: "space-around",
     marginBottom: SPACING.lg,
   },
   pickerColumn: {
@@ -347,31 +412,33 @@ const styles = StyleSheet.create({
   label: {
     fontSize: TYPOGRAPHY.fontSize.sm,
     fontWeight: TYPOGRAPHY.fontWeight.semibold,
-    textAlign: 'center',
+    textAlign: "center",
     marginBottom: SPACING.sm,
   },
   scrollView: {
     maxHeight: 200,
   },
   pickerItem: {
-    padding: SPACING.sm,
-    alignItems: 'center',
-    borderRadius: 8,
+    minHeight: 40,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: RADIUS.md,
     marginVertical: 2,
   },
   disabledItem: {
     opacity: 0.3,
   },
   buttonContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     gap: SPACING.md,
   },
   cancelButton: {
     flex: 1,
-    padding: SPACING.md,
-    borderRadius: 8,
-    alignItems: 'center',
+    minHeight: 48,
+    justifyContent: "center",
+    borderRadius: RADIUS.md,
+    alignItems: "center",
   },
   cancelButtonText: {
     fontSize: TYPOGRAPHY.fontSize.md,
@@ -379,9 +446,10 @@ const styles = StyleSheet.create({
   },
   confirmButton: {
     flex: 1,
-    padding: SPACING.md,
-    borderRadius: 8,
-    alignItems: 'center',
+    minHeight: 48,
+    justifyContent: "center",
+    borderRadius: RADIUS.md,
+    alignItems: "center",
   },
   confirmButtonText: {
     fontSize: TYPOGRAPHY.fontSize.md,

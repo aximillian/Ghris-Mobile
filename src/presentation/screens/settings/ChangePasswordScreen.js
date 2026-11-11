@@ -1,25 +1,26 @@
-import React, {useState, useMemo} from 'react';
+import React, {useState, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
   useColorScheme,
-} from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {useNavigation} from '@react-navigation/native';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {diContainer} from '../../../di/container';
-import Input from '../../components/common/Input';
-import Snackbar from '../../components/common/Snackbar';
-import {useSnackbar} from '../../hooks/useSnackbar';
+} from "react-native";
+import Screen from "../../components/common/Screen";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {useNavigation} from "@react-navigation/native";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {diContainer} from "../../../di/container";
+import Input from "../../components/common/Input";
+import Snackbar from "../../components/common/Snackbar";
+import {useSnackbar} from "../../hooks/useSnackbar";
 
+import {surface} from "../../theme/commonStyles";
 const ChangePasswordScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
@@ -27,37 +28,37 @@ const ChangePasswordScreen = () => {
   const navigation = useNavigation();
   const snackbar = useSnackbar();
 
-  const [oldPassword, setOldPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const changePasswordUseCase = useMemo(
-    () => diContainer.get('ChangePasswordUseCase'),
+    () => diContainer.get("ChangePasswordUseCase"),
     [],
   );
 
   const validateInputs = () => {
     if (!oldPassword || !newPassword || !confirmPassword) {
-      snackbar.showError('Please fill in all fields');
+      snackbar.showError("Please fill in all fields");
       return false;
     }
 
-    if (newPassword.length < 6) {
-      snackbar.showError('New password must be at least 6 characters');
+    if (newPassword.length < 8) {
+      snackbar.showError("New password must be at least 8 characters");
       return false;
     }
 
     if (newPassword !== confirmPassword) {
-      snackbar.showError('New password and confirm password do not match');
+      snackbar.showError("New password and confirm password do not match");
       return false;
     }
 
     if (oldPassword === newPassword) {
-      snackbar.showError('New password must be different from old password');
+      snackbar.showError("New password must be different from old password");
       return false;
     }
 
@@ -73,28 +74,28 @@ const ChangePasswordScreen = () => {
       setIsLoading(true);
       await changePasswordUseCase.execute(oldPassword, newPassword);
 
-      snackbar.showSuccess('Password changed successfully');
+      snackbar.showSuccess("Password changed successfully");
 
       // Clear fields
-      setOldPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
+      setOldPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
 
       // Navigate back after a short delay
       setTimeout(() => {
         navigation.goBack();
       }, 1500);
     } catch (error) {
-      snackbar.showError(error.message || 'Failed to change password');
+      snackbar.showError(error.message || "Failed to change password");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar
-        barStyle={colorScheme === 'dark' ? 'light-content' : 'dark-content'}
+        barStyle={colorScheme === "dark" ? "light-content" : "dark-content"}
         backgroundColor={theme.background}
       />
 
@@ -106,7 +107,7 @@ const ChangePasswordScreen = () => {
           <Icon name="arrow-left" size={24} color={theme.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Change Password</Text>
-        <View style={{width: 40}} />
+        <View style={s.headerSpacer} />
       </View>
 
       <ScrollView style={s.content}>
@@ -114,7 +115,8 @@ const ChangePasswordScreen = () => {
           <Icon name="shield-lock" size={48} color={theme.primaryBlue} />
           <Text style={s.infoTitle}>Update Your Password</Text>
           <Text style={s.infoText}>
-            Choose a strong password to keep your account secure
+            Choose a strong password to keep your account secure. You will be
+            signed out from all devices, including this one.
           </Text>
         </View>
 
@@ -129,7 +131,7 @@ const ChangePasswordScreen = () => {
               onChangeText={setOldPassword}
               placeholder="Enter your current password"
               secureTextEntry={!showOldPassword}
-              rightIcon={showOldPassword ? 'eye-off' : 'eye'}
+              rightIcon={showOldPassword ? "eye-off" : "eye"}
               onRightIconPress={() => setShowOldPassword(!showOldPassword)}
             />
           </View>
@@ -144,11 +146,11 @@ const ChangePasswordScreen = () => {
               onChangeText={setNewPassword}
               placeholder="Enter your new password"
               secureTextEntry={!showNewPassword}
-              rightIcon={showNewPassword ? 'eye-off' : 'eye'}
+              rightIcon={showNewPassword ? "eye-off" : "eye"}
               onRightIconPress={() => setShowNewPassword(!showNewPassword)}
             />
 
-            <Text style={s.helperText}>Minimum 6 characters</Text>
+            <Text style={s.helperText}>Minimum 8 characters</Text>
           </View>
 
           {/* Confirm Password */}
@@ -161,7 +163,7 @@ const ChangePasswordScreen = () => {
               onChangeText={setConfirmPassword}
               placeholder="Re-enter your new password"
               secureTextEntry={!showConfirmPassword}
-              rightIcon={showConfirmPassword ? 'eye-off' : 'eye'}
+              rightIcon={showConfirmPassword ? "eye-off" : "eye"}
               onRightIconPress={() =>
                 setShowConfirmPassword(!showConfirmPassword)
               }
@@ -170,20 +172,15 @@ const ChangePasswordScreen = () => {
 
           {/* Submit Button */}
           <TouchableOpacity
-            style={[
-              s.submitButton,
-              isLoading && s.submitButtonDisabled,
-            ]}
+            style={[s.submitButton, isLoading && s.submitButtonDisabled]}
             onPress={handleChangePassword}
             disabled={isLoading}>
             {isLoading ? (
-              <ActivityIndicator size="small" color={theme.white} />
+              <ActivityIndicator size="small" color={theme.onPrimary} />
             ) : (
               <>
-                <Icon name="check-circle" size={20} color={theme.white} />
-                <Text style={s.submitButtonText}>
-                  Change Password
-                </Text>
+                <Icon name="check-circle" size={20} color={theme.onPrimary} />
+                <Text style={s.submitButtonText}>Change Password</Text>
               </>
             )}
           </TouchableOpacity>
@@ -191,7 +188,7 @@ const ChangePasswordScreen = () => {
       </ScrollView>
 
       <Snackbar {...snackbar} />
-    </SafeAreaView>
+    </Screen>
   );
 };
 
@@ -202,46 +199,36 @@ const styles = theme =>
       backgroundColor: theme.background,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: SPACING.lg,
-      paddingVertical: SPACING.md,
-      backgroundColor: theme.background,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
+      ...surface.header(theme),
     },
     backButton: {
-      width: 40,
-      height: 40,
-      justifyContent: 'center',
-      alignItems: 'center',
+      ...surface.iconButton(),
     },
     headerTitle: {
-      ...TYPOGRAPHY.h3,
-      fontWeight: '600',
-      color: theme.text,
+      ...surface.headerTitle(theme),
+    },
+    headerSpacer: {
+      width: 44,
     },
     content: {
+      ...surface.content(),
       flex: 1,
       paddingHorizontal: SPACING.lg,
     },
     infoCard: {
       backgroundColor: theme.backgroundCard,
-      borderRadius: 12,
+      borderRadius: RADIUS.lg,
       padding: SPACING.xl,
-      alignItems: 'center',
+      alignItems: "center",
       marginTop: SPACING.lg,
       marginBottom: SPACING.lg,
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 1},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
     },
     infoTitle: {
       ...TYPOGRAPHY.h3,
-      fontWeight: '600',
+      fontWeight: "600",
       color: theme.text,
       marginTop: SPACING.md,
       marginBottom: SPACING.xs,
@@ -249,7 +236,7 @@ const styles = theme =>
     infoText: {
       ...TYPOGRAPHY.body,
       color: theme.textSecondary,
-      textAlign: 'center',
+      textAlign: "center",
       lineHeight: 22,
     },
     form: {
@@ -259,14 +246,13 @@ const styles = theme =>
       marginBottom: SPACING.lg,
     },
     label: {
-      ...TYPOGRAPHY.body,
-      fontWeight: '600',
-      color: theme.text,
-      marginBottom: SPACING.xs,
+      ...TYPOGRAPHY.subheadline,
+      color: theme.textBody,
+      marginBottom: SPACING.sm,
     },
     required: {
       color: theme.error,
-      fontWeight: 'bold',
+      fontWeight: "bold",
     },
     helperText: {
       ...TYPOGRAPHY.caption,
@@ -275,26 +261,21 @@ const styles = theme =>
     },
     submitButton: {
       backgroundColor: theme.primaryBlue,
-      borderRadius: 8,
-      padding: SPACING.md,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+      borderRadius: RADIUS.md,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
       gap: SPACING.sm,
       marginTop: SPACING.lg,
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
+      minHeight: 52,
+      paddingHorizontal: SPACING.md,
     },
     submitButtonDisabled: {
       opacity: 0.6,
     },
     submitButtonText: {
-      ...TYPOGRAPHY.body,
-      fontWeight: '600',
-      color: theme.white,
+      ...TYPOGRAPHY.headline,
+      color: theme.onPrimary,
     },
   });
 

@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import {PAGINATION_CONSTANTS, STORAGE_KEYS} from '../constants/AppConstants';
-import {Logger} from '../../infrastructure/logger/Logger';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {PAGINATION_CONSTANTS, STORAGE_KEYS} from "../constants/AppConstants";
+import {Logger} from "../../infrastructure/logger/Logger";
 
 export class PaginationPreference {
   static async getPageSize() {
@@ -13,7 +13,7 @@ export class PaginationPreference {
       }
       return PAGINATION_CONSTANTS.DEFAULT_PAGE_SIZE;
     } catch (error) {
-      Logger.error('Failed to get page size preference:', error);
+      Logger.error("Failed to get page size preference:", error);
       return PAGINATION_CONSTANTS.DEFAULT_PAGE_SIZE;
     }
   }
@@ -24,9 +24,9 @@ export class PaginationPreference {
         STORAGE_KEYS.PAGE_SIZE_PREFERENCE,
         size.toString(),
       );
-      Logger.info('Page size preference saved:', size);
+      Logger.info("Page size preference saved:", size);
     } catch (error) {
-      Logger.error('Failed to save page size preference:', error);
+      Logger.error("Failed to save page size preference:", error);
     }
   }
 }

@@ -1,34 +1,35 @@
-import React, {useEffect, useRef} from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Animated,
-  TouchableOpacity,
-  Dimensions,
-} from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {useAppTheme} from '../../theme/useAppTheme';
-
-const {width} = Dimensions.get('window');
+import React, {useCallback, useEffect, useRef} from "react";
+import {View, Text, StyleSheet, Animated, TouchableOpacity} from "react-native";
+import {useSafeAreaInsets} from "react-native-safe-area-context";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {SPACING, RADIUS, SHADOWS, CONTROL} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {useAppTheme} from "../../theme/useAppTheme";
 
 const Snackbar = ({
   visible,
   message,
-  type = 'info',
+  type = "info",
   duration = 3000,
   onDismiss,
   action,
 }) => {
   const theme = useAppTheme();
-  const translateY = useRef(new Animated.Value(100)).current;
+  const insets = useSafeAreaInsets();
+  const translateY = useRef(new Animated.Value(160)).current;
+
+  const handleDismiss = useCallback(() => {
+    Animated.timing(translateY, {
+      toValue: 160,
+      duration: 250,
+      useNativeDriver: true,
+    }).start(() => {
+      onDismiss();
+    });
+  }, [onDismiss, translateY]);
 
   useEffect(() => {
-    console.log('[Snackbar] Props:', {visible, message, type, duration});
     if (visible) {
-      // Slide up
       Animated.spring(translateY, {
         toValue: 0,
         useNativeDriver: true,
@@ -36,7 +37,6 @@ const Snackbar = ({
         friction: 8,
       }).start();
 
-      // Auto dismiss
       if (duration > 0) {
         const timer = setTimeout(() => {
           handleDismiss();
@@ -47,50 +47,25 @@ const Snackbar = ({
     } else {
       // Slide down
       Animated.timing(translateY, {
-        toValue: 100,
+        toValue: 160,
         duration: 250,
         useNativeDriver: true,
       }).start();
     }
-  }, [visible, duration]);
+  }, [duration, handleDismiss, translateY, visible]);
 
-  const handleDismiss = () => {
-    Animated.timing(translateY, {
-      toValue: 100,
-      duration: 250,
-      useNativeDriver: true,
-    }).start(() => {
-      onDismiss();
-    });
-  };
-
+  // Toast (B §8): kartu putih melayang, warna hanya di ikon & garis kiri.
   const getSnackbarConfig = () => {
     switch (type) {
-      case 'success':
-        return {
-          backgroundColor: theme.success,
-          icon: 'check-circle',
-          iconColor: '#FFFFFF',
-        };
-      case 'error':
-        return {
-          backgroundColor: theme.error,
-          icon: 'alert-circle',
-          iconColor: '#FFFFFF',
-        };
-      case 'warning':
-        return {
-          backgroundColor: theme.warning,
-          icon: 'alert',
-          iconColor: '#FFFFFF',
-        };
-      case 'info':
+      case "success":
+        return {icon: "check-circle", color: theme.success};
+      case "error":
+        return {icon: "alert-circle", color: theme.error};
+      case "warning":
+        return {icon: "alert", color: theme.warning};
+      case "info":
       default:
-        return {
-          backgroundColor: theme.primaryBlue,
-          icon: 'information',
-          iconColor: '#FFFFFF',
-        };
+        return {icon: "information", color: theme.primaryBlue};
     }
   };
 
@@ -105,24 +80,35 @@ const Snackbar = ({
       style={[
         styles.container,
         {
-          backgroundColor: config.backgroundColor,
+          bottom: Math.max(insets.bottom, SPACING.md),
+          backgroundColor: theme.backgroundCard,
+          borderColor: theme.separator,
+          borderLeftColor: config.color,
           transform: [{translateY}],
         },
       ]}>
       <View style={styles.content}>
-        <Icon name={config.icon} size={24} color={config.iconColor} />
-        <Text style={styles.message} numberOfLines={2}>
+        <Icon name={config.icon} size={22} color={config.color} />
+        <Text
+          style={[styles.message, {color: theme.textMain}]}
+          numberOfLines={3}>
           {message}
         </Text>
         {action && (
           <TouchableOpacity
             onPress={action.onPress}
+            hitSlop={CONTROL.hitSlop}
             style={styles.actionButton}>
-            <Text style={styles.actionText}>{action.label}</Text>
+            <Text style={[styles.actionText, {color: theme.primaryBlue}]}>
+              {action.label}
+            </Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity onPress={handleDismiss} style={styles.closeButton}>
-          <Icon name="close" size={20} color={config.iconColor} />
+        <TouchableOpacity
+          onPress={handleDismiss}
+          hitSlop={CONTROL.hitSlop}
+          style={styles.closeButton}>
+          <Icon name="close" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
       </View>
     </Animated.View>
@@ -131,41 +117,36 @@ const Snackbar = ({
 
 const styles = StyleSheet.create({
   container: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    minHeight: 60,
+    position: "absolute",
+    left: SPACING.md,
+    right: SPACING.md,
+    alignSelf: "center",
+    maxWidth: 560,
+    minHeight: 56,
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: -2},
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
+    paddingVertical: SPACING.smd,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    justifyContent: "center",
+    ...SHADOWS.lg,
     zIndex: 9999,
   },
   content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.smd,
   },
   message: {
-    ...TYPOGRAPHY.body,
-    color: '#FFFFFF',
-    fontWeight: '500',
+    ...TYPOGRAPHY.subheadline,
     flex: 1,
-    lineHeight: 20,
   },
   actionButton: {
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
+    paddingHorizontal: SPACING.xs,
   },
   actionText: {
-    ...TYPOGRAPHY.body,
-    color: '#FFFFFF',
-    fontWeight: '700',
-    textTransform: 'uppercase',
+    ...TYPOGRAPHY.subheadline,
+    fontWeight: "600",
   },
   closeButton: {
     padding: SPACING.xs,

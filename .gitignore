@@ -33,6 +33,20 @@ local.properties
 .cxx/
 *.keystore
 !debug.keystore
+*.jks
+keystore.properties
+
+# Rahasia Firebase (ambil dari Firebase Console, jangan di-commit)
+google-services.json
+GoogleService-Info.plist
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+
+# Hasil build
+*.apk
+*.aab
 
 # node.js
 #
@@ -64,7 +78,6 @@ yarn-error.log
 .expo-shared/
 coverage/
 debug.log
-package-lock.json
 
 # VSCode
 .vscode/
@@ -82,3 +95,6 @@ package-lock.json
 
 # Claude Code
 .claude/
+
+# Design mockups (tidak perlu ikut version control)
+design-mockups/

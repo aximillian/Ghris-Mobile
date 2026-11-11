@@ -1,4 +1,4 @@
-import {Logger} from '../../../infrastructure/logger/Logger';
+import {Logger} from "../../../infrastructure/logger/Logger";
 
 export class GetMyAttendanceUseCase {
   constructor(attendanceRepository) {
@@ -7,15 +7,15 @@ export class GetMyAttendanceUseCase {
 
   async execute(page = 1, limit = 10) {
     try {
-      Logger.info('🎯 GetMyAttendanceUseCase.execute', {page, limit});
+      Logger.info("🎯 GetMyAttendanceUseCase.execute", {page, limit});
       const result = await this.attendanceRepository.getMyAttendance(
         page,
         limit,
       );
-      Logger.info('✅ My attendance fetched:', result.data.length, 'items');
+      Logger.info("✅ My attendance fetched:", result.data.length, "items");
       return result;
     } catch (error) {
-      Logger.error('❌ GetMyAttendanceUseCase.execute error:', error);
+      Logger.error("❌ GetMyAttendanceUseCase.execute error:", error);
       throw error;
     }
   }

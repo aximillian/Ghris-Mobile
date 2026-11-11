@@ -1,31 +1,37 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
   RefreshControl,
-  useColorScheme,
-} from 'react-native';
-import ConfirmModal from '../../components/common/ConfirmModal';
-import {useDialog} from '../../hooks/useDialog';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {useNavigation, useFocusEffect} from '@react-navigation/native';
-import {diContainer} from '../../../di/container';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
+} from "react-native";
+import Screen from "../../components/common/Screen";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import {useDialog} from "../../hooks/useDialog";
+import {useNotificationPrompt} from "../../hooks/useNotificationPrompt";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import Avatar from "../../components/common/Avatar";
+import {useNavigation, useFocusEffect} from "@react-navigation/native";
+import {diContainer} from "../../../di/container";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
 
+import {surface} from "../../theme/commonStyles";
+import {roleLabel} from "../../../shared/utils/roleLabel";
 const LeadHomeScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
-  const colorScheme = useColorScheme();
   const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
+  useNotificationPrompt(
+    show,
+    "Dapatkan kabar saat Talent di Team Anda mengirim pengajuan yang perlu disetujui.",
+  );
 
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,17 +43,17 @@ const LeadHomeScreen = () => {
   });
 
   // Get Repositories from DI container
-  const authRepository = useMemo(() => diContainer.get('AuthRepository'), []);
+  const authRepository = useMemo(() => diContainer.get("AuthRepository"), []);
   const getPendingAttendanceUseCase = useMemo(
-    () => diContainer.get('GetPendingApprovalsUseCase'),
+    () => diContainer.get("GetPendingApprovalsUseCase"),
     [],
   );
   const getPendingLeaveUseCase = useMemo(
-    () => diContainer.get('GetPendingLeaveApprovalsUseCase'),
+    () => diContainer.get("GetPendingLeaveApprovalsUseCase"),
     [],
   );
   const getPendingReimbursementUseCase = useMemo(
-    () => diContainer.get('GetPendingReimbursementApprovalsUseCase'),
+    () => diContainer.get("GetPendingReimbursementApprovalsUseCase"),
     [],
   );
 
@@ -67,7 +73,7 @@ const LeadHomeScreen = () => {
       const currentUser = await authRepository.getCurrentUser();
       setUser(currentUser);
     } catch (error) {
-      console.error('Failed to load user data:', error);
+      console.error("Failed to load user data:", error);
     } finally {
       setIsLoading(false);
     }
@@ -88,7 +94,7 @@ const LeadHomeScreen = () => {
         reimbursement: reimbursementData.length,
       });
     } catch (error) {
-      console.error('Failed to load pending stats:', error);
+      console.error("Failed to load pending stats:", error);
     }
   };
 
@@ -100,25 +106,25 @@ const LeadHomeScreen = () => {
 
   const handleLogout = () => {
     show({
-      type: 'confirm',
-      variant: 'logout',
-      title: 'Logout',
-      message: 'Are you sure you want to sign out of the app?',
-      confirmText: 'Logout',
-      confirmVariant: 'destructive',
+      type: "confirm",
+      variant: "logout",
+      title: "Logout",
+      message: "Are you sure you want to sign out of the app?",
+      confirmText: "Logout",
+      confirmVariant: "destructive",
       onConfirm: async () => {
         try {
           setIsLoading(true);
           await authRepository.logout();
           await new Promise(resolve => setTimeout(resolve, 100));
-          navigation.reset({index: 0, routes: [{name: 'Login'}]});
+          navigation.reset({index: 0, routes: [{name: "Login"}]});
         } catch (error) {
           setIsLoading(false);
           show({
-            type: 'info',
-            variant: 'error',
-            title: 'Logout Failed',
-            message: 'An error occurred. Please try again.',
+            type: "info",
+            variant: "error",
+            title: "Logout Failed",
+            message: "An error occurred. Please try again.",
           });
         }
       },
@@ -127,12 +133,12 @@ const LeadHomeScreen = () => {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={s.container}>
+      <Screen style={s.container}>
         <View style={s.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primaryBlue} />
           <Text style={s.loadingText}>Loading data...</Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
@@ -140,45 +146,38 @@ const LeadHomeScreen = () => {
     pendingStats.attendance + pendingStats.leave + pendingStats.reimbursement;
 
   return (
-    <SafeAreaView style={s.container}>
-      <StatusBar
-        barStyle={colorScheme === 'dark' ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.primaryBlue}
-      />
+    <Screen style={s.container}>
+      <StatusBar barStyle="light-content" backgroundColor={theme.primaryBlue} />
 
       {/* Header */}
       <View style={s.header}>
         <View style={s.headerContent}>
           <View style={s.userInfo}>
-            <View style={s.avatarContainer}>
-              <Icon name="account-tie" size={56} color={theme.white} />
-            </View>
+            <Avatar
+              name={user?.name}
+              photo={user?.profilePhoto}
+              size={56}
+              variant="onPrimary"
+              style={s.avatarContainer}
+            />
             <View style={s.userTextContainer}>
               <Text style={s.greeting}>Lead Dashboard</Text>
               <Text style={s.username} numberOfLines={1}>
-                {user?.name || 'User'}
+                {user?.name || "User"}
               </Text>
               <Text style={s.email} numberOfLines={1}>
-                {user?.email || '-'}
+                {user?.email || "-"}
               </Text>
               <View style={s.roleBadge}>
-                <Icon
-                  name="shield-account"
-                  size={12}
-                  color={theme.white}
-                  style={{marginRight: 4}}
-                />
-
+                <Icon name="shield-account" size={12} color={theme.onPrimary} />
                 <Text style={s.roleText}>
-                  {user?.roleName || 'Lead'}
+                  {roleLabel(user?.roleName) || "Lead"}
                 </Text>
               </View>
             </View>
           </View>
-          <TouchableOpacity
-            onPress={handleLogout}
-            style={s.settingsButton}>
-            <Icon name="logout" size={22} color={theme.white} />
+          <TouchableOpacity onPress={handleLogout} style={s.settingsButton}>
+            <Icon name="logout" size={22} color={theme.onPrimary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -199,32 +198,35 @@ const LeadHomeScreen = () => {
           <Text style={s.sectionTitle}>Pending Approvals</Text>
 
           <View style={s.statsGrid}>
-            <View
-              style={[s.statCard, s.statCardOrange]}>
-              <Icon name="calendar-clock" size={32} color={theme.primaryBlue} />
-              <Text style={s.statNumber}>
-                {pendingStats.attendance}
-              </Text>
+            <View style={s.statCard}>
+              <View style={[s.statIcon, s.tileInfo]}>
+                <Icon
+                  name="calendar-clock"
+                  size={22}
+                  color={theme.primaryBlue}
+                />
+              </View>
+              <Text style={s.statNumber}>{pendingStats.attendance}</Text>
               <Text style={s.statLabel}>Attendance</Text>
             </View>
 
-            <View
-              style={[s.statCard, s.statCardYellow]}>
-              <Icon
-                name="file-document-outline"
-                size={32}
-                color={theme.warning}
-              />
-
+            <View style={s.statCard}>
+              <View style={[s.statIcon, s.tileWarning]}>
+                <Icon
+                  name="file-document-outline"
+                  size={22}
+                  color={theme.warning}
+                />
+              </View>
               <Text style={s.statNumber}>{pendingStats.leave}</Text>
               <Text style={s.statLabel}>Leave</Text>
             </View>
 
-            <View style={[s.statCard, s.statCardGreen]}>
-              <Icon name="receipt" size={32} color={theme.success} />
-              <Text style={s.statNumber}>
-                {pendingStats.reimbursement}
-              </Text>
+            <View style={s.statCard}>
+              <View style={[s.statIcon, s.tileSuccess]}>
+                <Icon name="receipt" size={22} color={theme.success} />
+              </View>
+              <Text style={s.statNumber}>{pendingStats.reimbursement}</Text>
               <Text style={s.statLabel}>Reimburse</Text>
             </View>
           </View>
@@ -234,7 +236,7 @@ const LeadHomeScreen = () => {
               <Icon name="alert-circle" size={20} color={theme.warning} />
               <Text style={s.alertText}>
                 You have {totalPending} pending approval
-                {totalPending > 1 ? 's' : ''}
+                {totalPending > 1 ? "s" : ""}
               </Text>
             </View>
           )}
@@ -247,10 +249,9 @@ const LeadHomeScreen = () => {
           {/* Approval Management */}
           <TouchableOpacity
             style={s.leadActionCard}
-            onPress={() => navigation.navigate('Approval')}>
-            <View
-              style={[s.actionIcon, s.actionIconBlue]}>
-              <Icon name="check-decagram" size={32} color={theme.primaryBlue} />
+            onPress={() => navigation.navigate("Approval")}>
+            <View style={[s.actionIcon, s.actionIconBlue]}>
+              <Icon name="check-decagram" size={24} color={theme.primaryBlue} />
             </View>
             <View style={s.actionContent}>
               <Text style={s.actionTitle}>Approval Center</Text>
@@ -258,19 +259,19 @@ const LeadHomeScreen = () => {
                 Review and approve attendance, leave, and reimbursements
               </Text>
             </View>
-            <Icon name="chevron-right" size={24} color={theme.textSecondary} />
+            <Icon name="chevron-right" size={22} color={theme.textTertiary} />
           </TouchableOpacity>
 
           {/* Team Feedback */}
           <TouchableOpacity
             style={s.leadActionCard}
-            onPress={() => navigation.navigate('Feedback')}>
-            <View
-              style={[
-                s.actionIcon,
-                s.actionIconPurple,
-              ]}>
-              <Icon name="comment-text-multiple" size={32} color={theme.accentPurple} />
+            onPress={() => navigation.navigate("Feedback")}>
+            <View style={[s.actionIcon, s.actionIconPurple]}>
+              <Icon
+                name="comment-text-multiple"
+                size={24}
+                color={theme.success}
+              />
             </View>
             <View style={s.actionContent}>
               <Text style={s.actionTitle}>Team Feedback</Text>
@@ -278,13 +279,13 @@ const LeadHomeScreen = () => {
                 Provide feedback and assessments for team members
               </Text>
             </View>
-            <Icon name="chevron-right" size={24} color={theme.textSecondary} />
+            <Icon name="chevron-right" size={22} color={theme.textTertiary} />
           </TouchableOpacity>
         </View>
       </ScrollView>
 
       <ConfirmModal {...dialogProps} />
-    </SafeAreaView>
+    </Screen>
   );
 };
 
@@ -296,8 +297,8 @@ const styles = theme =>
     },
     loadingContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
     },
     loadingText: {
       ...TYPOGRAPHY.body,
@@ -308,182 +309,177 @@ const styles = theme =>
       backgroundColor: theme.primaryBlue,
       paddingTop: SPACING.md,
       paddingBottom: SPACING.lg,
-      paddingHorizontal: SPACING.lg,
-      elevation: 4,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.15,
-      shadowRadius: 6,
+      paddingHorizontal: SPACING.mlg,
     },
     headerContent: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
     },
     userInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       flex: 1,
       paddingRight: SPACING.sm,
     },
     avatarContainer: {
-      marginRight: SPACING.sm,
+      marginRight: SPACING.smd,
     },
     userTextContainer: {
       flex: 1,
     },
     greeting: {
-      fontSize: 12,
-      color: 'rgba(255, 255, 255, 0.8)',
-      fontWeight: '600',
-      marginBottom: 2,
+      ...TYPOGRAPHY.footnote,
+      color: theme.onPrimaryMuted,
     },
     username: {
-      ...TYPOGRAPHY.h3,
-      color: theme.white,
-      fontWeight: '700',
-      marginBottom: 2,
+      ...TYPOGRAPHY.title3,
+      color: theme.onPrimary,
+      marginVertical: 2,
     },
     email: {
-      fontSize: 12,
-      color: 'rgba(255, 255, 255, 0.85)',
-      fontWeight: '400',
-      marginBottom: 4,
+      ...TYPOGRAPHY.footnote,
+      color: theme.onPrimaryMuted,
+      marginBottom: SPACING.xs,
     },
     roleBadge: {
-      backgroundColor: 'rgba(255, 255, 255, 0.25)',
+      backgroundColor: theme.onPrimaryFill,
       paddingHorizontal: SPACING.sm,
       paddingVertical: 3,
-      borderRadius: 12,
-      alignSelf: 'flex-start',
-      flexDirection: 'row',
-      alignItems: 'center',
+      borderRadius: RADIUS.full,
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: SPACING.xs,
     },
     roleText: {
-      fontSize: 11,
-      color: theme.white,
-      fontWeight: '600',
+      ...TYPOGRAPHY.caption,
+      fontWeight: "600",
+      color: theme.onPrimary,
     },
     settingsButton: {
-      backgroundColor: 'rgba(255, 255, 255, 0.2)',
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      justifyContent: 'center',
-      alignItems: 'center',
+      backgroundColor: theme.onPrimaryFill,
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.full,
+      justifyContent: "center",
+      alignItems: "center",
     },
     content: {
+      ...surface.content(),
       flex: 1,
     },
     statsContainer: {
-      paddingHorizontal: SPACING.lg,
-      paddingTop: SPACING.xl,
-      paddingBottom: SPACING.md,
+      paddingHorizontal: SPACING.md,
+      paddingTop: SPACING.lg,
+      paddingBottom: SPACING.sm,
     },
     sectionTitle: {
-      ...TYPOGRAPHY.h2,
-      fontWeight: '700',
-      color: theme.text,
-      marginBottom: SPACING.md,
+      ...TYPOGRAPHY.title3,
+      color: theme.textMain,
+      marginBottom: SPACING.smd,
     },
     statsGrid: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
+      flexDirection: "row",
+      justifyContent: "space-between",
       gap: SPACING.sm,
     },
+    // Kartu statistik (B §8): kartu putih + ikon dalam kotak tonal.
     statCard: {
       flex: 1,
-      borderRadius: 16,
-      padding: SPACING.md,
-      alignItems: 'center',
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 1},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
+      minWidth: 0,
+      backgroundColor: theme.backgroundCard,
+      borderRadius: RADIUS.lg,
+      padding: SPACING.smd,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
+    },
+    statIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: RADIUS.md,
+      alignItems: "center",
+      justifyContent: "center",
     },
     statNumber: {
-      ...TYPOGRAPHY.h1,
-      fontWeight: '700',
-      color: theme.text,
-      marginTop: SPACING.xs,
+      ...TYPOGRAPHY.title1,
+      color: theme.textMain,
+      marginTop: SPACING.smd,
     },
     statLabel: {
-      ...TYPOGRAPHY.caption,
+      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: SPACING.xs,
-      textAlign: 'center',
     },
-    statCardOrange: {
-      backgroundColor: theme.statusPendingBg,
+    tileInfo: {
+      backgroundColor: theme.primaryBlueLight,
     },
-    statCardYellow: {
-      backgroundColor: theme.statusLeadBg,
+    tileWarning: {
+      backgroundColor: theme.warningLight,
     },
-    statCardGreen: {
-      backgroundColor: theme.statusHrBg,
+    tileSuccess: {
+      backgroundColor: theme.successLight,
     },
+    // Pending = warning (B §2.4).
     alertBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.statusLeadBg,
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: theme.warningLight,
       paddingHorizontal: SPACING.md,
-      paddingVertical: SPACING.sm,
-      borderRadius: 8,
-      marginTop: SPACING.md,
+      paddingVertical: SPACING.smd,
+      borderRadius: RADIUS.md,
+      marginTop: SPACING.smd,
       gap: SPACING.sm,
     },
     alertText: {
-      ...TYPOGRAPHY.caption,
-      color: theme.statusLeadText,
-      fontWeight: '600',
+      ...TYPOGRAPHY.footnote,
+      color: theme.warning,
+      fontWeight: "600",
       flex: 1,
     },
     quickAccessContainer: {
-      paddingHorizontal: SPACING.lg,
+      paddingHorizontal: SPACING.md,
       paddingTop: SPACING.md,
       paddingBottom: SPACING.xl,
     },
     leadActionCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       backgroundColor: theme.backgroundCard,
-      borderRadius: 12,
-      padding: SPACING.md,
+      borderRadius: RADIUS.lg,
+      padding: SPACING.smd,
+      minHeight: 72,
       marginBottom: SPACING.sm,
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 1},
-      shadowOpacity: 0.08,
-      shadowRadius: 4,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
     },
     actionIcon: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginRight: SPACING.md,
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: SPACING.smd,
     },
     actionIconBlue: {
-      backgroundColor: theme.tintBlueBg,
+      backgroundColor: theme.primaryBlueLight,
     },
     actionIconPurple: {
-      backgroundColor: theme.tintPurpleBg,
+      backgroundColor: theme.successLight,
     },
     actionContent: {
       flex: 1,
     },
     actionTitle: {
-      ...TYPOGRAPHY.body,
-      fontWeight: '600',
-      color: theme.text,
-      marginBottom: SPACING.xs,
+      ...TYPOGRAPHY.headline,
+      fontSize: TYPOGRAPHY.fontSize.md,
+      color: theme.textMain,
+      marginBottom: 2,
     },
     actionDescription: {
-      ...TYPOGRAPHY.caption,
+      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      lineHeight: 18,
     },
   });
 

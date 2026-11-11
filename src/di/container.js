@@ -1,14 +1,14 @@
-import {Logger} from '../infrastructure/logger/Logger';
-import {HttpClient} from '../infrastructure/http/HttpClient';
-import {AuthModule} from './modules/AuthModule';
-import {RoleModule} from './modules/RoleModule';
-import {ProjectModule} from './modules/ProjectModule';
-import {AttendanceModule} from './modules/AttendanceModule';
-import {LeaveModule} from './modules/LeaveModule';
-import {ReimbursementModule} from './modules/ReimbursementModule';
-import {FeedbackModule} from './modules/FeedbackModule';
-import {DashboardModule} from './modules/DashboardModule';
-import {DocumentModule} from './modules/DocumentModule';
+import {Logger} from "../infrastructure/logger/Logger";
+import {HttpClient} from "../infrastructure/http/HttpClient";
+import {AuthModule} from "./modules/AuthModule";
+import {RoleModule} from "./modules/RoleModule";
+import {ProjectModule} from "./modules/ProjectModule";
+import {AttendanceModule} from "./modules/AttendanceModule";
+import {LeaveModule} from "./modules/LeaveModule";
+import {ReimbursementModule} from "./modules/ReimbursementModule";
+import {FeedbackModule} from "./modules/FeedbackModule";
+import {DashboardModule} from "./modules/DashboardModule";
+import {DocumentModule} from "./modules/DocumentModule";
 
 export class Container {
   services = new Map();
@@ -52,7 +52,7 @@ export class Container {
   clear() {
     this.services.clear();
     this.factories.clear();
-    Logger.debug('🗑️ Container cleared');
+    Logger.debug("🗑️ Container cleared");
   }
 }
 
@@ -60,11 +60,11 @@ export class Container {
 const container = new Container();
 
 // Initialize infrastructure services
-Logger.info('🔧 Initializing DI Container...');
+Logger.info("🔧 Initializing DI Container...");
 
 // Register HttpClient
-container.register('HttpClient', () => {
-  Logger.debug('🔧 Creating HttpClient');
+container.register("HttpClient", () => {
+  Logger.debug("🔧 Creating HttpClient");
   return new HttpClient();
 });
 
@@ -79,7 +79,7 @@ FeedbackModule.register(container);
 DashboardModule.register(container);
 DocumentModule.register(container);
 
-Logger.info('✅ DI Container initialized successfully');
+Logger.info("✅ DI Container initialized successfully");
 
 // Export as both container and diContainer for compatibility
 export const diContainer = container;

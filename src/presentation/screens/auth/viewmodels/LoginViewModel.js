@@ -1,26 +1,26 @@
-import {useState} from 'react';
-import {Logger} from '../../../../infrastructure/logger/Logger';
-import {AppError} from '../../../../infrastructure/error/AppError';
+import {useState} from "react";
+import {Logger} from "../../../../infrastructure/logger/Logger";
+import {AppError} from "../../../../infrastructure/error/AppError";
 
 export const useLoginViewModel = loginUseCase => {
   const [state, setState] = useState({
-    email: '',
-    password: '',
+    email: "",
+    password: "",
     rememberMe: false,
     showPassword: false,
     isLoading: false,
-    error: '',
-    emailError: '',
-    passwordError: '',
-    loginError: '',
+    error: "",
+    emailError: "",
+    passwordError: "",
+    loginError: "",
   });
 
   const setEmail = email => {
     setState(prev => ({
       ...prev,
       email,
-      emailError: '',
-      error: '',
+      emailError: "",
+      error: "",
     }));
   };
 
@@ -28,8 +28,8 @@ export const useLoginViewModel = loginUseCase => {
     setState(prev => ({
       ...prev,
       password,
-      passwordError: '',
-      error: '',
+      passwordError: "",
+      error: "",
     }));
   };
 
@@ -48,10 +48,10 @@ export const useLoginViewModel = loginUseCase => {
   const clearErrors = () => {
     setState(prev => ({
       ...prev,
-      error: '',
-      emailError: '',
-      passwordError: '',
-      loginError: '',
+      error: "",
+      emailError: "",
+      passwordError: "",
+      loginError: "",
     }));
   };
 
@@ -60,18 +60,18 @@ export const useLoginViewModel = loginUseCase => {
     const newState = {};
 
     if (!state.email.trim()) {
-      newState.emailError = 'Email is required';
+      newState.emailError = "Email is required";
       isValid = false;
     } else if (!/\S+@\S+\.\S+/.test(state.email)) {
-      newState.emailError = 'Invalid email format';
+      newState.emailError = "Invalid email format";
       isValid = false;
     }
 
     if (!state.password) {
-      newState.passwordError = 'Password is required';
+      newState.passwordError = "Password is required";
       isValid = false;
     } else if (state.password.length < 6) {
-      newState.passwordError = 'Password must be at least 6 characters';
+      newState.passwordError = "Password must be at least 6 characters";
       isValid = false;
     }
 
@@ -86,19 +86,19 @@ export const useLoginViewModel = loginUseCase => {
     try {
       if (!validateForm()) return false;
 
-      setState(prev => ({...prev, isLoading: true, error: '', loginError: ''}));
-      Logger.debug('🔐 Starting login...');
+      setState(prev => ({...prev, isLoading: true, error: "", loginError: ""}));
+      Logger.debug("🔐 Starting login...");
 
       const auth = await loginUseCase.execute(
         state.email,
         state.password,
         state.rememberMe,
       );
-      Logger.info('✅ Login successful:', auth.user.name);
+      Logger.info("✅ Login successful:", auth.user.name);
       return true;
     } catch (error) {
-      Logger.error('❌ Login error:', error);
-      let errorMessage = 'Login failed. Please try again.';
+      Logger.error("❌ Login error:", error);
+      let errorMessage = "Login failed. Please try again.";
       if (error instanceof AppError) {
         errorMessage = error.message;
       } else if (error?.message) {

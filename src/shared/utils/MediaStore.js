@@ -1,9 +1,9 @@
-import {Platform} from 'react-native';
+import {Platform} from "react-native";
 
 export async function MediaStore(filePath, fileName) {
-  if (Platform.OS === 'android' && Platform.Version >= 30) {
+  if (Platform.OS === "android" && Platform.Version >= 30) {
     try {
-      const RNFetchBlob = require('rn-fetch-blob').default;
+      const RNFetchBlob = require("rn-fetch-blob").default;
       const {fs} = RNFetchBlob;
       const destPath = `${fs.dirs.PictureDir}/${fileName}`;
       await fs.cp(filePath, destPath);

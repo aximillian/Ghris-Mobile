@@ -1,8 +1,8 @@
 /**
  * ExpandingTabBar — "Zen Minimalism" Expanding Tabs
  *
- * Active tab  : pill (#2AB574) icon + label, smooth width expansion
- * Inactive tab: icon only, #1C449B @ 42% opacity
+ * Active tab  : pill (primary) icon + label, smooth width expansion
+ * Inactive tab: icon only, neutral 400
  *
  * All animations use useNativeDriver:false because we animate layout
  * properties (flex, backgroundColor). Duration 260ms feels instant yet
@@ -12,13 +12,16 @@
  * LeadBottomTabNavigator use the default tab bar instead) — colors below
  * are static brand-token values, not read from useAppTheme().
  */
-import React, {useRef, useEffect} from 'react';
-import {View, Text, TouchableOpacity, StyleSheet, Animated} from 'react-native';
+import React, {useRef, useEffect} from "react";
+import {View, Text, TouchableOpacity, StyleSheet, Animated} from "react-native";
+import {COLORS} from "../../theme/colors";
 
+import {RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
 // ─── Tokens ──────────────────────────────────────────────────────────────────
-const PILL_COLOR = '#2AB574';
-const ICON_INACTIVE = 'rgba(28, 68, 155, 0.42)';
-const BAR_BG = '#FFFFFF';
+const PILL_COLOR = COLORS.primaryBlue;
+const ICON_INACTIVE = COLORS.tabBarInactive;
+const BAR_BG = COLORS.tabBarBackground;
 const ICON_SIZE = 22;
 const DURATION = 260;
 
@@ -60,9 +63,9 @@ const ExpandingTabBar = ({state, descriptors, navigation, insets}) => {
         const focused = state.index === index;
 
         const label =
-          typeof options.tabBarLabel === 'string'
+          typeof options.tabBarLabel === "string"
             ? options.tabBarLabel
-            : (options.title ?? route.name);
+            : options.title ?? route.name;
 
         // flex: inactive=1, active=2.6
         const tabFlex = a.interpolate({
@@ -73,7 +76,7 @@ const ExpandingTabBar = ({state, descriptors, navigation, insets}) => {
         // pill background fades in
         const pillBg = a.interpolate({
           inputRange: [0, 1],
-          outputRange: ['rgba(42,181,116,0)', PILL_COLOR],
+          outputRange: [BAR_BG, PILL_COLOR],
         });
 
         // label slides in (maxWidth 0 → 80) and fades in (second half)
@@ -94,7 +97,7 @@ const ExpandingTabBar = ({state, descriptors, navigation, insets}) => {
         });
 
         const iconActive = options.tabBarIcon?.({
-          color: '#FFFFFF',
+          color: COLORS.onPrimary,
           size: ICON_SIZE,
           focused: true,
         });
@@ -106,7 +109,7 @@ const ExpandingTabBar = ({state, descriptors, navigation, insets}) => {
 
         const onPress = () => {
           const event = navigation.emit({
-            type: 'tabPress',
+            type: "tabPress",
             target: route.key,
             canPreventDefault: true,
           });
@@ -123,7 +126,7 @@ const ExpandingTabBar = ({state, descriptors, navigation, insets}) => {
               accessibilityLabel={options.tabBarAccessibilityLabel}
               onPress={onPress}
               onLongPress={() =>
-                navigation.emit({type: 'tabLongPress', target: route.key})
+                navigation.emit({type: "tabLongPress", target: route.key})
               }
               activeOpacity={0.8}
               style={styles.tab}>
@@ -161,32 +164,27 @@ const ExpandingTabBar = ({state, descriptors, navigation, insets}) => {
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: BAR_BG,
     paddingHorizontal: 8,
     paddingTop: 10,
-    // Rounded top + soft branded shadow
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    shadowColor: '#1C449B',
-    shadowOffset: {width: 0, height: -4},
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 14,
+    // Rounded top, tanpa bayangan berwarna (B §5)
+    borderTopLeftRadius: RADIUS.xl,
+    borderTopRightRadius: RADIUS.xl,
   },
   tab: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: RADIUS.full,
     paddingVertical: 9,
     paddingHorizontal: 10,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   iconBox: {
     width: ICON_SIZE,
@@ -194,18 +192,18 @@ const styles = StyleSheet.create({
   },
   layer: {
     ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   labelWrap: {
-    overflow: 'hidden',
+    overflow: "hidden",
     marginLeft: 5,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: 0.1,
+    fontSize: TYPOGRAPHY.fontSize.xs,
+    fontWeight: "700",
+    color: COLORS.onPrimary,
+    letterSpacing: 0,
   },
 });
 

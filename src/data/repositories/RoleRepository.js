@@ -4,7 +4,7 @@ export class RoleRepository {
   }
 
   async getRoles() {
-    console.log('📋 RoleRepository.getRoles');
+    console.log("📋 RoleRepository.getRoles");
     const response = await this.remoteDataSource.getRoles();
 
     const roles = response.data.roles;
@@ -19,7 +19,7 @@ export class RoleRepository {
   }
 
   async getRoleById(id) {
-    console.log('📋 RoleRepository.getRoleById:', id);
+    console.log("📋 RoleRepository.getRoleById:", id);
     const roles = await this.getRoles();
     const role = roles.find(r => r.id === id);
 
@@ -31,7 +31,7 @@ export class RoleRepository {
   }
 
   async getRoleByName(name) {
-    console.log('📋 RoleRepository.getRoleByName:', name);
+    console.log("📋 RoleRepository.getRoleByName:", name);
     const roles = await this.getRoles();
     const role = roles.find(
       r => r.roleName.toLowerCase() === name.toLowerCase(),

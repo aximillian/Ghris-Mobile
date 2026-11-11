@@ -1,4 +1,4 @@
-import {Logger} from '../../../infrastructure/logger/Logger';
+import {Logger} from "../../../infrastructure/logger/Logger";
 
 export class DashboardRemoteDataSource {
   constructor(httpClient) {
@@ -7,13 +7,13 @@ export class DashboardRemoteDataSource {
 
   async getDashboardSummary() {
     try {
-      Logger.info('📡 DashboardRemoteDataSource.getDashboardSummary');
-      const response = await this.httpClient.post('/dashboard/mobile', {});
-      Logger.info('✅ Dashboard summary fetched:', response);
+      Logger.info("📡 DashboardRemoteDataSource.getDashboardSummary");
+      const response = await this.httpClient.post("/dashboard/mobile", {});
+      Logger.info("✅ Dashboard summary fetched:", response);
       return response;
     } catch (error) {
       Logger.error(
-        '❌ DashboardRemoteDataSource.getDashboardSummary error:',
+        "❌ DashboardRemoteDataSource.getDashboardSummary error:",
         error,
       );
       throw error;

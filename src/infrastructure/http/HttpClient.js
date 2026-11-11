@@ -1,11 +1,50 @@
-import axios from 'axios';
-import {API_CONFIG} from '../../shared/constants/ApiConstants';
-import {Logger} from '../logger/Logger';
-import {AppError} from '../error/AppError';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import {STORAGE_KEYS} from '../../shared/constants/AppConstants';
-import {SecureStorage} from '../storage/SecureStorage';
-import {reset} from '../../presentation/navigation/NavigationService';
+import axios from "axios";
+import {API_CONFIG} from "../../shared/constants/ApiConstants";
+import {Logger} from "../logger/Logger";
+import {ApiLogger} from "../logger/ApiLogger";
+import {AppError} from "../error/AppError";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {STORAGE_KEYS} from "../../shared/constants/AppConstants";
+import {SecureStorage} from "../storage/SecureStorage";
+import {reset} from "../../presentation/navigation/NavigationService";
+
+// Field yang tidak boleh muncul di log (password, token, OTP, dll).
+const SENSITIVE_KEYS = [
+  "password",
+  "oldpassword",
+  "newpassword",
+  "userpassword",
+  "otp",
+  "token",
+  "fcmtoken",
+  "usersignbase64",
+  "authorization",
+];
+
+function redact(value) {
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(redact);
+  }
+  // FormData: jangan coba serialisasi, cukup tandai
+  if (typeof value.getParts === "function" || value._parts) {
+    return "[FormData]";
+  }
+  const out = {};
+  for (const k of Object.keys(value)) {
+    out[k] = SENSITIVE_KEYS.includes(k.toLowerCase())
+      ? "***"
+      : redact(value[k]);
+  }
+  return out;
+}
+
+function elapsed(config) {
+  const startedAt = config?.metadata?.startedAt;
+  return startedAt ? Date.now() - startedAt : undefined;
+}
 
 export class HttpClient {
   constructor() {
@@ -13,25 +52,24 @@ export class HttpClient {
       baseURL: API_CONFIG.baseUrl,
       timeout: API_CONFIG.timeout,
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
     });
 
     this.setupInterceptors();
     this.loadTokenFromStorage();
-    Logger.info('🌐 HttpClient initialized with baseURL:', API_CONFIG.baseUrl);
+    ApiLogger.info(`HttpClient siap — baseURL ${API_CONFIG.baseUrl}`);
   }
 
   async loadTokenFromStorage() {
     try {
       const token = await SecureStorage.getToken();
       if (token) {
-        this.client.defaults.headers.common['Authorization'] =
-          `Bearer ${token}`;
-        Logger.info('🔐 Token loaded from SecureStorage and set to HttpClient');
+        this.client.defaults.headers.common.Authorization = `Bearer ${token}`;
+        ApiLogger.info("Token dari Keychain dipasang ke HttpClient");
       }
     } catch (error) {
-      Logger.error('❌ Failed to load token from SecureStorage:', error);
+      Logger.error("❌ Failed to load token from SecureStorage:", error);
     }
   }
 
@@ -45,58 +83,68 @@ export class HttpClient {
           if (token) {
             config.headers = config.headers || {};
             config.headers.Authorization = `Bearer ${token}`;
-            Logger.debug('🔑 Token attached to request');
-          } else {
-            Logger.debug('⚠️ No token found in SecureStorage');
           }
         } catch (error) {
-          Logger.error('❌ Failed to get token:', error);
+          Logger.error("❌ Failed to get token:", error);
         }
 
-        Logger.debug('📤 HTTP Request:', {
+        // Log API ke terminal `npm run log:android`, bukan ke Metro (ApiLogger).
+        config.metadata = {startedAt: Date.now()};
+        ApiLogger.request({
           method: config.method?.toUpperCase(),
           url: config.url,
-          data: config.data,
+          data: redact(config.data),
           hasAuth: !!config.headers?.Authorization,
         });
         return config;
       },
       error => {
-        Logger.error('❌ HTTP Request Error:', error);
+        ApiLogger.error({message: error.message});
         return Promise.reject(error);
       },
     );
 
     // Response interceptor
     this.client.interceptors.response.use(
-      response => {
-        Logger.debug('📥 HTTP Response:', {
-          status: response.status,
+      async response => {
+        ApiLogger.response({
+          method: response.config.method?.toUpperCase(),
           url: response.config.url,
-          data: response.data,
+          status: response.status,
+          durationMs: elapsed(response.config),
+          data: redact(response.data),
         });
         return response.data;
       },
       async error => {
-        Logger.error('❌ HTTP Response Error:', {
-          status: error.response?.status,
+        ApiLogger.error({
+          method: error.config?.method?.toUpperCase(),
           url: error.config?.url,
+          status: error.response?.status,
+          durationMs: elapsed(error.config),
           message: error.message,
-          data: error.response?.data,
+          data: redact(error.response?.data),
         });
 
-        // Handle 401 Unauthorized - Token expired
+        // Handle 401 Unauthorized - sesi tidak lagi valid (token expired, ATAU
+        // akun sudah dinonaktifkan/dihapus di backend sejak sesi ini dibuat).
         if (error.response?.status === 401) {
-          const errorMessage = error.response.data?.message || '';
+          const errorMessage = error.response.data?.message || "";
+          const isUserInactive = errorMessage
+            .toLowerCase()
+            .includes("tidak aktif");
+          // Di endpoint ber-sesi, server hanya mengirim 401 bila sesi tidak
+          // berlaku lagi (kedaluwarsa, akun nonaktif, ganti/reset password,
+          // atau JWT_SECRET server berganti) — jadi tidak perlu mencocokkan
+          // teks pesannya. Endpoint auth publik dikecualikan: 401 di login
+          // berarti password salah, bukan sesi berakhir.
+          const url = error.config?.url || "";
+          const isPublicAuth = /\/auth\/(?!logout)/.test(url);
+          const hadSession = !!error.config?.headers?.Authorization;
 
-          // Check if it's a token expired error
-          if (
-            errorMessage.toLowerCase().includes('token') &&
-            (errorMessage.toLowerCase().includes('expired') ||
-              errorMessage.toLowerCase().includes('sudah expired'))
-          ) {
-            Logger.warn(
-              '🔒 Token expired, clearing session and redirecting to login',
+          if (hadSession && !isPublicAuth) {
+            ApiLogger.info(
+              `Sesi tidak valid → logout & ke Login: ${errorMessage}`,
             );
 
             // Clear all auth data
@@ -105,33 +153,32 @@ export class HttpClient {
               await AsyncStorage.removeItem(STORAGE_KEYS.USER_DATA);
               this.removeAuthToken();
             } catch (clearError) {
-              Logger.error('Failed to clear auth data:', clearError);
+              Logger.error("Failed to clear auth data:", clearError);
             }
 
             // Navigate to login screen
-            reset('Login');
+            reset("Login");
 
             throw new AppError(
-              'Your session has expired. Please log in again.',
+              isUserInactive
+                ? "Akun Anda sudah tidak aktif. Silakan hubungi admin."
+                : "Your session has expired. Please log in again.",
               401,
             );
           }
 
           // Other 401 errors
-          const message = errorMessage || 'Unauthorized';
-          throw new AppError(message, 401);
+          const message = errorMessage || "Unauthorized";
+          throw AppError.unauthorized(message);
         }
 
         if (error.response) {
-          const message = error.response.data?.message || 'Server error';
-          throw new AppError(message, error.response.status);
+          const message = error.response.data?.message || "Server error";
+          throw AppError.fromHttpStatus(message, error.response.status);
         } else if (error.request) {
-          throw new AppError(
-            'Network error - unable to connect to server',
-            0,
-          );
+          throw AppError.network("Network error - unable to connect to server");
         } else {
-          throw new AppError(error.message || 'An error occurred', 0);
+          throw AppError.network(error.message || "An error occurred");
         }
       },
     );
@@ -158,12 +205,12 @@ export class HttpClient {
   }
 
   setAuthToken(token) {
-    this.client.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    Logger.info('🔐 Auth token set');
+    this.client.defaults.headers.common.Authorization = `Bearer ${token}`;
+    ApiLogger.info("Token sesi dipasang");
   }
 
   removeAuthToken() {
-    delete this.client.defaults.headers.common['Authorization'];
-    Logger.info('🔓 Auth token removed');
+    delete this.client.defaults.headers.common.Authorization;
+    ApiLogger.info("Token sesi dilepas");
   }
 }

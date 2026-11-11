@@ -1,0 +1,12 @@
+# Berkas teks memakai CRLF di folder kerja, sama dengan aturan format kode.
+* text=auto eol=crlf
+# Skrip shell tetap LF supaya bisa jalan di Mac/Linux.
+gradlew text eol=lf
+*.sh text eol=lf
+# Biner: jangan diubah.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ttf binary
+*.jar binary
+*.keystore binary

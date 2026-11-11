@@ -1,14 +1,14 @@
-import {useState, useCallback} from 'react';
+import {useState, useCallback} from "react";
 
 const CLOSED = {
   visible: false,
-  type: 'info',
+  type: "info",
   variant: undefined,
-  title: '',
-  message: '',
-  confirmText: 'OK',
-  cancelText: 'Cancel',
-  confirmVariant: 'primary',
+  title: "",
+  message: "",
+  confirmText: "OK",
+  cancelText: "Cancel",
+  confirmVariant: "primary",
   onConfirm: undefined,
   onCancel: undefined,
   actions: undefined,

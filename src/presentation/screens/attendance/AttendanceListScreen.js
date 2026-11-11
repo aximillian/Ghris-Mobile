@@ -1,29 +1,30 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useCallback, useMemo, useState} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   TouchableOpacity,
   ActivityIndicator,
   FlatList,
   RefreshControl,
-} from 'react-native';
-import ConfirmModal from '../../components/common/ConfirmModal';
-import {useDialog} from '../../hooks/useDialog';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {useNavigation, useFocusEffect} from '@react-navigation/native';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {diContainer} from '../../../di/container';
-import {Logger} from '../../../infrastructure/logger/Logger';
+} from "react-native";
+import Screen from "../../components/common/Screen";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import {useDialog} from "../../hooks/useDialog";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {useNavigation, useFocusEffect} from "@react-navigation/native";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {diContainer} from "../../../di/container";
+import {Logger} from "../../../infrastructure/logger/Logger";
 import {
-  getStatusBadgeConfig,
+  getAttendanceStatusBadgeConfig,
   getStatusBadgeStyles,
-} from '../../../shared/utils/StatusBadgeHelper';
+} from "../../../shared/utils/StatusBadgeHelper";
 
+import {surface} from "../../theme/commonStyles";
 const AttendanceListScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
@@ -33,34 +34,90 @@ const AttendanceListScreen = () => {
   const [attendanceHistory, setAttendanceHistory] = useState([]);
   const [todayAttendance, setTodayAttendance] = useState(null);
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [pageLimit, setPageLimit] = useState(10);
 
   const getMyAttendanceUseCase = useMemo(
-    () => diContainer.get('GetMyAttendanceUseCase'),
+    () => diContainer.get("GetMyAttendanceUseCase"),
     [],
   );
 
-  const currentTime = new Date().toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
+  const currentTime = new Date().toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
     hour12: true,
   });
 
-  useEffect(() => {
-    loadAttendanceData(1, false);
-  }, []);
+  const todayStatusConfig = useMemo(
+    () =>
+      getAttendanceStatusBadgeConfig(
+        todayAttendance?.approvalStatus || "pending",
+        s,
+        todayAttendance?.rejectionLevel,
+      ),
+    [s, todayAttendance],
+  );
 
-  // Reload data when screen comes into focus
+  const loadAttendanceData = useCallback(
+    async (pageNum = 1, isRefresh = false) => {
+      try {
+        if (pageNum === 1) {
+          setIsLoading(true);
+          Logger.info("📋 Loading attendance data (first page)...");
+        } else {
+          Logger.info("📋 Loading more attendance data...", {page: pageNum});
+        }
+
+        const result = await getMyAttendanceUseCase.execute(pageNum, 10);
+
+        if (isRefresh || pageNum === 1) {
+          setAttendanceHistory(result.data);
+        } else {
+          setAttendanceHistory(prev => [...prev, ...result.data]);
+        }
+
+        setHasMore(result.data.length >= 10);
+
+        // Find today's attendance using local date (avoid timezone issues)
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(
+          now.getMonth() + 1,
+        ).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        const todayItem = result.data.find(item => {
+          const itemDate = new Date(item.workDate);
+          const itemDateStr = `${itemDate.getFullYear()}-${String(
+            itemDate.getMonth() + 1,
+          ).padStart(2, "0")}-${String(itemDate.getDate()).padStart(2, "0")}`;
+          return itemDateStr === today;
+        });
+        if (pageNum === 1) {
+          setTodayAttendance(todayItem || null);
+        }
+
+        Logger.info("✅ Attendance data loaded:", result.data.length, "items");
+      } catch (error) {
+        Logger.error("❌ Failed to load attendance data:", error);
+        show({
+          type: "info",
+          variant: "error",
+          title: "Failed to Load",
+          message: error.message || "Failed to load attendance data",
+        });
+      } finally {
+        setIsLoading(false);
+        setIsLoadingMore(false);
+      }
+    },
+    [getMyAttendanceUseCase, show],
+  );
+
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       setPage(1);
       setHasMore(true);
       loadAttendanceData(1, false);
-    }, []),
+    }, [loadAttendanceData]),
   );
 
   const onRefresh = async () => {
@@ -69,53 +126,6 @@ const AttendanceListScreen = () => {
     setHasMore(true);
     await loadAttendanceData(1, true);
     setRefreshing(false);
-  };
-
-  const loadAttendanceData = async (pageNum = 1, isRefresh = false) => {
-    try {
-      if (pageNum === 1) {
-        setIsLoading(true);
-        Logger.info('📋 Loading attendance data (first page)...');
-      } else {
-        Logger.info('📋 Loading more attendance data...', {page: pageNum});
-      }
-
-      const result = await getMyAttendanceUseCase.execute(pageNum, 10);
-
-      if (isRefresh || pageNum === 1) {
-        setAttendanceHistory(result.data);
-      } else {
-        setAttendanceHistory(prev => [...prev, ...result.data]);
-      }
-
-      setTotalPages(result.totalPages);
-      setHasMore(result.data.length >= 10);
-
-      // Find today's attendance using local date (avoid timezone issues)
-      const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
-        2,
-        '0',
-      )}-${String(now.getDate()).padStart(2, '0')}`;
-      const todayItem = result.data.find(item => {
-        const itemDate = new Date(item.attendanceDateTaskReceived);
-        const itemDateStr = `${itemDate.getFullYear()}-${String(
-          itemDate.getMonth() + 1,
-        ).padStart(2, '0')}-${String(itemDate.getDate()).padStart(2, '0')}`;
-        return itemDateStr === today;
-      });
-      if (pageNum === 1) {
-        setTodayAttendance(todayItem || null);
-      }
-
-      Logger.info('✅ Attendance data loaded:', result.data.length, 'items');
-    } catch (error) {
-      Logger.error('❌ Failed to load attendance data:', error);
-      show({type: 'info', variant: 'error', title: 'Failed to Load', message: error.message || 'Failed to load attendance data'});
-    } finally {
-      setIsLoading(false);
-      setIsLoadingMore(false);
-    }
   };
 
   const handleLoadMore = () => {
@@ -129,38 +139,40 @@ const AttendanceListScreen = () => {
 
   const formatDate = dateString => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('id-ID', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
+    return date.toLocaleDateString("id-ID", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
     });
   };
 
   const formatTime = timeString => {
     // timeString format: "HH:mm:ss"
-    const [hours, minutes] = timeString.split(':');
-    const hour = parseInt(hours);
-    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const [hours, minutes] = timeString.split(":");
+    const hour = parseInt(hours, 10);
+    const ampm = hour >= 12 ? "PM" : "AM";
     const displayHour = hour % 12 || 12;
     return `${displayHour}:${minutes} ${ampm}`;
   };
 
   const renderAttendanceItem = ({item}) => {
-    const statusConfig = getStatusBadgeConfig(item.approvalStatus || '', s);
+    const statusConfig = getAttendanceStatusBadgeConfig(
+      item.approvalStatus || "",
+      s,
+      item.rejectionLevel,
+    );
     return (
       <TouchableOpacity
         style={s.historyItem}
         onPress={() =>
-          navigation.navigate('AttendanceDetail', {attendanceId: item.id})
+          navigation.navigate("AttendanceDetail", {attendanceId: item.id})
         }>
         <View style={s.iconContainer}>
           <Icon name="calendar" size={24} color={theme.iconOnPrimary} />
         </View>
         <View style={s.historyContent}>
           <View style={s.historyHeader}>
-            <Text style={s.historyDate}>
-              {formatDate(item.attendanceDateTaskReceived)}
-            </Text>
+            <Text style={s.historyDate}>{formatDate(item.workDate)}</Text>
             {item.approvalStatus && (
               <View style={[s.statusBadge, statusConfig.style]}>
                 <Text style={statusConfig.textStyle}>{statusConfig.text}</Text>
@@ -168,8 +180,8 @@ const AttendanceListScreen = () => {
             )}
           </View>
           <Text style={s.historyTime}>
-            {formatTime(item.attendanceStartTime)} -{' '}
-            {item.attendanceEndTime ? formatTime(item.attendanceEndTime) : '-'}
+            {formatTime(item.attendanceStartTime)} -{" "}
+            {item.attendanceEndTime ? formatTime(item.attendanceEndTime) : "-"}
           </Text>
           {item.projectName && (
             <Text style={s.historyProject} numberOfLines={1}>
@@ -177,7 +189,7 @@ const AttendanceListScreen = () => {
             </Text>
           )}
           {item.attendanceActivity && (
-            <Text style={s.historyActivity} numberOfLines={2}>
+            <Text style={s.historyActivity} numberOfLines={1}>
               {item.attendanceActivity}
             </Text>
           )}
@@ -187,7 +199,9 @@ const AttendanceListScreen = () => {
   };
 
   const renderFooter = () => {
-    if (!isLoadingMore) return null;
+    if (!isLoadingMore) {
+      return null;
+    }
     return (
       <View style={s.footerLoader}>
         <ActivityIndicator size="small" color={theme.primaryBlue} />
@@ -197,9 +211,9 @@ const AttendanceListScreen = () => {
   };
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar
-        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        barStyle={theme.isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.white}
       />
 
@@ -211,14 +225,14 @@ const AttendanceListScreen = () => {
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Attendance</Text>
-        <View style={{width: 40}} />
+        <View style={s.headerSpacer} />
       </View>
 
       <FlatList
         style={s.content}
         data={isLoading ? [] : attendanceHistory}
         renderItem={renderAttendanceItem}
-        keyExtractor={(item, index) => item.id || `attendance-${index}`}
+        keyExtractor={item => String(item.id || item.createdAt)}
         contentContainerStyle={s.historyList}
         refreshControl={
           <RefreshControl
@@ -235,7 +249,7 @@ const AttendanceListScreen = () => {
               <Text style={s.sectionTitle}>Today's Attendance</Text>
 
               {todayAttendance &&
-              todayAttendance.approvalStatus?.toLowerCase() !== 'rejected' ? (
+              todayAttendance.approvalStatus?.toLowerCase() !== "rejected" ? (
                 <View style={s.todayCard}>
                   <View style={s.todayInfo}>
                     <View style={s.todayIconContainer}>
@@ -252,25 +266,17 @@ const AttendanceListScreen = () => {
                       </Text>
                       {todayAttendance.attendanceEndTime && (
                         <Text style={s.todayTimeSecondary}>
-                          Check Out:{' '}
+                          Check Out:{" "}
                           {formatTime(todayAttendance.attendanceEndTime)}
                         </Text>
                       )}
                     </View>
                   </View>
-                  {(() => {
-                    const statusConfig = getStatusBadgeConfig(
-                      todayAttendance.approvalStatus || 'pending',
-                      s,
-                    );
-                    return (
-                      <View style={[s.statusBadge, statusConfig.style]}>
-                        <Text style={statusConfig.textStyle}>
-                          {statusConfig.text}
-                        </Text>
-                      </View>
-                    );
-                  })()}
+                  <View style={[s.statusBadge, todayStatusConfig.style]}>
+                    <Text style={todayStatusConfig.textStyle}>
+                      {todayStatusConfig.text}
+                    </Text>
+                  </View>
                 </View>
               ) : (
                 <View style={s.todayCard}>
@@ -289,7 +295,7 @@ const AttendanceListScreen = () => {
                   </View>
                   <TouchableOpacity
                     style={s.checkOutButton}
-                    onPress={() => navigation.navigate('NewAttendance')}>
+                    onPress={() => navigation.navigate("NewAttendance")}>
                     <Text style={s.checkOutButtonText}>Submit</Text>
                   </TouchableOpacity>
                 </View>
@@ -307,7 +313,11 @@ const AttendanceListScreen = () => {
             <ActivityIndicator size="large" color={theme.primaryBlue} />
           ) : (
             <View style={s.emptyContainer}>
-              <Icon name="calendar-blank" size={64} color={theme.textMuted} />
+              <Icon
+                name="calendar-blank"
+                size={48}
+                color={theme.borderStrong}
+              />
               <Text style={s.emptyText}>No attendance history</Text>
               <Text style={s.emptySubText}>
                 Your attendance records will appear here
@@ -321,7 +331,7 @@ const AttendanceListScreen = () => {
       />
 
       <ConfirmModal {...dialogProps} />
-    </SafeAreaView>
+    </Screen>
   );
 };
 
@@ -332,24 +342,19 @@ const styles = theme =>
       backgroundColor: theme.background,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: SPACING.lg,
-      paddingVertical: SPACING.md,
-      backgroundColor: theme.white,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.lightGray,
+      ...surface.header(theme),
     },
     backButton: {
-      padding: SPACING.sm,
+      ...surface.iconButton(),
+    },
+    headerSpacer: {
+      width: 44,
     },
     headerTitle: {
-      fontSize: TYPOGRAPHY.fontSize.xl,
-      fontWeight: TYPOGRAPHY.fontWeight.bold,
-      color: theme.textMain,
+      ...surface.headerTitle(theme),
     },
     content: {
+      ...surface.content(),
       flex: 1,
       paddingHorizontal: SPACING.lg,
     },
@@ -357,35 +362,32 @@ const styles = theme =>
       marginTop: SPACING.xl,
     },
     sectionTitle: {
-      fontSize: TYPOGRAPHY.fontSize.lg,
-      fontWeight: TYPOGRAPHY.fontWeight.bold,
+      ...TYPOGRAPHY.title3,
       color: theme.textMain,
-      marginBottom: SPACING.md,
+      marginBottom: SPACING.smd,
     },
     todayCard: {
       backgroundColor: theme.white,
-      borderRadius: 16,
+      borderRadius: RADIUS.lg,
       padding: SPACING.lg,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
     },
     todayInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
     },
     todayIconContainer: {
       width: 56,
       height: 56,
-      borderRadius: 12,
-      backgroundColor: theme.primaryBlue + '20',
-      alignItems: 'center',
-      justifyContent: 'center',
+      borderRadius: RADIUS.md,
+      backgroundColor: theme.primaryBlueLight,
+      alignItems: "center",
+      justifyContent: "center",
       marginRight: SPACING.md,
     },
     todayLabel: {
@@ -407,10 +409,10 @@ const styles = theme =>
       backgroundColor: theme.primaryBlue,
       paddingHorizontal: SPACING.xl,
       paddingVertical: SPACING.md,
-      borderRadius: 12,
+      borderRadius: RADIUS.md,
     },
     checkOutButtonText: {
-      color: theme.white,
+      color: theme.iconOnPrimary,
       fontSize: TYPOGRAPHY.fontSize.md,
       fontWeight: TYPOGRAPHY.fontWeight.semibold,
     },
@@ -418,33 +420,31 @@ const styles = theme =>
       gap: SPACING.md,
     },
     historyItem: {
-      flexDirection: 'row',
+      flexDirection: "row",
       backgroundColor: theme.white,
-      borderRadius: 12,
+      borderRadius: RADIUS.lg,
       padding: SPACING.md,
-      elevation: 1,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 1},
-      shadowOpacity: 0.05,
-      shadowRadius: 2,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
     },
     iconContainer: {
       width: 48,
       height: 48,
-      borderRadius: 12,
+      borderRadius: RADIUS.md,
       backgroundColor: theme.primaryBlue,
-      alignItems: 'center',
-      justifyContent: 'center',
+      alignItems: "center",
+      justifyContent: "center",
       marginRight: SPACING.md,
     },
     historyContent: {
       flex: 1,
-      justifyContent: 'center',
+      justifyContent: "center",
     },
     historyHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: 4,
     },
     historyDate: {
@@ -466,23 +466,23 @@ const styles = theme =>
       fontSize: TYPOGRAPHY.fontSize.sm,
       color: theme.textMain,
       marginTop: 4,
-      fontStyle: 'italic',
+      fontStyle: "italic",
     },
     statusBadge: {
       paddingHorizontal: SPACING.sm,
       paddingVertical: 4,
-      borderRadius: 8,
-      alignSelf: 'flex-start',
+      borderRadius: RADIUS.full,
+      alignSelf: "flex-start",
     },
     ...getStatusBadgeStyles(theme),
     statusText: {
       fontSize: TYPOGRAPHY.fontSize.xs || 10,
       fontWeight: TYPOGRAPHY.fontWeight.semibold,
-      color: theme.white,
+      color: theme.iconOnPrimary,
     },
     emptyContainer: {
-      alignItems: 'center',
-      justifyContent: 'center',
+      alignItems: "center",
+      justifyContent: "center",
       paddingVertical: SPACING.xl * 2,
     },
     emptyText: {
@@ -498,7 +498,7 @@ const styles = theme =>
     },
     footerLoader: {
       paddingVertical: SPACING.md,
-      alignItems: 'center',
+      alignItems: "center",
     },
     footerText: {
       marginTop: SPACING.xs,

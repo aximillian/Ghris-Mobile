@@ -1,6 +1,23 @@
-import {Logger} from '../../infrastructure/logger/Logger';
+import {Platform} from "react-native";
+import {Logger} from "../../infrastructure/logger/Logger";
+import {
+  resolveRejectionLevel,
+  resolveRejectionNotes,
+} from "../../shared/utils/StatusBadgeHelper";
 
 const logger = Logger;
+
+// React Native's FormData butuh {uri, type, name} persis supaya di-encode
+// sebagai bagian file multipart — bukan {uri, type, fileName, ...} mentah dari
+// react-native-image-picker (fileName tidak dibaca, jadi bagian ini gagal
+// ke-upload sebagai file dan backend menerima 0 file). Pola yang sama dipakai
+// AttendanceFormScreen yang sudah terbukti jalan.
+const toUploadFile = asset => ({
+  uri: Platform.OS === "ios" ? asset.uri.replace("file://", "") : asset.uri,
+  type: asset.type || "image/jpeg",
+  name:
+    asset.fileName || asset.uri.split("/").pop() || `photo_${Date.now()}.jpg`,
+});
 
 // Maps a raw reimbursement item (PascalCase API DTO) to the domain entity.
 // Shared by the list/approve responses (getMy, pendingApprovals, approve).
@@ -14,13 +31,15 @@ const mapReimbursement = item => {
     userId: item.UserId,
     userName: item.user?.UserName,
     userEmail: item.user?.UserEmail,
-    totalAmount: parseFloat(item.TotalReimbursesAmount || '0'),
+    // TK nonaktif: pengajuan ditahan, tidak bisa diputuskan (Lead/HR).
+    isOnHold: item.user?.IsActive === false,
+    totalAmount: parseFloat(item.TotalReimbursesAmount || "0"),
     projectId: item.ProjectId,
     projectName: item.project?.ProjectName,
     details: detailsArray.map(detail => ({
       reimbursesTypeId: detail.ReimbursesTypeId,
       reimbursesTypeName: detail.reimbursesType?.ReimbursesTypeName,
-      reimbursesAmount: parseFloat(detail.ReimbursesAmount || '0'),
+      reimbursesAmount: parseFloat(detail.ReimbursesAmount || "0"),
       reimbursesNote: detail.ReimbursesNote,
       reimbursesPath: detail.ReimbursesPath,
     })),
@@ -28,9 +47,12 @@ const mapReimbursement = item => {
       .filter(d => d.ReimbursesPath)
       .map(d => d.ReimbursesPath),
     approvalStatus: item.ApprovalStatus,
+    // 'lead' | 'hr' | null — cuma terisi kalau approvalStatus === 'rejected'.
+    rejectionLevel: resolveRejectionLevel(item.approvals),
+    rejectionNotes: resolveRejectionNotes(item.approvals),
     currentApproverId: item.CurrentApproverId,
-    approverName: item.currentApprover?.UserName,
-    approverEmail: item.currentApprover?.UserEmail,
+    // §2.4 (OPEN-34): TK hanya melihat PERAN penyetuju ("Lead"/"HR").
+    approverRole: item.currentApprover?.role?.RoleName,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };
@@ -42,11 +64,12 @@ export class ReimbursementRepository {
   }
 
   async getReimbursementTypes(isActive) {
-    logger.info('ReimbursementRepository: Getting reimbursement types', {
+    logger.info("ReimbursementRepository: Getting reimbursement types", {
       isActive,
     });
-    const response =
-      await this.remoteDataSource.getReimbursementTypes(isActive);
+    const response = await this.remoteDataSource.getReimbursementTypes(
+      isActive,
+    );
 
     const reimbursementTypes = response.data.map(item => ({
       id: item.ReimbursesTypeId,
@@ -57,14 +80,14 @@ export class ReimbursementRepository {
     }));
 
     logger.info(
-      'ReimbursementRepository: Mapped reimbursement types',
+      "ReimbursementRepository: Mapped reimbursement types",
       reimbursementTypes,
     );
     return reimbursementTypes;
   }
 
   async createReimbursement(request) {
-    logger.info('ReimbursementRepository: Creating reimbursement', request);
+    logger.info("ReimbursementRepository: Creating reimbursement", request);
 
     const formData = new FormData();
     // Convert details array to JSON string
@@ -75,12 +98,12 @@ export class ReimbursementRepository {
         ReimbursesNote: detail.reimbursesNote,
       })),
     );
-    formData.append('details', detailsJson);
+    formData.append("details", detailsJson);
 
     // Add multiple files with same key name
     if (request.reimbursementFiles && request.reimbursementFiles.length > 0) {
       request.reimbursementFiles.forEach(file => {
-        formData.append('reimbursementFiles', file);
+        formData.append("reimbursementFiles", toUploadFile(file));
       });
     }
 
@@ -91,11 +114,11 @@ export class ReimbursementRepository {
     if (response.data.ReimbursesDetails) {
       try {
         parsedDetails =
-          typeof response.data.ReimbursesDetails === 'string'
+          typeof response.data.ReimbursesDetails === "string"
             ? JSON.parse(response.data.ReimbursesDetails)
             : response.data.ReimbursesDetails;
       } catch (e) {
-        logger.error('Failed to parse reimbursement details', e);
+        logger.error("Failed to parse reimbursement details", e);
       }
     }
 
@@ -113,21 +136,64 @@ export class ReimbursementRepository {
         : [],
       approvalStatus: response.data.ApprovalStatus,
       currentApproverId: response.data.CurrentApproverId,
-      approverName: response.data.currentApprover?.UserName,
-      approverEmail: response.data.currentApprover?.UserEmail,
+      approverRole: response.data.approver?.role,
       createdAt: response.data.createdAt,
       updatedAt: response.data.updatedAt,
     };
 
     logger.info(
-      'ReimbursementRepository: Created reimbursement',
+      "ReimbursementRepository: Created reimbursement",
       reimbursement,
     );
     return reimbursement;
   }
 
+  async updateReimbursement(request) {
+    logger.info("ReimbursementRepository: Updating reimbursement", request);
+
+    const formData = new FormData();
+    formData.append("ReimbursesId", request.id);
+    // ReimbursesPath dikirim per-detail supaya backend tahu attachment lama
+    // mana yang harus dipertahankan kalau tidak ada file baru di index itu.
+    const detailsJson = JSON.stringify(
+      request.details.map(detail => ({
+        ReimbursesTypeId: detail.reimbursesTypeId,
+        ReimbursesAmount: detail.reimbursesAmount,
+        ReimbursesNote: detail.reimbursesNote,
+        ReimbursesPath: detail.reimbursesPath || null,
+      })),
+    );
+    formData.append("details", detailsJson);
+
+    if (request.reimbursementFiles && request.reimbursementFiles.length > 0) {
+      request.reimbursementFiles.forEach(file => {
+        formData.append("reimbursementFiles", toUploadFile(file));
+      });
+    }
+
+    const response = await this.remoteDataSource.updateReimbursement(formData);
+
+    const reimbursement = mapReimbursement(response.data);
+
+    logger.info(
+      "ReimbursementRepository: Updated reimbursement",
+      reimbursement,
+    );
+    return reimbursement;
+  }
+
+  async deleteReimbursement(reimbursementId) {
+    logger.info("ReimbursementRepository: Deleting reimbursement", {
+      reimbursementId,
+    });
+    await this.remoteDataSource.deleteReimbursement(reimbursementId);
+    logger.info("ReimbursementRepository: Deleted reimbursement", {
+      reimbursementId,
+    });
+  }
+
   async getMyReimbursements(page = 1, limit = 10) {
-    logger.info('ReimbursementRepository: Getting my reimbursements', {
+    logger.info("ReimbursementRepository: Getting my reimbursements", {
       page,
       limit,
     });
@@ -139,7 +205,7 @@ export class ReimbursementRepository {
     const reimbursements = response.data.reimbursements.map(mapReimbursement);
 
     logger.info(
-      'ReimbursementRepository: Mapped reimbursements',
+      "ReimbursementRepository: Mapped reimbursements",
       reimbursements,
     );
     return {
@@ -150,7 +216,7 @@ export class ReimbursementRepository {
 
   async getPendingApprovals(page = 1, limit = 10) {
     logger.info(
-      'ReimbursementRepository: Getting pending reimbursement approvals',
+      "ReimbursementRepository: Getting pending reimbursement approvals",
       {page, limit},
     );
     const response = await this.remoteDataSource.getPendingApprovals(
@@ -161,23 +227,25 @@ export class ReimbursementRepository {
     const reimbursements = response.data.reimbursements.map(mapReimbursement);
 
     logger.info(
-      'ReimbursementRepository: Mapped pending approvals',
+      "ReimbursementRepository: Mapped pending approvals",
       reimbursements,
     );
     return reimbursements;
   }
 
   async approveReimbursement(request) {
-    logger.info('ReimbursementRepository: Approving reimbursement', request);
+    logger.info("ReimbursementRepository: Approving reimbursement", request);
     const response = await this.remoteDataSource.approveReimbursement(
       request.reimbursementId,
       request.action,
+      request.notes,
+      request.expectedUpdatedAt,
     );
 
     const reimbursement = mapReimbursement(response.data);
 
     logger.info(
-      'ReimbursementRepository: Approved reimbursement',
+      "ReimbursementRepository: Approved reimbursement",
       reimbursement,
     );
     return reimbursement;

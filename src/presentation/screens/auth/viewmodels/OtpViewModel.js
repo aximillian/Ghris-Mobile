@@ -1,31 +1,31 @@
-import {useState, useCallback} from 'react';
-import {Logger} from '../../../../infrastructure/logger/Logger';
-import {APP_CONSTANTS} from '../../../../shared/constants/AppConstants';
+import {useState, useCallback} from "react";
+import {Logger} from "../../../../infrastructure/logger/Logger";
+import {APP_CONSTANTS} from "../../../../shared/constants/AppConstants";
 
 export const useOtpViewModel = (verifyOtpUseCase, resendOtpUseCase) => {
   const [state, setState] = useState({
-    otp: '',
+    otp: "",
     isLoading: false,
     isResending: false,
-    otpError: '',
-    successMessage: '',
+    otpError: "",
+    successMessage: "",
   });
 
   const setOtp = useCallback(otp => {
     // Only allow numeric input
-    if (otp === '' || /^\d+$/.test(otp)) {
+    if (otp === "" || /^\d+$/.test(otp)) {
       setState(prev => ({
         ...prev,
         otp: otp.slice(0, APP_CONSTANTS.OTP_LENGTH),
-        otpError: '',
-        successMessage: '',
+        otpError: "",
+        successMessage: "",
       }));
     }
   }, []);
 
   const validateOtp = otp => {
     if (!otp || otp.length === 0) {
-      setState(prev => ({...prev, otpError: 'OTP code is required'}));
+      setState(prev => ({...prev, otpError: "OTP code is required"}));
       return false;
     }
     if (otp.length !== APP_CONSTANTS.OTP_LENGTH) {
@@ -40,13 +40,13 @@ export const useOtpViewModel = (verifyOtpUseCase, resendOtpUseCase) => {
 
   const verifyOtp = useCallback(
     async email => {
-      Logger.info('🔢 OTP verification attempt for:', email);
+      Logger.info("🔢 OTP verification attempt for:", email);
 
       // Reset errors
-      setState(prev => ({...prev, otpError: '', successMessage: ''}));
+      setState(prev => ({...prev, otpError: "", successMessage: ""}));
 
       if (!validateOtp(state.otp)) {
-        Logger.warn('❌ OTP validation failed');
+        Logger.warn("❌ OTP validation failed");
         return false;
       }
 
@@ -54,16 +54,16 @@ export const useOtpViewModel = (verifyOtpUseCase, resendOtpUseCase) => {
 
       try {
         await verifyOtpUseCase.execute(email, state.otp);
-        Logger.info('✅ OTP verified successfully');
+        Logger.info("✅ OTP verified successfully");
         setState(prev => ({
           ...prev,
           isLoading: false,
-          successMessage: 'OTP verified successfully!',
+          successMessage: "OTP verified successfully!",
         }));
         return true;
       } catch (error) {
-        const errorMessage = error?.message || 'Failed to verify OTP';
-        Logger.error('❌ OTP verification failed:', errorMessage);
+        const errorMessage = error?.message || "Failed to verify OTP";
+        Logger.error("❌ OTP verification failed:", errorMessage);
         setState(prev => ({
           ...prev,
           isLoading: false,
@@ -77,29 +77,29 @@ export const useOtpViewModel = (verifyOtpUseCase, resendOtpUseCase) => {
 
   const resendOtp = useCallback(
     async email => {
-      Logger.info('📧 Resending OTP to:', email);
+      Logger.info("📧 Resending OTP to:", email);
 
       // Reset messages
       setState(prev => ({
         ...prev,
-        otpError: '',
-        successMessage: '',
+        otpError: "",
+        successMessage: "",
         isResending: true,
       }));
 
       try {
         await resendOtpUseCase.execute(email);
-        Logger.info('✅ OTP resent successfully');
+        Logger.info("✅ OTP resent successfully");
         setState(prev => ({
           ...prev,
           isResending: false,
-          otp: '', // Clear previous OTP
-          successMessage: 'A new OTP code has been sent to your email',
+          otp: "", // Clear previous OTP
+          successMessage: "A new OTP code has been sent to your email",
         }));
         return true;
       } catch (error) {
-        const errorMessage = error?.message || 'Failed to resend OTP';
-        Logger.error('❌ Resend OTP failed:', errorMessage);
+        const errorMessage = error?.message || "Failed to resend OTP";
+        Logger.error("❌ Resend OTP failed:", errorMessage);
         setState(prev => ({
           ...prev,
           isResending: false,
@@ -112,7 +112,7 @@ export const useOtpViewModel = (verifyOtpUseCase, resendOtpUseCase) => {
   );
 
   const clearErrors = useCallback(() => {
-    setState(prev => ({...prev, otpError: '', successMessage: ''}));
+    setState(prev => ({...prev, otpError: "", successMessage: ""}));
   }, []);
 
   return {

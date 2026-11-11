@@ -1,33 +1,38 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
   Text,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
   Image,
-  Dimensions,
-  Modal,
-} from 'react-native';
-import ConfirmModal from '../../components/common/ConfirmModal';
-import {useDialog} from '../../hooks/useDialog';
+} from "react-native";
+import AppModal from "../../components/common/AppModal";
+import Screen from "../../components/common/Screen";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import OnHoldNote from "../../components/common/OnHoldNote";
+import ApprovalNotesModal from "../../components/common/ApprovalNotesModal";
+import {useDialog} from "../../hooks/useDialog";
 import {
   useNavigation,
   useRoute,
   useFocusEffect,
-} from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/Feather';
-import {diContainer} from '../../../di/container';
-import {Logger} from '../../../infrastructure/logger/Logger';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {API_CONFIG} from '../../../shared/constants/ApiConstants';
-import {SecureStorage} from '../../../infrastructure/storage/SecureStorage';
-import {getStatusBadgeConfig} from '../../../shared/utils/StatusBadgeHelper';
+} from "@react-navigation/native";
+import Icon from "react-native-vector-icons/Feather";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {diContainer} from "../../../di/container";
+import {Logger} from "../../../infrastructure/logger/Logger";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {API_CONFIG} from "../../../shared/constants/ApiConstants";
+import {STORAGE_KEYS} from "../../../shared/constants/AppConstants";
+import {SecureStorage} from "../../../infrastructure/storage/SecureStorage";
+import {getStatusBadgeConfig} from "../../../shared/utils/StatusBadgeHelper";
 
-const {width} = Dimensions.get('window');
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {surface} from "../../theme/commonStyles";
 const logger = Logger;
 
 export const LeaveDetailScreen = () => {
@@ -45,12 +50,32 @@ export const LeaveDetailScreen = () => {
   const [showImageModal, setShowImageModal] = useState(false);
   const [isLoadingImage, setIsLoadingImage] = useState(false);
 
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [userRole, setUserRole] = useState(null);
+  const [processingAction, setProcessingAction] = useState(null);
+  const [approvalAction, setApprovalAction] = useState(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+
   const getLeaveRequestByIdUseCase = useMemo(
-    () => diContainer.resolve('GetLeaveRequestByIdUseCase'),
+    () => diContainer.resolve("GetLeaveRequestByIdUseCase"),
+    [],
+  );
+  const deleteLeaveRequestUseCase = useMemo(
+    () => diContainer.resolve("DeleteLeaveRequestUseCase"),
+    [],
+  );
+  const approveLeaveUseCase = useMemo(
+    () => diContainer.resolve("ApproveLeaveRequestUseCase"),
+    [],
+  );
+  const cancelLeaveUseCase = useMemo(
+    () => diContainer.resolve("CancelLeaveRequestUseCase"),
     [],
   );
 
   useEffect(() => {
+    loadUserRole();
     loadLeaveRequest();
   }, []);
 
@@ -60,35 +85,171 @@ export const LeaveDetailScreen = () => {
     }, []),
   );
 
+  const loadUserRole = async () => {
+    try {
+      const userDataString = await AsyncStorage.getItem(STORAGE_KEYS.USER_DATA);
+      if (userDataString) {
+        const userData = JSON.parse(userDataString);
+        setUserRole(userData.roleName || null);
+      }
+    } catch (error) {
+      logger.error("LeaveDetailScreen: Failed to load user role", error);
+    }
+  };
+
+  const handleApprovalAction = action => {
+    setApprovalAction(action);
+  };
+
+  const submitApproval = async (action, notes) => {
+    try {
+      setProcessingAction(action);
+      await approveLeaveUseCase.execute({
+        leaveRequestId,
+        action,
+        notes,
+        expectedUpdatedAt: leaveRequest?.updatedAt,
+      });
+      show({
+        type: "info",
+        variant: "success",
+        title: "Success",
+        message: `Leave ${
+          action === "approve" ? "approved" : "rejected"
+        } successfully`,
+        onConfirm: () => navigation.goBack(),
+      });
+    } catch (error) {
+      logger.error(`LeaveDetailScreen: Failed to ${action} leave`, error);
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed",
+        message:
+          error.message ||
+          `Failed to ${action === "approve" ? "approve" : "reject"} leave`,
+        // Mis. 409 "diubah Worker" — muat ulang agar Lead melihat versi terbaru.
+        onConfirm: () => loadLeaveRequest(),
+      });
+    } finally {
+      setProcessingAction(null);
+    }
+  };
+
   const loadLeaveRequest = async () => {
     try {
-      logger.info('LeaveDetailScreen: Loading leave request', {leaveRequestId});
+      logger.info("LeaveDetailScreen: Loading leave request", {leaveRequestId});
       setIsLoading(true);
       const result = await getLeaveRequestByIdUseCase.execute(leaveRequestId);
       setLeaveRequest(result);
-      logger.info('LeaveDetailScreen: Leave request loaded', result);
+      logger.info("LeaveDetailScreen: Leave request loaded", result);
     } catch (error) {
-      logger.error('LeaveDetailScreen: Error loading leave request', error);
-      show({type: 'info', variant: 'error', title: 'Failed to Load', message: error.message || 'Failed to load leave request detail'});
+      logger.error("LeaveDetailScreen: Error loading leave request", error);
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed to Load",
+        message: error.message || "Failed to load leave request detail",
+      });
       navigation.goBack();
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleEdit = () => {
+    navigation.navigate("NewLeaveRequest", {leaveRequest});
+  };
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      logger.info("LeaveDetailScreen: Deleting leave request", {
+        leaveRequestId,
+      });
+      await deleteLeaveRequestUseCase.execute(leaveRequestId);
+      navigation.goBack();
+    } catch (error) {
+      logger.error("LeaveDetailScreen: Error deleting leave request", error);
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed to Delete",
+        message: error.message || "Failed to delete leave request",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // Batalkan cuti final sendiri; sesudahnya tanggal itu bisa dipakai presensi lagi.
+  const submitCancel = async notes => {
+    setIsCancelling(true);
+    try {
+      await cancelLeaveUseCase.execute(leaveRequestId, notes);
+      show({
+        type: "info",
+        variant: "success",
+        title: "Leave Cancelled",
+        message: "Your leave has been cancelled.",
+        onConfirm: () => loadLeaveRequest(),
+      });
+    } catch (error) {
+      logger.error("LeaveDetailScreen: Error cancelling leave", error);
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed to Cancel",
+        message: error.message || "Failed to cancel leave",
+        onConfirm: () => loadLeaveRequest(),
+      });
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  const handleDeletePress = () => {
+    show({
+      type: "confirm",
+      variant: "warning",
+      title: "Delete Leave Request",
+      message:
+        "Are you sure you want to delete this leave request? This action cannot be undone.",
+      confirmText: "Delete",
+      confirmVariant: "destructive",
+      onConfirm: handleDelete,
+    });
+  };
+
   const formatDate = dateString => {
+    if (!dateString) {
+      return "-";
+    }
     const date = new Date(dateString);
-    return date.toLocaleDateString('id-ID', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
+    return date.toLocaleDateString("id-ID", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  };
+
+  // Format singkat untuk chip daftar tanggal cuti (bisa banyak & non-contiguous).
+  const formatDateShort = dateString => {
+    if (!dateString) {
+      return "-";
+    }
+    const date = new Date(dateString);
+    return date.toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
     });
   };
 
   const handleImagePress = async imagePath => {
     const fullUrl = getImageUrl(imagePath);
-    logger.info('LeaveDetailScreen: Opening image', {
+    logger.info("LeaveDetailScreen: Opening image", {
       path: imagePath,
       fullUrl,
     });
@@ -102,8 +263,13 @@ export const LeaveDetailScreen = () => {
       const token = await SecureStorage.getToken();
 
       if (!token) {
-        logger.error('No access token found');
-        show({type: 'info', variant: 'error', title: 'Login Required', message: 'Your session has expired. Please log in again.'});
+        logger.error("No access token found");
+        show({
+          type: "info",
+          variant: "error",
+          title: "Login Required",
+          message: "Your session has expired. Please log in again.",
+        });
         setShowImageModal(false);
         return;
       }
@@ -113,23 +279,30 @@ export const LeaveDetailScreen = () => {
       });
       setIsLoadingImage(false);
     } catch (error) {
-      logger.error('LeaveDetailScreen: Error loading image', error);
-      show({type: 'info', variant: 'error', title: 'Failed to Load Image', message: 'Failed to load image. Please try again.'});
+      logger.error("LeaveDetailScreen: Error loading image", error);
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed to Load Image",
+        message: "Failed to load image. Please try again.",
+      });
       setIsLoadingImage(false);
       setShowImageModal(false);
     }
   };
 
   const getImageUrl = path => {
-    if (path.startsWith('http')) return path;
+    if (path.startsWith("http")) {
+      return path;
+    }
     return `${API_CONFIG.baseUrl}${path}`;
   };
 
   if (isLoading) {
     return (
-      <SafeAreaView style={s.container}>
+      <Screen style={s.container}>
         <StatusBar
-          barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+          barStyle={theme.isDark ? "light-content" : "dark-content"}
           backgroundColor={theme.white}
         />
 
@@ -140,22 +313,22 @@ export const LeaveDetailScreen = () => {
             <Icon name="arrow-left" size={24} color={theme.textMain} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>Leave Detail</Text>
-          <View style={{width: 40}} />
+          <View style={s.headerSpacer} />
         </View>
 
         <View style={s.centerContainer}>
           <ActivityIndicator size="large" color={theme.primaryBlue} />
           <Text style={s.loadingText}>Loading...</Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   if (!leaveRequest) {
     return (
-      <SafeAreaView style={s.container}>
+      <Screen style={s.container}>
         <StatusBar
-          barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+          barStyle={theme.isDark ? "light-content" : "dark-content"}
           backgroundColor={theme.white}
         />
 
@@ -166,26 +339,30 @@ export const LeaveDetailScreen = () => {
             <Icon name="arrow-left" size={24} color={theme.textMain} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>Leave Detail</Text>
-          <View style={{width: 40}} />
+          <View style={s.headerSpacer} />
         </View>
 
         <View style={s.centerContainer}>
           <Icon name="alert-circle" size={48} color={theme.textMuted} />
           <Text style={s.emptyText}>Leave request not found</Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   const statusConfig = getStatusBadgeConfig(
-    leaveRequest.approvalStatus || '',
+    leaveRequest.approvalStatus || "",
     s,
+    leaveRequest.rejectionLevel,
   );
+  // Lead tidak pernah punya leave request sendiri (create dibatasi role Tenaga
+  // Kerja) — jadi kalau viewer-nya Lead, layar ini selalu dalam konteks approval.
+  const isLead = userRole === "Lead";
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar
-        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        barStyle={theme.isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.white}
       />
 
@@ -197,12 +374,10 @@ export const LeaveDetailScreen = () => {
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Leave Detail</Text>
-        <View style={{width: 40}} />
+        <View style={s.headerSpacer} />
       </View>
 
-      <ScrollView
-        style={s.scrollView}
-        showsVerticalScrollIndicator={false}>
+      <ScrollView style={s.scrollView} showsVerticalScrollIndicator={false}>
         {/* Status Badge */}
         <View style={s.statusContainer}>
           <View style={[s.statusBadge, statusConfig.style]}>
@@ -211,6 +386,131 @@ export const LeaveDetailScreen = () => {
             </Text>
           </View>
         </View>
+
+        {/* Edit/Delete: hanya untuk pemilik (Tenaga Kerja), selagi masih pending */}
+        {!isLead && leaveRequest.approvalStatus === "pending" && (
+          <View style={s.actionRow}>
+            <TouchableOpacity
+              style={[s.actionButton, s.editButton]}
+              onPress={handleEdit}
+              disabled={isDeleting}>
+              <Icon name="edit-2" size={18} color={theme.primaryBlue} />
+              <Text style={[s.actionButtonText, {color: theme.primaryBlue}]}>
+                Edit
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[s.actionButton, s.deleteButton]}
+              onPress={handleDeletePress}
+              disabled={isDeleting}>
+              {isDeleting ? (
+                <ActivityIndicator size="small" color={theme.error} />
+              ) : (
+                <>
+                  <Icon name="trash-2" size={18} color={theme.error} />
+                  <Text style={[s.actionButtonText, {color: theme.error}]}>
+                    Delete
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Cancel leave: pemilik, cuti final yang belum dimulai */}
+        {!isLead && leaveRequest.canCancel && (
+          <View style={s.actionRow}>
+            <TouchableOpacity
+              style={[s.actionButton, s.deleteButton]}
+              onPress={() => setShowCancelModal(true)}
+              disabled={isCancelling}>
+              {isCancelling ? (
+                <ActivityIndicator size="small" color={theme.error} />
+              ) : (
+                <>
+                  <Icon name="slash" size={18} color={theme.error} />
+                  <Text style={[s.actionButtonText, {color: theme.error}]}>
+                    Cancel leave
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Approve/Reject: hanya untuk Lead, selagi masih pending */}
+        {isLead &&
+          leaveRequest.approvalStatus === "pending" &&
+          leaveRequest.isOnHold && <OnHoldNote />}
+        {isLead &&
+          leaveRequest.approvalStatus === "pending" &&
+          !leaveRequest.isOnHold && (
+            <View style={s.actionRow}>
+              <TouchableOpacity
+                style={[s.actionButton, s.rejectActionButton]}
+                onPress={() => handleApprovalAction("reject")}
+                disabled={processingAction !== null}>
+                {processingAction === "reject" ? (
+                  <ActivityIndicator size="small" color={theme.onPrimary} />
+                ) : (
+                  <>
+                    <Icon name="x-circle" size={18} color={theme.onPrimary} />
+                    <Text
+                      style={[s.actionButtonText, {color: theme.onPrimary}]}>
+                      Reject
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[s.actionButton, s.approveActionButton]}
+                onPress={() => handleApprovalAction("approve")}
+                disabled={processingAction !== null}>
+                {processingAction === "approve" ? (
+                  <ActivityIndicator size="small" color={theme.onPrimary} />
+                ) : (
+                  <>
+                    <Icon
+                      name="check-circle"
+                      size={18}
+                      color={theme.onPrimary}
+                    />
+                    <Text
+                      style={[s.actionButtonText, {color: theme.onPrimary}]}>
+                      Approve
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          )}
+
+        {/* Alasan penolakan — hanya peran penolak (Lead/HR) yang ditampilkan,
+        bukan nama approver. */}
+        {leaveRequest.approvalStatus?.toLowerCase() === "rejected" && (
+          <View style={s.card}>
+            <View style={s.cardHeader}>
+              <Icon name="x-circle" size={24} color={theme.error} />
+              <Text style={s.cardTitle}>Rejection</Text>
+            </View>
+
+            <View style={s.infoRow}>
+              <Text style={s.infoLabel}>Rejected By</Text>
+              <Text style={s.infoValue}>
+                {leaveRequest.rejectionLevel === "hr" ? "HR" : "Lead"}
+              </Text>
+            </View>
+
+            <View style={s.infoRowColumn}>
+              <Text style={s.infoLabel}>Reason</Text>
+              <Text style={s.infoValueMultiline}>
+                {leaveRequest.rejectionNotes || "No reason provided"}
+              </Text>
+            </View>
+          </View>
+        )}
 
         {/* Main Info Card */}
         <View style={s.card}>
@@ -221,31 +521,33 @@ export const LeaveDetailScreen = () => {
 
           <View style={s.infoRow}>
             <Text style={s.infoLabel}>Leave Type</Text>
-            <Text style={s.infoValue}>
-              {leaveRequest.leaveTypeName || '-'}
-            </Text>
+            <Text style={s.infoValue}>{leaveRequest.leaveTypeName || "-"}</Text>
           </View>
 
           <View style={s.infoRow}>
-            <Text style={s.infoLabel}>Start Date</Text>
+            <Text style={s.infoLabel}>Total Days</Text>
             <Text style={s.infoValue}>
-              {formatDate(leaveRequest.leaveRequestStart)}
+              {leaveRequest.daysCount ?? leaveRequest.days?.length ?? "-"}
             </Text>
           </View>
 
-          <View style={s.infoRow}>
-            <Text style={s.infoLabel}>End Date</Text>
-            <Text style={s.infoValue}>
-              {formatDate(leaveRequest.leaveRequestEnd)}
-            </Text>
-          </View>
+          {Array.isArray(leaveRequest.days) && leaveRequest.days.length > 0 && (
+            <View style={s.infoRowColumn}>
+              <Text style={s.infoLabel}>Leave Dates</Text>
+              <View style={s.dateChipContainer}>
+                {leaveRequest.days.map(d => (
+                  <View key={d} style={s.dateChip}>
+                    <Text style={s.dateChipText}>{formatDateShort(d)}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
 
           {leaveRequest.projectName && (
             <View style={s.infoRow}>
-              <Text style={s.infoLabel}>Project</Text>
-              <Text style={s.infoValue}>
-                {leaveRequest.projectName}
-              </Text>
+              <Text style={s.infoLabel}>Team</Text>
+              <Text style={s.infoValue}>{leaveRequest.projectName}</Text>
             </View>
           )}
 
@@ -275,7 +577,7 @@ export const LeaveDetailScreen = () => {
               />
 
               <View style={s.imageOverlay}>
-                <Icon name="maximize-2" size={24} color={theme.white} />
+                <Icon name="maximize-2" size={24} color={theme.onPrimary} />
               </View>
             </TouchableOpacity>
           </View>
@@ -291,45 +593,30 @@ export const LeaveDetailScreen = () => {
 
             <View style={s.infoRow}>
               <Text style={s.infoLabel}>Name</Text>
-              <Text style={s.infoValue}>
-                {leaveRequest.userName}
-              </Text>
+              <Text style={s.infoValue}>{leaveRequest.userName}</Text>
             </View>
 
             {leaveRequest.userEmail && (
               <View style={s.infoRow}>
                 <Text style={s.infoLabel}>Email</Text>
-                <Text style={s.infoValue}>
-                  {leaveRequest.userEmail}
-                </Text>
+                <Text style={s.infoValue}>{leaveRequest.userEmail}</Text>
               </View>
             )}
           </View>
         )}
 
-        {/* Approver Info Card */}
-        {leaveRequest.approverName && (
+        {/* Approver Info Card — §2.4: peran saja, bukan nama/email */}
+        {leaveRequest.approverRole && (
           <View style={s.card}>
             <View style={s.cardHeader}>
               <Icon name="check-circle" size={24} color={theme.primaryBlue} />
-              <Text style={s.cardTitle}>Approver</Text>
+              <Text style={s.cardTitle}>Approval</Text>
             </View>
 
             <View style={s.infoRow}>
-              <Text style={s.infoLabel}>Name</Text>
-              <Text style={s.infoValue}>
-                {leaveRequest.approverName}
-              </Text>
+              <Text style={s.infoLabel}>Waiting for</Text>
+              <Text style={s.infoValue}>{leaveRequest.approverRole}</Text>
             </View>
-
-            {leaveRequest.approverEmail && (
-              <View style={s.infoRow}>
-                <Text style={s.infoLabel}>Email</Text>
-                <Text style={s.infoValue}>
-                  {leaveRequest.approverEmail}
-                </Text>
-              </View>
-            )}
           </View>
         )}
 
@@ -363,7 +650,7 @@ export const LeaveDetailScreen = () => {
       </ScrollView>
 
       {/* Image Modal */}
-      <Modal
+      <AppModal
         visible={showImageModal}
         transparent={true}
         onRequestClose={() => setShowImageModal(false)}>
@@ -371,15 +658,13 @@ export const LeaveDetailScreen = () => {
           <TouchableOpacity
             style={s.modalCloseButton}
             onPress={() => setShowImageModal(false)}>
-            <Icon name="x" size={30} color={theme.white} />
+            <Icon name="x" size={30} color={theme.onPrimary} />
           </TouchableOpacity>
 
           {isLoadingImage ? (
             <View style={s.modalLoadingContainer}>
-              <ActivityIndicator size="large" color={theme.white} />
-              <Text style={s.modalLoadingText}>
-                Loading image...
-              </Text>
+              <ActivityIndicator size="large" color={theme.onPrimary} />
+              <Text style={s.modalLoadingText}>Loading image...</Text>
             </View>
           ) : selectedImage ? (
             <Image
@@ -393,17 +678,40 @@ export const LeaveDetailScreen = () => {
             />
           ) : (
             <View style={s.modalLoadingContainer}>
-              <Icon name="alert-circle" size={48} color={theme.white} />
-              <Text style={s.modalLoadingText}>
-                Failed to load image
-              </Text>
+              <Icon name="alert-circle" size={48} color={theme.onPrimary} />
+              <Text style={s.modalLoadingText}>Failed to load image</Text>
             </View>
           )}
         </View>
-      </Modal>
+      </AppModal>
 
       <ConfirmModal {...dialogProps} />
-    </SafeAreaView>
+      <ApprovalNotesModal
+        visible={!!approvalAction}
+        action={approvalAction}
+        title={`${approvalAction === "approve" ? "Approve" : "Reject"} Leave`}
+        message={`Are you sure you want to ${
+          approvalAction === "approve" ? "approve" : "reject"
+        } the leave request from ${leaveRequest.userName}?`}
+        onCancel={() => setApprovalAction(null)}
+        onSubmit={notes => {
+          const action = approvalAction;
+          setApprovalAction(null);
+          submitApproval(action, notes);
+        }}
+      />
+      <ApprovalNotesModal
+        visible={showCancelModal}
+        action="cancel"
+        title="Cancel Leave"
+        message="Your approved leave will be cancelled and the dates become free for attendance again. Lead and HR will see it as Cancelled."
+        onCancel={() => setShowCancelModal(false)}
+        onSubmit={notes => {
+          setShowCancelModal(false);
+          submitCancel(notes);
+        }}
+      />
+    </Screen>
   );
 };
 
@@ -411,88 +719,115 @@ const styles = theme =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.backgroundGray,
+      backgroundColor: theme.backgroundSecondary,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      backgroundColor: theme.white,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
+      ...surface.header(theme),
     },
     backButton: {
-      padding: 8,
-      marginLeft: -8,
+      ...surface.iconButton(),
     },
     headerTitle: {
-      fontSize: 18,
-      fontWeight: '600',
-      color: theme.textMain,
+      ...surface.headerTitle(theme),
+    },
+    headerSpacer: {
+      width: 44,
     },
     scrollView: {
+      ...surface.content(),
       flex: 1,
     },
     centerContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
     },
     loadingText: {
       marginTop: 12,
-      fontSize: 16,
+      fontSize: TYPOGRAPHY.fontSize.md,
       color: theme.textMuted,
     },
     emptyText: {
       marginTop: 12,
-      fontSize: 16,
+      fontSize: TYPOGRAPHY.fontSize.md,
       color: theme.textMuted,
     },
     statusContainer: {
-      alignItems: 'center',
+      alignItems: "center",
       paddingVertical: 16,
     },
     statusBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       paddingHorizontal: 16,
       paddingVertical: 8,
-      borderRadius: 20,
+      borderRadius: RADIUS.full,
       gap: 6,
     },
     statusText: {
-      fontSize: 14,
-      fontWeight: '600',
+      fontSize: TYPOGRAPHY.fontSize.sm,
+      fontWeight: "600",
+    },
+    actionRow: {
+      flexDirection: "row",
+      gap: 12,
+      marginHorizontal: 16,
+      marginBottom: 16,
+    },
+    actionButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+    },
+    editButton: {
+      borderColor: theme.primaryBlue,
+      backgroundColor: theme.white,
+    },
+    deleteButton: {
+      borderColor: theme.error,
+      backgroundColor: theme.white,
+    },
+    approveActionButton: {
+      borderColor: theme.success,
+      backgroundColor: theme.success,
+    },
+    rejectActionButton: {
+      borderColor: theme.errorLight,
+      backgroundColor: theme.errorLight,
+    },
+    actionButtonText: {
+      fontSize: TYPOGRAPHY.fontSize.sm,
+      fontWeight: "600",
     },
     card: {
       backgroundColor: theme.white,
       marginHorizontal: 16,
       marginBottom: 16,
-      borderRadius: 12,
+      borderRadius: RADIUS.lg,
       padding: 16,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.05,
-      shadowRadius: 4,
-      elevation: 2,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
     },
     cardHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       marginBottom: 16,
       gap: 8,
     },
     cardTitle: {
-      fontSize: 16,
-      fontWeight: '600',
+      ...TYPOGRAPHY.headline,
       color: theme.textMain,
     },
     infoRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       paddingVertical: 8,
       borderBottomWidth: 1,
       borderBottomColor: theme.border,
@@ -503,69 +838,87 @@ const styles = theme =>
       borderBottomColor: theme.border,
     },
     infoLabel: {
-      fontSize: 14,
-      color: theme.textMuted,
+      ...TYPOGRAPHY.footnote,
+      fontSize: TYPOGRAPHY.fontSize.sm,
+      color: theme.textSecondary,
       flex: 1,
     },
     infoValue: {
-      fontSize: 14,
+      ...TYPOGRAPHY.subheadline,
+      fontSize: TYPOGRAPHY.fontSize.sm,
       color: theme.textMain,
-      fontWeight: '500',
       flex: 1,
-      textAlign: 'right',
+      textAlign: "right",
     },
     infoValueMultiline: {
-      fontSize: 14,
+      fontSize: TYPOGRAPHY.fontSize.sm,
       color: theme.textMain,
       marginTop: 8,
       lineHeight: 20,
     },
+    dateChipContainer: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginTop: 8,
+    },
+    dateChip: {
+      backgroundColor: theme.primaryBlueLight,
+      borderRadius: RADIUS.full,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    dateChipText: {
+      fontSize: TYPOGRAPHY.footnote.fontSize,
+      color: theme.primaryBlue,
+      fontWeight: "500",
+    },
     imagePreview: {
-      width: '100%',
+      width: "100%",
       height: 200,
-      borderRadius: 8,
-      overflow: 'hidden',
-      position: 'relative',
+      borderRadius: RADIUS.lg,
+      overflow: "hidden",
+      position: "relative",
     },
     previewImage: {
-      width: '100%',
-      height: '100%',
+      width: "100%",
+      height: "100%",
     },
     imageOverlay: {
-      position: 'absolute',
+      position: "absolute",
       top: 0,
       left: 0,
       right: 0,
       bottom: 0,
-      backgroundColor: 'rgba(0,0,0,0.3)',
-      justifyContent: 'center',
-      alignItems: 'center',
+      backgroundColor: theme.overlay,
+      justifyContent: "center",
+      alignItems: "center",
     },
     modalContainer: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.95)',
-      justifyContent: 'center',
-      alignItems: 'center',
+      backgroundColor: theme.overlayStrong,
+      justifyContent: "center",
+      alignItems: "center",
     },
     modalCloseButton: {
-      position: 'absolute',
+      position: "absolute",
       top: 40,
       right: 20,
       zIndex: 1,
       padding: 8,
     },
     modalImage: {
-      width: width - 32,
-      height: '80%',
+      width: "92%",
+      height: "80%",
     },
     modalLoadingContainer: {
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
     },
     modalLoadingText: {
       marginTop: 16,
-      fontSize: 16,
-      color: theme.white,
+      fontSize: TYPOGRAPHY.fontSize.md,
+      color: theme.onPrimary,
     },
   });
 

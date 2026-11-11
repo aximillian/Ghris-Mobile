@@ -1,8 +1,8 @@
 export let LogLevel = /*#__PURE__*/ (function (LogLevel) {
-  LogLevel['DEBUG'] = 'DEBUG';
-  LogLevel['INFO'] = 'INFO';
-  LogLevel['WARN'] = 'WARN';
-  LogLevel['ERROR'] = 'ERROR';
+  LogLevel["DEBUG"] = "DEBUG";
+  LogLevel["INFO"] = "INFO";
+  LogLevel["WARN"] = "WARN";
+  LogLevel["ERROR"] = "ERROR";
   return LogLevel;
 })({});
 
@@ -25,25 +25,25 @@ class LoggerService {
 
   debug(...args) {
     if (this.shouldLog(LogLevel.DEBUG)) {
-      console.log('[DEBUG]', ...args);
+      console.log("[DEBUG]", ...args);
     }
   }
 
   info(...args) {
     if (this.shouldLog(LogLevel.INFO)) {
-      console.log('[INFO]', ...args);
+      console.log("[INFO]", ...args);
     }
   }
 
   warn(...args) {
     if (this.shouldLog(LogLevel.WARN)) {
-      console.warn('[WARN]', ...args);
+      console.warn("[WARN]", ...args);
     }
   }
 
   error(...args) {
     if (this.shouldLog(LogLevel.ERROR)) {
-      console.error('[ERROR]', ...args);
+      console.error("[ERROR]", ...args);
     }
   }
 }

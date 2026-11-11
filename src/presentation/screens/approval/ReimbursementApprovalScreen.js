@@ -1,4 +1,4 @@
-import React, {useState, useCallback, useMemo} from 'react';
+import React, {useState, useCallback, useMemo} from "react";
 import {
   View,
   Text,
@@ -7,22 +7,30 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
-} from 'react-native';
-import ConfirmModal from '../../components/common/ConfirmModal';
-import {useDialog} from '../../hooks/useDialog';
-import {useFocusEffect} from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {diContainer} from '../../../di/container';
-import {Logger} from '../../../infrastructure/logger/Logger';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
+} from "react-native";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import OnHoldNote from "../../components/common/OnHoldNote";
+import ApprovalNotesModal from "../../components/common/ApprovalNotesModal";
+import {useDialog} from "../../hooks/useDialog";
+import {useFocusEffect, useNavigation} from "@react-navigation/native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {diContainer} from "../../../di/container";
+import {Logger} from "../../../infrastructure/logger/Logger";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {
+  getStatusBadgeConfig,
+  getStatusBadgeStyles,
+} from "../../../shared/utils/StatusBadgeHelper";
 
+import {surface} from "../../theme/commonStyles";
 const logger = Logger;
 
 const ReimbursementApprovalScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
+  const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
   const [reimbursements, setReimbursements] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -31,53 +39,57 @@ const ReimbursementApprovalScreen = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [processingId, setProcessingId] = useState(null);
+  const [approvalTarget, setApprovalTarget] = useState(null);
 
   const getPendingApprovalsUseCase = useMemo(
-    () => diContainer.resolve('GetPendingReimbursementApprovalsUseCase'),
+    () => diContainer.resolve("GetPendingReimbursementApprovalsUseCase"),
     [],
   );
   const approveReimbursementUseCase = useMemo(
-    () => diContainer.resolve('ApproveReimbursementUseCase'),
+    () => diContainer.resolve("ApproveReimbursementUseCase"),
     [],
   );
 
-  const loadPendingApprovals = async (page = 1, isRefresh = false) => {
-    try {
-      if (page === 1) {
-        logger.info(
-          'ReimbursementApprovalScreen: Loading pending reimbursements (first page)',
+  const loadPendingApprovals = useCallback(
+    async (page = 1, isRefresh = false) => {
+      try {
+        if (page === 1) {
+          logger.info(
+            "ReimbursementApprovalScreen: Loading pending reimbursements (first page)",
+          );
+        } else {
+          logger.info(
+            "ReimbursementApprovalScreen: Loading more reimbursements",
+            {page},
+          );
+        }
+
+        const data = await getPendingApprovalsUseCase.execute(page, 10);
+
+        if (isRefresh || page === 1) {
+          setReimbursements(data);
+        } else {
+          setReimbursements(prev => [...prev, ...data]);
+        }
+
+        setHasMore(data.length >= 10);
+
+        logger.info("ReimbursementApprovalScreen: Loaded reimbursements", {
+          count: data.length,
+        });
+      } catch (error) {
+        logger.error(
+          "ReimbursementApprovalScreen: Error loading reimbursements",
+          error,
         );
-      } else {
-        logger.info(
-          'ReimbursementApprovalScreen: Loading more reimbursements',
-          {page},
-        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+        setIsLoadingMore(false);
       }
-
-      const data = await getPendingApprovalsUseCase.execute(page, 10);
-
-      if (isRefresh || page === 1) {
-        setReimbursements(data);
-      } else {
-        setReimbursements(prev => [...prev, ...data]);
-      }
-
-      setHasMore(data.length >= 10);
-
-      logger.info('ReimbursementApprovalScreen: Loaded reimbursements', {
-        count: data.length,
-      });
-    } catch (error) {
-      logger.error(
-        'ReimbursementApprovalScreen: Error loading reimbursements',
-        error,
-      );
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-      setIsLoadingMore(false);
-    }
-  };
+    },
+    [getPendingApprovalsUseCase],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -85,7 +97,7 @@ const ReimbursementApprovalScreen = () => {
       setCurrentPage(1);
       setHasMore(true);
       loadPendingApprovals(1, false);
-    }, []),
+    }, [loadPendingApprovals]),
   );
 
   const handleRefresh = () => {
@@ -105,154 +117,189 @@ const ReimbursementApprovalScreen = () => {
   };
 
   const handleApprove = (reimbursement, action) => {
-    if (processingId) return;
+    if (processingId) {
+      return;
+    }
 
-    show({
-      type: 'confirm',
-      variant: action === 'approve' ? 'confirm' : 'warning',
-      title: `${action === 'approve' ? 'Approve' : 'Reject'} Reimbursement`,
-      message: `Are you sure you want to ${action === 'approve' ? 'approve' : 'reject'} the reimbursement from ${reimbursement.userName}?`,
-      confirmText: action === 'approve' ? 'Approve' : 'Reject',
-      confirmVariant: action === 'approve' ? 'success' : 'destructive',
-      onConfirm: async () => {
-        try {
-          setProcessingId(reimbursement.id || '');
-          logger.info('ReimbursementApprovalScreen: Approving reimbursement', {
-            reimbursementId: reimbursement.id,
-            action,
-          });
+    setApprovalTarget({item: reimbursement, action});
+  };
 
-          await approveReimbursementUseCase.execute({
-            reimbursementId: reimbursement.id || '',
-            action,
-          });
+  const submitApproval = async (reimbursement, action, notes) => {
+    try {
+      setProcessingId(reimbursement.id || "");
+      logger.info("ReimbursementApprovalScreen: Approving reimbursement", {
+        reimbursementId: reimbursement.id,
+        action,
+      });
 
-          show({
-            type: 'info',
-            variant: 'success',
-            title: 'Success',
-            message: `Reimbursement ${action === 'approve' ? 'approved' : 'rejected'} successfully`,
-            onConfirm: () => loadPendingApprovals(1, true),
-          });
-        } catch (error) {
-          logger.error('ReimbursementApprovalScreen: Error approving reimbursement', error);
-          show({type: 'info', variant: 'error', title: 'Failed', message: `Failed to ${action === 'approve' ? 'approve' : 'reject'} reimbursement`});
-        } finally {
-          setProcessingId(null);
-        }
-      },
-    });
+      await approveReimbursementUseCase.execute({
+        reimbursementId: reimbursement.id || "",
+        action,
+        notes,
+        expectedUpdatedAt: reimbursement.updatedAt,
+      });
+
+      show({
+        type: "info",
+        variant: "success",
+        title: "Success",
+        message: `Reimbursement ${
+          action === "approve" ? "approved" : "rejected"
+        } successfully`,
+        onConfirm: () => loadPendingApprovals(1, true),
+      });
+    } catch (error) {
+      logger.error(
+        "ReimbursementApprovalScreen: Error approving reimbursement",
+        error,
+      );
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed",
+        message:
+          error.message ||
+          `Failed to ${
+            action === "approve" ? "approve" : "reject"
+          } reimbursement`,
+        // Mis. 409 "diubah Worker" — muat ulang agar Lead melihat versi terbaru.
+        onConfirm: () => loadPendingApprovals(),
+      });
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   const formatCurrency = amount => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
       minimumFractionDigits: 0,
     }).format(amount);
   };
 
   const formatDate = dateString => {
     const date = new Date(dateString);
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
     const year = date.getFullYear();
     return `${day}/${month}/${year}`;
   };
 
-  const renderReimbursementItem = ({item}) => (
-    <View style={s.card}>
-      <View style={s.cardHeader}>
-        <View style={s.userInfo}>
-          <Icon name="account-circle" size={40} color={theme.primaryBlue} />
-          <View style={s.userDetails}>
-            <Text style={s.userName}>{item.userName}</Text>
-            <Text style={s.userEmail}>{item.userEmail}</Text>
+  const renderReimbursementItem = ({item}) => {
+    const statusConfig = getStatusBadgeConfig(item.approvalStatus || "", s);
+
+    return (
+      <TouchableOpacity
+        style={s.card}
+        activeOpacity={0.7}
+        onPress={() =>
+          navigation.navigate("ReimbursementDetail", {reimbursement: item})
+        }>
+        <View style={s.cardHeader}>
+          <View style={s.userInfo}>
+            <Icon name="account-circle" size={40} color={theme.primaryBlue} />
+            <View style={s.userDetails}>
+              <Text style={s.userName}>{item.userName}</Text>
+              <Text style={s.userEmail}>{item.userEmail}</Text>
+            </View>
+          </View>
+          <View style={s.headerRight}>
+            <View style={s.amountBadge}>
+              <Text style={s.amountText}>
+                {formatCurrency(item.totalAmount || 0)}
+              </Text>
+            </View>
+            <View style={[s.statusBadge, statusConfig.style]}>
+              <Text style={statusConfig.textStyle}>{statusConfig.text}</Text>
+            </View>
           </View>
         </View>
-        <View style={s.amountBadge}>
-          <Text style={s.amountText}>
-            {formatCurrency(item.totalAmount || 0)}
-          </Text>
-        </View>
-      </View>
 
-      <View style={s.infoSection}>
-        {item.projectName && (
+        <View style={s.infoSection}>
+          {item.projectName && (
+            <View style={s.infoRow}>
+              <Icon name="briefcase" size={16} color={theme.textSecondary} />
+              <Text style={s.infoText}>{item.projectName}</Text>
+            </View>
+          )}
+
           <View style={s.infoRow}>
-            <Icon name="briefcase" size={16} color={theme.textSecondary} />
-            <Text style={s.infoText}>{item.projectName}</Text>
+            <Icon name="calendar" size={16} color={theme.textSecondary} />
+            <Text style={s.infoText}>{formatDate(item.createdAt || "")}</Text>
+          </View>
+
+          <View style={s.infoRow}>
+            <Icon name="receipt" size={16} color={theme.textSecondary} />
+            <Text style={s.infoText}>
+              {item.details.length} item{item.details.length > 1 ? "s" : ""}
+            </Text>
+          </View>
+        </View>
+
+        <View style={s.detailsSection}>
+          <Text style={s.detailsTitle}>Details:</Text>
+          {item.details.map((detail, index) => (
+            <View key={index} style={s.detailRow}>
+              <Text style={s.detailType}>• {detail.reimbursesTypeName}</Text>
+              <Text style={s.detailAmount}>
+                {formatCurrency(detail.reimbursesAmount)}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Backend sengaja ikut kirim item yang sudah diproses (approved_lead/
+        approved_hr) supaya Lead lihat gabungan feed timnya — tombol
+        Approve/Reject cuma relevan selagi masih pending, sisanya cukup
+        ditandai lewat status badge di atas. */}
+        {item.approvalStatus === "pending" && item.isOnHold && <OnHoldNote />}
+        {item.approvalStatus === "pending" && !item.isOnHold && (
+          <View style={s.buttonRow}>
+            <TouchableOpacity
+              style={[
+                s.button,
+                s.rejectButton,
+                processingId === item.id && s.buttonDisabled,
+              ]}
+              onPress={() => handleApprove(item, "reject")}
+              disabled={processingId !== null}>
+              {processingId === item.id ? (
+                <ActivityIndicator size="small" color={theme.error} />
+              ) : (
+                <>
+                  <Icon name="close-circle" size={20} color={theme.error} />
+                  <Text style={[s.buttonText, s.rejectLabel]}>Reject</Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                s.button,
+                s.approveButton,
+                processingId === item.id && s.buttonDisabled,
+              ]}
+              onPress={() => handleApprove(item, "approve")}
+              disabled={processingId !== null}>
+              {processingId === item.id ? (
+                <ActivityIndicator size="small" color={theme.iconOnPrimary} />
+              ) : (
+                <>
+                  <Icon
+                    name="check-circle"
+                    size={20}
+                    color={theme.iconOnPrimary}
+                  />
+                  <Text style={s.buttonText}>Approve</Text>
+                </>
+              )}
+            </TouchableOpacity>
           </View>
         )}
-
-        <View style={s.infoRow}>
-          <Icon name="calendar" size={16} color={theme.textSecondary} />
-          <Text style={s.infoText}>
-            {formatDate(item.createdAt || '')}
-          </Text>
-        </View>
-
-        <View style={s.infoRow}>
-          <Icon name="receipt" size={16} color={theme.textSecondary} />
-          <Text style={s.infoText}>
-            {item.details.length} item{item.details.length > 1 ? 's' : ''}
-          </Text>
-        </View>
-      </View>
-
-      <View style={s.detailsSection}>
-        <Text style={s.detailsTitle}>Details:</Text>
-        {item.details.map((detail, index) => (
-          <View key={index} style={s.detailRow}>
-            <Text style={s.detailType}>
-              • {detail.reimbursesTypeName}
-            </Text>
-            <Text style={s.detailAmount}>
-              {formatCurrency(detail.reimbursesAmount)}
-            </Text>
-          </View>
-        ))}
-      </View>
-
-      <View style={s.buttonRow}>
-        <TouchableOpacity
-          style={[
-            s.button,
-            s.rejectButton,
-            processingId === item.id && s.buttonDisabled,
-          ]}
-          onPress={() => handleApprove(item, 'reject')}
-          disabled={processingId !== null}>
-          {processingId === item.id ? (
-            <ActivityIndicator size="small" color={theme.white} />
-          ) : (
-            <>
-              <Icon name="close-circle" size={20} color={theme.white} />
-              <Text style={s.buttonText}>Reject</Text>
-            </>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            s.button,
-            s.approveButton,
-            processingId === item.id && s.buttonDisabled,
-          ]}
-          onPress={() => handleApprove(item, 'approve')}
-          disabled={processingId !== null}>
-          {processingId === item.id ? (
-            <ActivityIndicator size="small" color={theme.white} />
-          ) : (
-            <>
-              <Icon name="check-circle" size={20} color={theme.white} />
-              <Text style={s.buttonText}>Approve</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   if (isLoading) {
     return (
@@ -281,7 +328,9 @@ const ReimbursementApprovalScreen = () => {
   }
 
   const renderFooter = () => {
-    if (!isLoadingMore) return null;
+    if (!isLoadingMore) {
+      return null;
+    }
     return (
       <View style={s.footerLoader}>
         <ActivityIndicator size="small" color={theme.primaryBlue} />
@@ -310,6 +359,22 @@ const ReimbursementApprovalScreen = () => {
       />
 
       <ConfirmModal {...dialogProps} />
+      <ApprovalNotesModal
+        visible={!!approvalTarget}
+        action={approvalTarget?.action}
+        title={`${
+          approvalTarget?.action === "approve" ? "Approve" : "Reject"
+        } Reimbursement`}
+        message={`Are you sure you want to ${
+          approvalTarget?.action === "approve" ? "approve" : "reject"
+        } the reimbursement from ${approvalTarget?.item.userName}?`}
+        onCancel={() => setApprovalTarget(null)}
+        onSubmit={notes => {
+          const {item, action} = approvalTarget;
+          setApprovalTarget(null);
+          submitApproval(item, action, notes);
+        }}
+      />
     </View>
   );
 };
@@ -322,8 +387,8 @@ const styles = theme =>
     },
     centerContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
       backgroundColor: theme.background,
     },
     loadingText: {
@@ -333,8 +398,8 @@ const styles = theme =>
     },
     emptyContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
       backgroundColor: theme.background,
       padding: SPACING.xl,
     },
@@ -342,17 +407,17 @@ const styles = theme =>
       ...TYPOGRAPHY.h3,
       color: theme.textMain,
       marginTop: SPACING.lg,
-      textAlign: 'center',
+      textAlign: "center",
     },
     emptySubtext: {
       ...TYPOGRAPHY.body,
       color: theme.textSecondary,
       marginTop: SPACING.sm,
-      textAlign: 'center',
+      textAlign: "center",
     },
     footerLoader: {
       paddingVertical: SPACING.md,
-      alignItems: 'center',
+      alignItems: "center",
     },
     footerText: {
       marginTop: SPACING.xs,
@@ -360,27 +425,26 @@ const styles = theme =>
       color: theme.textSecondary,
     },
     listContent: {
+      ...surface.content(),
       padding: SPACING.md,
     },
     card: {
       backgroundColor: theme.white,
-      borderRadius: 12,
+      borderRadius: RADIUS.lg,
       padding: SPACING.md,
-      marginBottom: SPACING.md,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
+      marginBottom: SPACING.smd,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
     },
     cardHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'flex-start',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
       marginBottom: SPACING.md,
     },
     userInfo: {
-      flexDirection: 'row',
+      flexDirection: "row",
       flex: 1,
     },
     userDetails: {
@@ -389,7 +453,7 @@ const styles = theme =>
     },
     userName: {
       ...TYPOGRAPHY.h3,
-      fontSize: 16,
+      fontSize: TYPOGRAPHY.fontSize.md,
       color: theme.textMain,
     },
     userEmail: {
@@ -397,17 +461,22 @@ const styles = theme =>
       color: theme.textSecondary,
       marginTop: 2,
     },
+    headerRight: {
+      alignItems: "flex-end",
+      gap: SPACING.xs,
+    },
     amountBadge: {
-      backgroundColor: theme.primaryBlue,
+      backgroundColor: theme.primaryBlueLight,
       paddingHorizontal: SPACING.sm,
       paddingVertical: 4,
-      borderRadius: 8,
+      borderRadius: RADIUS.full,
     },
     amountText: {
       ...TYPOGRAPHY.caption,
-      fontWeight: 'bold',
-      color: theme.white,
+      fontWeight: "600",
+      color: theme.primaryHover,
     },
+    ...getStatusBadgeStyles(theme),
     infoSection: {
       borderTopWidth: 1,
       borderTopColor: theme.border,
@@ -415,8 +484,8 @@ const styles = theme =>
       marginBottom: SPACING.sm,
     },
     infoRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       marginBottom: SPACING.xs,
     },
     infoText: {
@@ -426,20 +495,20 @@ const styles = theme =>
     },
     detailsSection: {
       backgroundColor: theme.backgroundCard,
-      borderRadius: 8,
+      borderRadius: RADIUS.lg,
       padding: SPACING.sm,
       marginBottom: SPACING.md,
     },
     detailsTitle: {
       ...TYPOGRAPHY.caption,
-      fontWeight: 'bold',
+      fontWeight: "bold",
       color: theme.textMain,
       marginBottom: SPACING.xs,
     },
     detailRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginTop: SPACING.xs,
     },
     detailType: {
@@ -449,32 +518,35 @@ const styles = theme =>
     },
     detailAmount: {
       ...TYPOGRAPHY.caption,
-      fontWeight: '600',
+      fontWeight: "600",
       color: theme.textMain,
     },
     buttonRow: {
-      flexDirection: 'row',
+      flexDirection: "row",
       gap: SPACING.sm,
     },
     button: {
       flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
       paddingVertical: SPACING.sm,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       gap: SPACING.xs,
     },
     approveButton: {
       backgroundColor: theme.success,
     },
     rejectButton: {
-      backgroundColor: theme.error,
+      backgroundColor: theme.errorLight,
+    },
+    rejectLabel: {
+      color: theme.error,
     },
     buttonText: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: theme.white,
+      fontSize: TYPOGRAPHY.fontSize.sm,
+      fontWeight: "600",
+      color: theme.iconOnPrimary,
     },
     buttonDisabled: {
       opacity: 0.6,

@@ -1,88 +1,37 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
-  Modal,
   TextInput,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   StatusBar,
-} from 'react-native';
-import ConfirmModal from '../../components/common/ConfirmModal';
-import {useDialog} from '../../hooks/useDialog';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {diContainer} from '../../../di/container';
-import {CustomDatePicker} from '../../components/common/CustomDatePicker';
+} from "react-native";
+import AppModal from "../../components/common/AppModal";
+import Screen from "../../components/common/Screen";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import {useDialog} from "../../hooks/useDialog";
+import {useNavigation} from "@react-navigation/native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import Avatar from "../../components/common/Avatar";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {diContainer} from "../../../di/container";
 
-const QUALITY_ITEMS = [
-  {
-    key: 'scoreTargetSuitability',
-    label: 'Kesesuaian Target',
-    desc: 'Hasil pekerjaan atau perbaikan sistem yang dilakukan sudah sesuai dengan spesifikasi dan kebutuhan Anda.',
-  },
-  {
-    key: 'scoreReliability',
-    label: 'Keandalan (Minimal Error)',
-    desc: 'Sistem atau perangkat yang diperbaiki bekerja dengan stabil dan jarang mengalami masalah berulang.',
-  },
-  {
-    key: 'scoreDocumentationQuality',
-    label: 'Kerapian Dokumentasi',
-    desc: 'Laporan kerja, panduan, atau pencatatan masalah dibuat secara rapi dan mudah dipahami.',
-  },
-];
-
-const RESPONSIVENESS_ITEMS = [
-  {
-    key: 'scoreResponseSpeed',
-    label: 'Kecepatan Respons',
-    desc: 'Tim IT merespons pesan, telepon, atau tiket kendala Anda dalam waktu yang cepat.',
-  },
-  {
-    key: 'scoreDeadlineAccuracy',
-    label: 'Ketepatan Deadline',
-    desc: 'Tugas, proyek, atau perbaikan diselesaikan tepat waktu sesuai dengan jadwal yang dijanjikan.',
-  },
-  {
-    key: 'scoreEmergencyHandling',
-    label: 'Penanganan Darurat',
-    desc: 'Kecepatan dan kesiapan tim IT dalam menangani masalah kritis/darurat yang mengganggu operasional.',
-  },
-];
-
-const SOFT_SKILL_ITEMS = [
-  {
-    key: 'scoreCommunicationClarity',
-    label: 'Kejelasan Komunikasi',
-    desc: 'Tim IT menyampaikan informasi teknis dengan bahasa yang sopan dan mudah dipahami orang awam.',
-  },
-  {
-    key: 'scoreInitiative',
-    label: 'Inisiatif & Proaktif',
-    desc: 'Tim IT rajin memberikan pembaruan (update) status kerja tanpa harus terus-menerus ditanya.',
-  },
-  {
-    key: 'scoreAttitudeEthics',
-    label: 'Sikap & Etika',
-    desc: 'Sikap kerja yang ditunjukkan profesional, ramah, dan membantu selama proses kerja sama.',
-  },
-];
-
-const RECOMMENDATION_OPTIONS = [
-  {value: 'yes', label: 'Ya'},
-  {value: 'no', label: 'Tidak'},
-  {value: 'needs_evaluation', label: 'Butuh Evaluasi'},
-];
+import {surface} from "../../theme/commonStyles";
+import {
+  QUALITY_ITEMS,
+  RESPONSIVENESS_ITEMS,
+  SOFT_SKILL_ITEMS,
+  RECOMMENDATION_OPTIONS,
+} from "./assessmentRubric";
 
 const EMPTY_SCORES = {
   scoreTargetSuitability: 0,
@@ -100,29 +49,28 @@ const FeedbackScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
   const {dialogProps, show} = useDialog();
+  const navigation = useNavigation();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [projects, setProjects] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
-  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   // Form fields
-  const [periodStartDate, setPeriodStartDate] = useState(new Date());
-  const [showPeriodDatePicker, setShowPeriodDatePicker] = useState(false);
   const [scores, setScores] = useState(EMPTY_SCORES);
-  const [recommendation, setRecommendation] = useState('');
-  const [mainStrengths, setMainStrengths] = useState('');
-  const [improvementAreas, setImprovementAreas] = useState('');
+  const [recommendation, setRecommendation] = useState("");
+  const [mainStrengths, setMainStrengths] = useState("");
+  const [improvementAreas, setImprovementAreas] = useState("");
 
   const getTeamMembersUseCase = useMemo(
-    () => diContainer.get('GetTeamMembersUseCase'),
+    () => diContainer.get("GetTeamMembersUseCase"),
     [],
   );
   const createAssessmentUseCase = useMemo(
-    () => diContainer.get('CreateAssessmentUseCase'),
+    () => diContainer.get("CreateAssessmentUseCase"),
     [],
   );
 
@@ -146,7 +94,12 @@ const FeedbackScreen = () => {
 
       setProjects(projectsArray);
     } catch (error) {
-      show({type: 'info', variant: 'error', title: 'Failed to Load', message: error.message || 'Failed to load team member data'});
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed to Load",
+        message: error.message || "Failed to load team member data",
+      });
     } finally {
       setLoading(false);
     }
@@ -159,12 +112,10 @@ const FeedbackScreen = () => {
   };
 
   const resetFormFields = () => {
-    setPeriodStartDate(new Date());
-    setShowPeriodDatePicker(false);
     setScores(EMPTY_SCORES);
-    setRecommendation('');
-    setMainStrengths('');
-    setImprovementAreas('');
+    setRecommendation("");
+    setMainStrengths("");
+    setImprovementAreas("");
   };
 
   const openAssessmentModal = (member, projectId) => {
@@ -177,20 +128,13 @@ const FeedbackScreen = () => {
   const closeModal = () => {
     setModalVisible(false);
     setSelectedMember(null);
-    setSelectedProjectId('');
+    setSelectedProjectId("");
     resetFormFields();
   };
 
-  const formatDateForAPI = date => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
   const formatDateForDisplay = date => {
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
     const year = date.getFullYear();
     return `${day}/${month}/${year}`;
   };
@@ -198,17 +142,34 @@ const FeedbackScreen = () => {
   const handleSubmitAssessment = async () => {
     if (!selectedMember || !selectedProjectId) return;
 
-    const allScored = Object.values(scores).every(value => value >= 1 && value <= 5);
+    const allScored = Object.values(scores).every(
+      value => value >= 1 && value <= 5,
+    );
     if (!allScored) {
-      show({type: 'info', variant: 'warning', title: 'Required', message: 'Please rate all criteria (1-5).'});
+      show({
+        type: "info",
+        variant: "warning",
+        title: "Required",
+        message: "Please rate all criteria (1-5).",
+      });
       return;
     }
     if (!recommendation) {
-      show({type: 'info', variant: 'warning', title: 'Required', message: 'Please select a recommendation.'});
+      show({
+        type: "info",
+        variant: "warning",
+        title: "Required",
+        message: "Please select a recommendation.",
+      });
       return;
     }
     if (!mainStrengths.trim() || !improvementAreas.trim()) {
-      show({type: 'info', variant: 'warning', title: 'Required', message: 'Please fill in main strengths and improvement areas.'});
+      show({
+        type: "info",
+        variant: "warning",
+        title: "Required",
+        message: "Please fill in main strengths and improvement areas.",
+      });
       return;
     }
 
@@ -217,7 +178,6 @@ const FeedbackScreen = () => {
       await createAssessmentUseCase.execute({
         userId: selectedMember.UserId,
         projectId: selectedProjectId,
-        periodStart: formatDateForAPI(periodStartDate),
         ...scores,
         recommendation,
         mainStrengths: mainStrengths.trim(),
@@ -225,9 +185,19 @@ const FeedbackScreen = () => {
       });
 
       closeModal();
-      show({type: 'info', variant: 'success', title: 'Success', message: 'Assessment submitted successfully.'});
+      show({
+        type: "info",
+        variant: "success",
+        title: "Success",
+        message: "Assessment submitted successfully.",
+      });
     } catch (error) {
-      show({type: 'info', variant: 'error', title: 'Failed', message: error.message || 'Failed to submit assessment'});
+      show({
+        type: "info",
+        variant: "error",
+        title: "Failed",
+        message: error.message || "Failed to submit assessment",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -270,18 +240,37 @@ const FeedbackScreen = () => {
   const renderMemberCard = (member, projectId) => (
     <View key={member.UserId} style={s.memberCard}>
       <View style={s.memberInfo}>
-        <View style={s.avatarContainer}>
-          <Icon name="account-circle" size={48} color={theme.primaryBlue} />
-        </View>
+        <Avatar name={member.UserName} size={44} style={s.avatarContainer} />
         <View style={s.memberDetails}>
           <Text style={s.memberName}>{member.UserName}</Text>
           <Text style={s.memberEmail}>{member.UserEmail}</Text>
+          {/* Kontrak berakhir <= 30 hari & belum dinilai: HR butuh rekomendasi (§3.2). */}
+          {member.AssessmentRequested && (
+            <View style={s.requestBadge}>
+              <Icon
+                name="clock-alert-outline"
+                size={14}
+                color={theme.warning}
+              />
+              <Text style={s.requestBadgeText}>
+                Assessment requested · contract ends{" "}
+                {new Date(`${member.ContractEnd}T00:00:00`).toLocaleDateString(
+                  "en-GB",
+                  {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  },
+                )}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
       <TouchableOpacity
         style={s.assessButton}
         onPress={() => openAssessmentModal(member, projectId)}>
-        <Icon name="clipboard-text" size={20} color={theme.white} />
+        <Icon name="clipboard-text" size={20} color={theme.onPrimary} />
         <Text style={s.assessButtonText}>Assess</Text>
       </TouchableOpacity>
     </View>
@@ -301,9 +290,9 @@ const FeedbackScreen = () => {
 
   if (loading) {
     return (
-      <SafeAreaView style={s.container}>
+      <Screen style={s.container}>
         <StatusBar
-          barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+          barStyle={theme.isDark ? "light-content" : "dark-content"}
           backgroundColor={theme.white}
         />
 
@@ -318,22 +307,27 @@ const FeedbackScreen = () => {
           <ActivityIndicator size="large" color={theme.primaryBlue} />
           <Text style={s.loadingText}>Loading team members...</Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar
-        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        barStyle={theme.isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.white}
       />
 
-      {/* Header */}
+      {/* Header; tombol kanan membuka penilaian yang pernah dikirim */}
       <View style={s.header}>
         <View style={s.backButton} />
         <Text style={s.headerTitle}>Feedback</Text>
-        <View style={s.backButton} />
+        <TouchableOpacity
+          style={s.backButton}
+          onPress={() => navigation.navigate("MyAssessments")}
+          accessibilityLabel="My assessments">
+          <Icon name="history" size={24} color={theme.textMain} />
+        </TouchableOpacity>
       </View>
 
       {projects.length === 0 ? (
@@ -367,14 +361,14 @@ const FeedbackScreen = () => {
       )}
 
       {/* Assessment Modal */}
-      <Modal
+      <AppModal
         visible={modalVisible}
         animationType="slide"
         transparent={true}
         onRequestClose={closeModal}>
         <KeyboardAvoidingView
           style={s.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          behavior={Platform.OS === "ios" ? "padding" : "height"}>
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Employee Assessment</Text>
@@ -404,23 +398,26 @@ const FeedbackScreen = () => {
               )}
 
               <View style={s.inputContainer}>
-                <Text style={s.label}>
-                  Periode Penilaian <Text style={s.required}>*</Text>
-                </Text>
-                <TouchableOpacity
-                  style={s.dropdown}
-                  onPress={() => setShowPeriodDatePicker(true)}
-                  disabled={submitting}>
+                <Text style={s.label}>Periode Penilaian</Text>
+                <View style={s.dropdown}>
                   <Text style={s.dropdownText}>
-                    {formatDateForDisplay(periodStartDate)} s/d hari ini
+                    {selectedMember?.NextPeriodStart
+                      ? `${formatDateForDisplay(
+                          new Date(selectedMember.NextPeriodStart),
+                        )} s/d hari ini`
+                      : "... s/d hari ini"}
                   </Text>
                   <Icon name="calendar" size={20} color={theme.textMuted} />
-                </TouchableOpacity>
+                </View>
+                <Text style={s.periodHint}>
+                  Otomatis lanjut dari penilaian terakhir (atau tanggal
+                  bergabung kalau ini penilaian pertama).
+                </Text>
               </View>
 
-              {renderScoreCategory('Quality', QUALITY_ITEMS)}
-              {renderScoreCategory('Responsiveness', RESPONSIVENESS_ITEMS)}
-              {renderScoreCategory('Soft Skills', SOFT_SKILL_ITEMS)}
+              {renderScoreCategory("Quality", QUALITY_ITEMS)}
+              {renderScoreCategory("Responsiveness", RESPONSIVENESS_ITEMS)}
+              {renderScoreCategory("Soft Skills", SOFT_SKILL_ITEMS)}
 
               <View style={s.inputContainer}>
                 <Text style={s.label}>
@@ -486,10 +483,7 @@ const FeedbackScreen = () => {
 
               <View style={s.modalActions}>
                 <TouchableOpacity
-                  style={[
-                    s.modalButton,
-                    s.cancelButton,
-                  ]}
+                  style={[s.modalButton, s.cancelButton]}
                   onPress={closeModal}
                   disabled={submitting}>
                   <Text style={s.cancelButtonText}>Cancel</Text>
@@ -503,7 +497,7 @@ const FeedbackScreen = () => {
                   onPress={handleSubmitAssessment}
                   disabled={submitting}>
                   {submitting ? (
-                    <ActivityIndicator size="small" color={theme.white} />
+                    <ActivityIndicator size="small" color={theme.onPrimary} />
                   ) : (
                     <Text style={s.submitButtonText}>Submit</Text>
                   )}
@@ -512,22 +506,10 @@ const FeedbackScreen = () => {
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
-      </Modal>
-
-      <CustomDatePicker
-        visible={showPeriodDatePicker}
-        date={periodStartDate}
-        mode="date"
-        maximumDate={new Date()}
-        onConfirm={selectedDate => {
-          setPeriodStartDate(selectedDate);
-          setShowPeriodDatePicker(false);
-        }}
-        onCancel={() => setShowPeriodDatePicker(false)}
-      />
+      </AppModal>
 
       <ConfirmModal {...dialogProps} />
-    </SafeAreaView>
+    </Screen>
   );
 };
 
@@ -538,31 +520,18 @@ const styles = theme =>
       backgroundColor: theme.background,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: SPACING.md,
-      paddingVertical: SPACING.md,
-      backgroundColor: theme.backgroundCard,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
+      ...surface.header(theme),
     },
     backButton: {
-      width: 40,
-      height: 40,
-      alignItems: 'center',
-      justifyContent: 'center',
+      ...surface.iconButton(),
     },
     headerTitle: {
-      ...TYPOGRAPHY.h2,
-      fontSize: 20,
-      fontWeight: '700',
-      color: theme.text,
+      ...surface.headerTitle(theme),
     },
     loadingContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
     },
     loadingText: {
       ...TYPOGRAPHY.body,
@@ -570,22 +539,19 @@ const styles = theme =>
       marginTop: SPACING.md,
     },
     listContent: {
+      ...surface.content(),
       padding: SPACING.md,
     },
     projectSection: {
       marginBottom: SPACING.lg,
       backgroundColor: theme.backgroundCard,
-      borderRadius: 12,
+      borderRadius: RADIUS.lg,
       padding: SPACING.md,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
+      ...SHADOWS.md,
     },
     projectHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       marginBottom: SPACING.md,
       paddingBottom: SPACING.sm,
       borderBottomWidth: 1,
@@ -594,7 +560,7 @@ const styles = theme =>
     projectTitle: {
       ...TYPOGRAPHY.h4,
       color: theme.text,
-      fontWeight: '600',
+      fontWeight: "600",
       marginLeft: SPACING.sm,
       flex: 1,
     },
@@ -602,18 +568,18 @@ const styles = theme =>
       gap: SPACING.sm,
     },
     memberCard: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       padding: SPACING.md,
       backgroundColor: theme.backgroundSecondary,
-      borderRadius: 8,
+      borderRadius: RADIUS.lg,
       borderWidth: 1,
       borderColor: theme.border,
     },
     memberInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       flex: 1,
     },
     avatarContainer: {
@@ -625,80 +591,96 @@ const styles = theme =>
     memberName: {
       ...TYPOGRAPHY.body,
       color: theme.text,
-      fontWeight: '600',
+      fontWeight: "600",
       marginBottom: 4,
     },
     memberEmail: {
       ...TYPOGRAPHY.caption,
       color: theme.textSecondary,
     },
+    requestBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: 4,
+      marginTop: SPACING.xs,
+      paddingHorizontal: SPACING.sm,
+      paddingVertical: 2,
+      borderRadius: RADIUS.sm,
+      backgroundColor: theme.warningLight,
+    },
+    requestBadgeText: {
+      ...TYPOGRAPHY.caption,
+      color: theme.warning,
+      fontWeight: "600",
+    },
     assessButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       backgroundColor: theme.primaryBlue,
       paddingHorizontal: SPACING.md,
       paddingVertical: SPACING.sm,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       gap: 6,
     },
     assessButtonText: {
       ...TYPOGRAPHY.caption,
-      color: theme.white,
-      fontWeight: '600',
+      color: theme.onPrimary,
+      fontWeight: "600",
     },
     emptyContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
       paddingHorizontal: SPACING.xl,
     },
     emptyText: {
       ...TYPOGRAPHY.h3,
       color: theme.text,
       marginTop: SPACING.lg,
-      textAlign: 'center',
+      textAlign: "center",
     },
     emptySubText: {
       ...TYPOGRAPHY.body,
       color: theme.textSecondary,
       marginTop: SPACING.sm,
-      textAlign: 'center',
+      textAlign: "center",
     },
     modalOverlay: {
       flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
-      justifyContent: 'flex-end',
+      backgroundColor: theme.overlay,
+      justifyContent: "flex-end",
     },
     modalContent: {
       backgroundColor: theme.backgroundCard,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
+      borderTopLeftRadius: RADIUS.xl,
+      borderTopRightRadius: RADIUS.xl,
       padding: SPACING.lg,
-      maxHeight: '90%',
+      maxHeight: "90%",
     },
     modalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: SPACING.lg,
     },
     modalTitle: {
       ...TYPOGRAPHY.h3,
       color: theme.text,
-      fontWeight: '600',
+      fontWeight: "600",
     },
     selectedMemberInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       padding: SPACING.md,
       backgroundColor: theme.backgroundSecondary,
-      borderRadius: 12,
+      borderRadius: RADIUS.md,
       marginBottom: SPACING.lg,
     },
     selectedMemberName: {
       ...TYPOGRAPHY.body,
       color: theme.text,
-      fontWeight: '600',
+      fontWeight: "600",
     },
     selectedMemberEmail: {
       ...TYPOGRAPHY.caption,
@@ -709,55 +691,61 @@ const styles = theme =>
       marginBottom: SPACING.md,
     },
     label: {
-      ...TYPOGRAPHY.body,
-      color: theme.text,
-      fontWeight: '600',
+      ...TYPOGRAPHY.subheadline,
+      color: theme.textBody,
       marginBottom: SPACING.sm,
     },
     required: {
       color: theme.error,
-      fontWeight: 'bold',
+      fontWeight: "bold",
     },
     input: {
+      minHeight: 48,
       ...TYPOGRAPHY.body,
-      backgroundColor: theme.backgroundSecondary,
+      backgroundColor: theme.white,
       borderWidth: 1,
       borderColor: theme.border,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       padding: SPACING.md,
       color: theme.text,
     },
     dropdown: {
+      minHeight: 48,
       ...TYPOGRAPHY.body,
-      backgroundColor: theme.backgroundSecondary,
+      backgroundColor: theme.white,
       borderWidth: 1,
       borderColor: theme.border,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       padding: SPACING.md,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
     },
     dropdownText: {
       ...TYPOGRAPHY.body,
       color: theme.text,
     },
+    periodHint: {
+      ...TYPOGRAPHY.caption,
+      color: theme.textSecondary,
+      marginTop: SPACING.xs,
+    },
     textArea: {
       height: 120,
-      textAlignVertical: 'top',
+      textAlignVertical: "top",
     },
     scoreCategory: {
       marginBottom: SPACING.md,
     },
     scoreCategoryTitle: {
       ...TYPOGRAPHY.body,
-      color: theme.primaryBlue,
-      fontWeight: '700',
+      color: theme.textMain,
+      fontWeight: "700",
       marginBottom: SPACING.sm,
     },
     scoreItem: {
       backgroundColor: theme.backgroundSecondary,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       borderWidth: 1,
       borderColor: theme.border,
       padding: SPACING.md,
@@ -766,7 +754,7 @@ const styles = theme =>
     scoreItemLabel: {
       ...TYPOGRAPHY.body,
       color: theme.text,
-      fontWeight: '600',
+      fontWeight: "600",
       marginBottom: 4,
     },
     scoreItemDesc: {
@@ -775,17 +763,17 @@ const styles = theme =>
       marginBottom: SPACING.sm,
     },
     scoreOptions: {
-      flexDirection: 'row',
+      flexDirection: "row",
       gap: SPACING.sm,
     },
     scoreOption: {
       flex: 1,
       paddingVertical: SPACING.sm,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       borderWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.backgroundCard,
-      alignItems: 'center',
+      alignItems: "center",
     },
     scoreOptionSelected: {
       backgroundColor: theme.primaryBlue,
@@ -794,23 +782,23 @@ const styles = theme =>
     scoreOptionText: {
       ...TYPOGRAPHY.body,
       color: theme.text,
-      fontWeight: '600',
+      fontWeight: "600",
     },
     scoreOptionTextSelected: {
-      color: theme.white,
+      color: theme.onPrimary,
     },
     recommendationRow: {
-      flexDirection: 'row',
+      flexDirection: "row",
       gap: SPACING.sm,
     },
     recommendationOption: {
       flex: 1,
       paddingVertical: SPACING.md,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       borderWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.backgroundSecondary,
-      alignItems: 'center',
+      alignItems: "center",
     },
     recommendationOptionSelected: {
       backgroundColor: theme.primaryBlue,
@@ -819,23 +807,23 @@ const styles = theme =>
     recommendationOptionText: {
       ...TYPOGRAPHY.caption,
       color: theme.text,
-      fontWeight: '600',
-      textAlign: 'center',
+      fontWeight: "600",
+      textAlign: "center",
     },
     recommendationOptionTextSelected: {
-      color: theme.white,
+      color: theme.onPrimary,
     },
     modalActions: {
-      flexDirection: 'row',
+      flexDirection: "row",
       gap: SPACING.md,
       marginTop: SPACING.lg,
     },
     modalButton: {
       flex: 1,
       paddingVertical: SPACING.md,
-      borderRadius: 8,
-      alignItems: 'center',
-      justifyContent: 'center',
+      borderRadius: RADIUS.md,
+      alignItems: "center",
+      justifyContent: "center",
     },
     cancelButton: {
       backgroundColor: theme.backgroundSecondary,
@@ -845,18 +833,20 @@ const styles = theme =>
     cancelButtonText: {
       ...TYPOGRAPHY.body,
       color: theme.text,
-      fontWeight: '600',
+      fontWeight: "600",
     },
     submitButton: {
       backgroundColor: theme.primaryBlue,
+      minHeight: 52,
+      justifyContent: "center",
+      paddingHorizontal: SPACING.md,
     },
     submitButtonDisabled: {
       opacity: 0.6,
     },
     submitButtonText: {
-      ...TYPOGRAPHY.body,
-      color: theme.white,
-      fontWeight: '600',
+      ...TYPOGRAPHY.headline,
+      color: theme.onPrimary,
     },
   });
 

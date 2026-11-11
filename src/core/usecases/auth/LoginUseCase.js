@@ -1,5 +1,5 @@
-import {AppError} from '../../../infrastructure/error/AppError';
-import {Logger} from '../../../infrastructure/logger/Logger';
+import {AppError} from "../../../infrastructure/error/AppError";
+import {Logger} from "../../../infrastructure/logger/Logger";
 
 export class LoginUseCase {
   constructor(authRepository) {
@@ -8,7 +8,7 @@ export class LoginUseCase {
 
   async execute(email, password, rememberMe = false) {
     try {
-      Logger.info('🔐 LoginUseCase.execute:', email);
+      Logger.info("🔐 LoginUseCase.execute:", email);
 
       if (!email || !password) {
         throw new AppError("Email and password are required", 400);
@@ -23,7 +23,7 @@ export class LoginUseCase {
 
       return auth;
     } catch (error) {
-      Logger.error('❌ LoginUseCase error:', error);
+      Logger.error("❌ LoginUseCase error:", error);
 
       if (error instanceof AppError) {
         throw error;

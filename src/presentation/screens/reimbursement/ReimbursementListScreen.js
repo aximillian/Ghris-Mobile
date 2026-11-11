@@ -1,27 +1,28 @@
-import React, {useState, useCallback, useMemo} from 'react';
+import React, {useState, useCallback, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   FlatList,
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
-} from 'react-native';
-import {useFocusEffect, useNavigation} from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {diContainer} from '../../../di/container';
-import {Logger} from '../../../infrastructure/logger/Logger';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
+} from "react-native";
+import Screen from "../../components/common/Screen";
+import {useFocusEffect, useNavigation} from "@react-navigation/native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {diContainer} from "../../../di/container";
+import {Logger} from "../../../infrastructure/logger/Logger";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, SHADOWS, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
 import {
   getStatusBadgeConfig,
   getStatusBadgeStyles,
-} from '../../../shared/utils/StatusBadgeHelper';
+} from "../../../shared/utils/StatusBadgeHelper";
 
+import {surface} from "../../theme/commonStyles";
 const logger = Logger;
 
 export const ReimbursementListScreen = () => {
@@ -36,43 +37,52 @@ export const ReimbursementListScreen = () => {
   const [hasMore, setHasMore] = useState(true);
 
   const getMyReimbursementsUseCase = useMemo(
-    () => diContainer.resolve('GetMyReimbursementsUseCase'),
+    () => diContainer.resolve("GetMyReimbursementsUseCase"),
     [],
   );
 
-  const loadReimbursements = async (page = 1, isRefresh = false) => {
-    try {
-      if (page === 1) {
-        logger.info('ReimbursementListScreen: Loading reimbursements (first page)');
-      } else {
-        logger.info('ReimbursementListScreen: Loading more reimbursements', {page});
+  const loadReimbursements = useCallback(
+    async (page = 1, isRefresh = false) => {
+      try {
+        if (page === 1) {
+          logger.info(
+            "ReimbursementListScreen: Loading reimbursements (first page)",
+          );
+        } else {
+          logger.info("ReimbursementListScreen: Loading more reimbursements", {
+            page,
+          });
+        }
+
+        const result = await getMyReimbursementsUseCase.execute(page, 10);
+
+        if (isRefresh || page === 1) {
+          setReimbursements(result.data);
+          setCurrentPage(1);
+        } else {
+          setReimbursements(prev => [...prev, ...result.data]);
+        }
+
+        setHasMore(result.data.length >= 10);
+
+        logger.info("ReimbursementListScreen: Reimbursements loaded", {
+          page,
+          count: result.data.length,
+          hasMore: result.data.length >= 10,
+        });
+      } catch (error) {
+        logger.error(
+          "ReimbursementListScreen: Error loading reimbursements",
+          error,
+        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+        setIsLoadingMore(false);
       }
-
-      const result = await getMyReimbursementsUseCase.execute(page, 10);
-
-      if (isRefresh || page === 1) {
-        setReimbursements(result.data);
-        setCurrentPage(1);
-      } else {
-        setReimbursements(prev => [...prev, ...result.data]);
-      }
-
-      // Check if there's more data
-      setHasMore(result.data.length >= 10);
-
-      logger.info('ReimbursementListScreen: Reimbursements loaded', {
-        page,
-        count: result.data.length,
-        hasMore: result.data.length >= 10,
-      });
-    } catch (error) {
-      logger.error('ReimbursementListScreen: Error loading reimbursements', error);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-      setIsLoadingMore(false);
-    }
-  };
+    },
+    [getMyReimbursementsUseCase],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -80,7 +90,7 @@ export const ReimbursementListScreen = () => {
       setCurrentPage(1);
       setHasMore(true);
       loadReimbursements(1, false);
-    }, []),
+    }, [loadReimbursements]),
   );
 
   const handleRefresh = () => {
@@ -100,21 +110,21 @@ export const ReimbursementListScreen = () => {
   };
 
   const handleCreateNew = () => {
-    navigation.navigate('NewReimbursement');
+    navigation.navigate("NewReimbursement");
   };
 
   const formatCurrency = amount => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
       minimumFractionDigits: 0,
     }).format(amount);
   };
 
   const formatDate = dateString => {
     const date = new Date(dateString);
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
     const year = date.getFullYear();
     return `${day}/${month}/${year}`;
   };
@@ -131,16 +141,17 @@ export const ReimbursementListScreen = () => {
   };
 
   const handleItemPress = item => {
-    navigation.navigate('ReimbursementDetail', {
-      reimbursementId: item.id || '',
+    navigation.navigate("ReimbursementDetail", {
+      reimbursementId: item.id || "",
     });
   };
 
   const renderReimbursementItem = ({item}) => {
     const totalAmount = getTotalAmount(item);
     const statusConfig = getStatusBadgeConfig(
-      item.approvalStatus || '',
+      item.approvalStatus || "",
       s,
+      item.rejectionLevel,
     );
 
     return (
@@ -175,11 +186,11 @@ export const ReimbursementListScreen = () => {
           <View style={s.detailRow}>
             <Icon name="receipt" size={16} color={theme.primaryBlue} />
             <Text style={s.detailText}>
-              {item.details.length} item{item.details.length > 1 ? 's' : ''}
+              {item.details.length} item{item.details.length > 1 ? "s" : ""}
               {item.reimbursementFiles &&
                 item.reimbursementFiles.length > 0 &&
                 ` • ${item.reimbursementFiles.length} attachment${
-                  item.reimbursementFiles.length > 1 ? 's' : ''
+                  item.reimbursementFiles.length > 1 ? "s" : ""
                 }`}
             </Text>
           </View>
@@ -189,7 +200,9 @@ export const ReimbursementListScreen = () => {
   };
 
   const renderFooter = () => {
-    if (!isLoadingMore) return null;
+    if (!isLoadingMore) {
+      return null;
+    }
     return (
       <View style={s.footerLoader}>
         <ActivityIndicator size="small" color={theme.primaryBlue} />
@@ -199,10 +212,12 @@ export const ReimbursementListScreen = () => {
   };
 
   const renderEmpty = () => {
-    if (isLoading) return null;
+    if (isLoading) {
+      return null;
+    }
     return (
       <View style={s.emptyContainer}>
-        <Icon name="receipt" size={64} color={theme.textMuted} />
+        <Icon name="receipt" size={48} color={theme.borderStrong} />
         <Text style={s.emptyText}>No reimbursements found</Text>
         <Text style={s.emptySubText}>
           Create your first reimbursement request
@@ -213,9 +228,9 @@ export const ReimbursementListScreen = () => {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={s.container}>
+      <Screen style={s.container}>
         <StatusBar
-          barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+          barStyle={theme.isDark ? "light-content" : "dark-content"}
           backgroundColor={theme.white}
         />
 
@@ -227,23 +242,21 @@ export const ReimbursementListScreen = () => {
             <Icon name="arrow-left" size={24} color={theme.textMain} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>Reimbursement</Text>
-          <View style={{width: 40}} />
+          <View style={s.headerSpacer} />
         </View>
 
         <View style={s.centerContainer}>
           <ActivityIndicator size="large" color={theme.primaryBlue} />
-          <Text style={s.loadingText}>
-            Loading reimbursements...
-          </Text>
+          <Text style={s.loadingText}>Loading reimbursements...</Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar
-        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        barStyle={theme.isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.white}
       />
 
@@ -255,13 +268,13 @@ export const ReimbursementListScreen = () => {
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Reimbursement</Text>
-        <View style={{width: 40}} />
+        <View style={s.headerSpacer} />
       </View>
 
       <FlatList
         data={reimbursements}
         renderItem={renderReimbursementItem}
-        keyExtractor={(item, index) => item.id || `reimburse-${index}`}
+        keyExtractor={item => String(item.id || item.createdAt)}
         contentContainerStyle={s.listContent}
         refreshControl={
           <RefreshControl
@@ -280,7 +293,7 @@ export const ReimbursementListScreen = () => {
       <TouchableOpacity style={s.fab} onPress={handleCreateNew}>
         <Icon name="plus" size={24} color={theme.iconOnPrimary} />
       </TouchableOpacity>
-    </SafeAreaView>
+    </Screen>
   );
 };
 
@@ -291,33 +304,24 @@ const styles = theme =>
       backgroundColor: theme.background,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: SPACING.md,
-      paddingVertical: SPACING.md,
-      backgroundColor: theme.white,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
+      ...surface.header(theme),
     },
     backButton: {
-      width: 40,
-      height: 40,
-      justifyContent: 'center',
-      alignItems: 'center',
+      ...surface.iconButton(),
+    },
+    headerSpacer: {
+      width: 44,
     },
     headerTitle: {
-      ...TYPOGRAPHY.h3,
-      color: theme.textMain,
-      fontWeight: '600',
+      ...surface.headerTitle(theme),
     },
     content: {
       flex: 1,
     },
     centerContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
     },
     loadingText: {
       ...TYPOGRAPHY.body,
@@ -325,71 +329,70 @@ const styles = theme =>
       marginTop: SPACING.md,
     },
     listContent: {
+      ...surface.content(),
       paddingHorizontal: SPACING.md,
       paddingTop: SPACING.md,
       paddingBottom: 80,
     },
     reimbursementCard: {
       backgroundColor: theme.white,
-      borderRadius: 12,
+      borderRadius: RADIUS.lg,
       padding: SPACING.md,
       marginBottom: SPACING.md,
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 1},
-      shadowOpacity: 0.1,
-      shadowRadius: 2,
+      borderWidth: 1,
+      borderColor: theme.separator,
+      ...SHADOWS.sm,
     },
     reimbursementHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: SPACING.sm,
     },
     reimbursementAmount: {
       ...TYPOGRAPHY.h3,
       color: theme.textMain,
-      fontWeight: '600',
+      fontWeight: "600",
     },
     statusBadge: {
       paddingHorizontal: SPACING.sm,
       paddingVertical: 4,
-      borderRadius: 12,
+      borderRadius: RADIUS.full,
     },
     ...getStatusBadgeStyles(theme),
     statusText: {
       ...TYPOGRAPHY.caption,
-      color: theme.white,
-      fontWeight: '600',
+      color: theme.iconOnPrimary,
+      fontWeight: "600",
     },
     reimbursementContent: {
       gap: SPACING.xs,
     },
     dateRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       gap: SPACING.xs,
       marginBottom: SPACING.xs,
     },
     dateText: {
       ...TYPOGRAPHY.body,
       color: theme.textSecondary,
-      fontSize: 13,
+      fontSize: TYPOGRAPHY.footnote.fontSize,
     },
     detailRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       gap: SPACING.xs,
     },
     detailText: {
       ...TYPOGRAPHY.body,
       color: theme.textMain,
-      fontSize: 13,
+      fontSize: TYPOGRAPHY.footnote.fontSize,
       flex: 1,
     },
     emptyContainer: {
-      alignItems: 'center',
-      justifyContent: 'center',
+      alignItems: "center",
+      justifyContent: "center",
       paddingVertical: SPACING.xl * 3,
     },
     emptyText: {
@@ -404,7 +407,7 @@ const styles = theme =>
     },
     footerLoader: {
       paddingVertical: SPACING.md,
-      alignItems: 'center',
+      alignItems: "center",
     },
     footerText: {
       marginTop: SPACING.xs,
@@ -412,20 +415,16 @@ const styles = theme =>
       color: theme.textSecondary,
     },
     fab: {
-      position: 'absolute',
+      position: "absolute",
       right: SPACING.lg,
       bottom: SPACING.lg,
       width: 56,
       height: 56,
-      borderRadius: 28,
+      borderRadius: RADIUS.full,
       backgroundColor: theme.primaryBlue,
-      justifyContent: 'center',
-      alignItems: 'center',
-      elevation: 4,
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.25,
-      shadowRadius: 4,
+      justifyContent: "center",
+      alignItems: "center",
+      ...SHADOWS.md,
     },
   });
 

@@ -5,15 +5,15 @@ export class ChangePasswordUseCase {
 
   async execute(oldPassword, newPassword) {
     if (!oldPassword || !newPassword) {
-      throw new Error('Old password and new password are required');
+      throw new Error("Old password and new password are required");
     }
 
     if (oldPassword === newPassword) {
-      throw new Error('New password must be different from old password');
+      throw new Error("New password must be different from old password");
     }
 
-    if (newPassword.length < 6) {
-      throw new Error('New password must be at least 6 characters');
+    if (newPassword.length < 8) {
+      throw new Error("New password must be at least 8 characters");
     }
 
     return this.authRepository.changePassword(oldPassword, newPassword);

@@ -1,13 +1,13 @@
-import {Logger} from '../../../infrastructure/logger/Logger';
+import {Logger} from "../../../infrastructure/logger/Logger";
 
 export class VerifyOtpUseCase {
   constructor(authRepository) {
     this.authRepository = authRepository;
-    Logger.info('✅ VerifyOtpUseCase initialized');
+    Logger.info("✅ VerifyOtpUseCase initialized");
   }
 
   async execute(email, otp) {
-    Logger.info('🔢 VerifyOtpUseCase.execute:', email);
+    Logger.info("🔢 VerifyOtpUseCase.execute:", email);
     if (!email || !otp) {
       throw new Error("Email and OTP are required");
     }

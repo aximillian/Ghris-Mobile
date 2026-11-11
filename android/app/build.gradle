@@ -111,7 +111,7 @@ android {
                 def versionName = variant.versionName
                 def formattedDate = new Date().format('yyyy-MM-dd')
 
-                outputFileName = "HRIS-${versionName}-release-${formattedDate}.apk"
+                outputFileName = "GHRIS-${versionName}-release-${formattedDate}.apk"
             }
         }
     }

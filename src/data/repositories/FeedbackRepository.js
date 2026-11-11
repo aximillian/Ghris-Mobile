@@ -1,34 +1,84 @@
-import {AppError} from '../../infrastructure/error/AppError';
-import {Logger} from '../../infrastructure/logger/Logger';
+import {AppError} from "../../infrastructure/error/AppError";
+import {Logger} from "../../infrastructure/logger/Logger";
 
 export class FeedbackRepository {
   constructor(remoteDataSource) {
     this.remoteDataSource = remoteDataSource;
-    Logger.info('📦 FeedbackRepository initialized');
+    Logger.info("📦 FeedbackRepository initialized");
   }
 
   async getTeamMembers() {
     try {
-      Logger.info('📋 FeedbackRepository.getTeamMembers');
+      Logger.info("📋 FeedbackRepository.getTeamMembers");
       const response = await this.remoteDataSource.getTeamMembers();
 
       if (!response.success) {
         throw new AppError(
-          response.message || 'Failed to fetch team members',
+          response.message || "Failed to fetch team members",
           500,
         );
       }
 
       return response.data.data;
     } catch (error) {
-      Logger.error('❌ FeedbackRepository.getTeamMembers error:', error);
+      Logger.error("❌ FeedbackRepository.getTeamMembers error:", error);
 
       if (error instanceof AppError) {
         throw error;
       }
 
       throw new AppError(
-        error?.message || 'Failed to fetch team members',
+        error?.message || "Failed to fetch team members",
+        error?.statusCode || 500,
+      );
+    }
+  }
+
+  // Daftar penilaian yang pernah dikirim Lead ini, hanya baca.
+  async getMyAssessments(page = 1, limit = 10) {
+    try {
+      const response = await this.remoteDataSource.getMyAssessments(
+        page,
+        limit,
+      );
+      if (!response.success) {
+        throw new AppError(
+          response.message || "Failed to fetch assessments",
+          500,
+        );
+      }
+
+      const rows = response.data.data || [];
+      return {
+        data: rows.map(row => ({
+          id: row.AssessmentId,
+          employeeName: row.employee?.UserName,
+          projectName: row.project?.ProjectName,
+          periodStart: row.PeriodStart,
+          periodEnd: row.PeriodEnd,
+          assessmentDate: row.AssessmentDate,
+          scoreTargetSuitability: row.ScoreTargetSuitability,
+          scoreReliability: row.ScoreReliability,
+          scoreDocumentationQuality: row.ScoreDocumentationQuality,
+          scoreResponseSpeed: row.ScoreResponseSpeed,
+          scoreDeadlineAccuracy: row.ScoreDeadlineAccuracy,
+          scoreEmergencyHandling: row.ScoreEmergencyHandling,
+          scoreCommunicationClarity: row.ScoreCommunicationClarity,
+          scoreInitiative: row.ScoreInitiative,
+          scoreAttitudeEthics: row.ScoreAttitudeEthics,
+          recommendation: row.Recommendation,
+          mainStrengths: row.MainStrengths,
+          improvementAreas: row.ImprovementAreas,
+        })),
+        totalPages: response.data.totalPages || 1,
+      };
+    } catch (error) {
+      Logger.error("❌ FeedbackRepository.getMyAssessments error:", error);
+      if (error instanceof AppError) {
+        throw error;
+      }
+      throw new AppError(
+        error?.message || "Failed to fetch assessments",
         error?.statusCode || 500,
       );
     }
@@ -36,12 +86,11 @@ export class FeedbackRepository {
 
   async createAssessment(request) {
     try {
-      Logger.info('📝 FeedbackRepository.createAssessment:', request.userId);
+      Logger.info("📝 FeedbackRepository.createAssessment:", request.userId);
 
       const dto = {
         UserId: request.userId,
         ProjectId: request.projectId,
-        PeriodStart: request.periodStart,
         ScoreTargetSuitability: request.scoreTargetSuitability,
         ScoreReliability: request.scoreReliability,
         ScoreDocumentationQuality: request.scoreDocumentationQuality,
@@ -60,21 +109,21 @@ export class FeedbackRepository {
 
       if (!response.success) {
         throw new AppError(
-          response.message || 'Failed to create assessment',
+          response.message || "Failed to create assessment",
           500,
         );
       }
 
-      Logger.info('✅ Assessment created successfully');
+      Logger.info("✅ Assessment created successfully");
     } catch (error) {
-      Logger.error('❌ FeedbackRepository.createAssessment error:', error);
+      Logger.error("❌ FeedbackRepository.createAssessment error:", error);
 
       if (error instanceof AppError) {
         throw error;
       }
 
       throw new AppError(
-        error?.message || 'Failed to create assessment',
+        error?.message || "Failed to create assessment",
         error?.statusCode || 500,
       );
     }

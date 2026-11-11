@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
   Text,
@@ -7,33 +7,34 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Image,
-} from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import {useNavigation, useFocusEffect} from '@react-navigation/native';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {useThemeMode} from '../../theme/ThemeContext';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {STORAGE_KEYS} from '../../../shared/constants/AppConstants';
-import {API_CONFIG} from '../../../shared/constants/ApiConstants';
-import {diContainer} from '../../../di/container';
-import {useSnackbar} from '../../hooks/useSnackbar';
-import Snackbar from '../../components/common/Snackbar';
-import {Logger} from '../../../infrastructure/logger/Logger';
+} from "react-native";
+import Screen from "../../components/common/Screen";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {useNavigation, useFocusEffect} from "@react-navigation/native";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {STORAGE_KEYS} from "../../../shared/constants/AppConstants";
+import {API_CONFIG} from "../../../shared/constants/ApiConstants";
+import {diContainer} from "../../../di/container";
+import {useSnackbar} from "../../hooks/useSnackbar";
+import Snackbar from "../../components/common/Snackbar";
+import {Logger} from "../../../infrastructure/logger/Logger";
+import {surface} from "../../theme/commonStyles";
+import {roleLabel} from "../../../shared/utils/roleLabel";
 
 const SettingsScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
-  const {mode, setMode, toggleMode} = useThemeMode();
   const navigation = useNavigation();
   const snackbar = useSnackbar();
   const [userData, setUserData] = useState(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const logoutUseCase = useMemo(() => diContainer.get('LogoutUseCase'), []);
+  const logoutUseCase = useMemo(() => diContainer.get("LogoutUseCase"), []);
   const getMyProfileUseCase = useMemo(
-    () => diContainer.get('GetMyProfileUseCase'),
+    () => diContainer.get("GetMyProfileUseCase"),
     [],
   );
 
@@ -55,20 +56,20 @@ const SettingsScreen = () => {
         setUserData(JSON.parse(data));
       }
     } catch (error) {
-      console.error('Failed to load user data:', error);
+      console.error("Failed to load user data:", error);
     }
 
     try {
       const fresh = await getMyProfileUseCase.execute();
       setUserData(fresh);
     } catch (error) {
-      Logger.error('❌ Failed to refresh profile from server:', error);
+      Logger.error("❌ Failed to refresh profile from server:", error);
     }
   };
 
   const getImageUrl = path => {
     if (!path) return null;
-    if (path.startsWith('http')) return path;
+    if (path.startsWith("http")) return path;
     return `${API_CONFIG.baseUrl}${path}`;
   };
 
@@ -77,7 +78,7 @@ const SettingsScreen = () => {
       setIsLoggingOut(true);
       await logoutUseCase.execute();
 
-      snackbar.showSuccess('Logged out successfully');
+      snackbar.showSuccess("Logged out successfully");
 
       // Tunggu sebentar untuk memastikan cleanup selesai
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -85,12 +86,12 @@ const SettingsScreen = () => {
       // Reset navigation ke Login
       navigation.reset({
         index: 0,
-        routes: [{name: 'Login'}],
+        routes: [{name: "Login"}],
       });
     } catch (error) {
       setIsLoggingOut(false);
-      console.error('Logout error:', error);
-      snackbar.showError('Failed to logout. Please try again.');
+      console.error("Logout error:", error);
+      snackbar.showError("Failed to logout. Please try again.");
     }
   };
 
@@ -101,132 +102,119 @@ const SettingsScreen = () => {
       disabled={!onPress}>
       <View style={s.settingLeft}>
         <View style={s.iconContainer}>
-          <Icon name={icon} size={24} color={theme.primaryBlue} />
+          <Icon name={icon} size={20} color={theme.primaryBlue} />
         </View>
         <View style={s.settingContent}>
           <Text style={s.settingTitle}>{title}</Text>
-          {subtitle && (
-            <Text style={s.settingSubtitle}>{subtitle}</Text>
-          )}
+          {subtitle && <Text style={s.settingSubtitle}>{subtitle}</Text>}
         </View>
       </View>
       {rightElement || (
-        <Icon name="chevron-right" size={24} color={theme.textSecondary} />
+        <Icon name="chevron-right" size={22} color={theme.textTertiary} />
       )}
     </TouchableOpacity>
   );
 
   if (isLoggingOut) {
     return (
-      <View style={s.loadingContainer}>
+      <Screen style={s.loadingContainer}>
         <ActivityIndicator size="large" color={theme.primaryBlue} />
         <Text style={s.loadingText}>Logging out...</Text>
-      </View>
+      </Screen>
     );
   }
 
   return (
-    <ScrollView style={s.container}>
-      {/* Profile Section */}
-      <View style={s.profileSection}>
-        {userData?.profilePhoto ? (
-          <Image
-            source={{uri: getImageUrl(userData.profilePhoto)}}
-            style={s.avatarImage}
-          />
-        ) : (
-          <Icon name="account-circle" size={80} color={theme.primaryBlue} />
-        )}
-        <Text style={s.userName}>{userData?.name || 'User'}</Text>
-        <Text style={s.userEmail}>{userData?.email || ''}</Text>
-        <View style={s.roleBadge}>
-          <Icon name="shield-account" size={16} color={theme.iconOnPrimary} />
-          <Text style={s.roleText}>
-            {userData?.roleName || 'Lead'}
-          </Text>
-        </View>
-        {userData?.jobTitle && (
-          <Text style={s.userMeta}>{userData.jobTitle}</Text>
-        )}
-        {userData?.client?.name && (
-          <Text style={s.userMeta}>{userData.client.name}</Text>
-        )}
-      </View>
-
-      {/* Account Settings */}
-      <View style={s.section}>
-        <Text style={s.sectionTitle}>Account</Text>
-        <View style={s.settingGroup}>
-          {userData?.roleName === 'Tenaga Kerja' && (
-            <SettingItem
-              icon="file-document-outline"
-              title="My Documents"
-              subtitle="View your active documents"
-              onPress={() => navigation.navigate('MyDocuments')}
+    <Screen style={s.container}>
+      <ScrollView style={s.container} contentContainerStyle={s.scrollContent}>
+        {/* Profile Section */}
+        <View style={s.profileSection}>
+          {userData?.profilePhoto ? (
+            <Image
+              source={{uri: getImageUrl(userData.profilePhoto)}}
+              style={s.avatarImage}
             />
+          ) : (
+            <View style={s.avatarPlaceholder}>
+              <Icon name="account" size={44} color={theme.primaryHover} />
+            </View>
           )}
-
-          <SettingItem
-            icon="account-edit"
-            title="Edit Profile"
-            subtitle="Update your personal information"
-            onPress={() => navigation.navigate('EditProfile')}
-          />
-
-          <SettingItem
-            icon="lock-reset"
-            title="Change Password"
-            subtitle="Update your security credentials"
-            onPress={() => navigation.navigate('ChangePassword')}
-          />
+          <Text style={s.userName}>{userData?.name || "User"}</Text>
+          <Text style={s.userEmail}>{userData?.email || ""}</Text>
+          <View style={s.roleBadge}>
+            <Icon name="shield-account" size={14} color={theme.primaryHover} />
+            <Text style={s.roleText}>
+              {roleLabel(userData?.roleName) || "Lead"}
+            </Text>
+          </View>
+          {userData?.jobTitle && (
+            <Text style={s.userMeta}>{userData.jobTitle}</Text>
+          )}
+          {userData?.client?.name && (
+            <Text style={s.userMeta}>{userData.client.name}</Text>
+          )}
         </View>
-      </View>
 
-      {/* Preferences */}
-      {/* <View style={s.section}>
-         <Text style={s.sectionTitle}>Preferences</Text>
-         <View style={s.settingGroup}>
-           <SettingItem
-             icon="theme-light-dark"
-             title="Dark Mode"
-             subtitle="Toggle dark theme"
-             rightElement={
-               <Switch
-                 value={mode === 'dark'}
-                 onValueChange={toggleMode}
-                 trackColor={{false: theme.border, true: theme.primaryBlue}}
-                 thumbColor={theme.iconOnPrimary}
-               />
-             }
-           />
-         </View>
-        </View> */}
+        {/* Account Settings */}
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>Account</Text>
+          <View style={s.settingGroup}>
+            {userData?.roleName === "Tenaga Kerja" && (
+              <SettingItem
+                icon="file-document-outline"
+                title="My Documents"
+                subtitle="View your active documents"
+                onPress={() => navigation.navigate("MyDocuments")}
+              />
+            )}
 
-      {/* About */}
-      <View style={s.section}>
-        <Text style={s.sectionTitle}>About</Text>
-        <View style={s.settingGroup}>
-          <SettingItem
-            icon="information"
-            title="About App"
-            subtitle="Version 1.0.0"
-            onPress={() => console.log('About')}
-          />
+            <SettingItem
+              icon="account-edit"
+              title="Edit Profile"
+              subtitle="Update your personal information"
+              onPress={() => navigation.navigate("EditProfile")}
+            />
+
+            <SettingItem
+              icon="draw"
+              title="Signature"
+              subtitle="Used on your timesheet"
+              onPress={() => navigation.navigate("Signature")}
+            />
+
+            <SettingItem
+              icon="lock-reset"
+              title="Change Password"
+              subtitle="Update your security credentials"
+              onPress={() => navigation.navigate("ChangePassword")}
+            />
+          </View>
         </View>
-      </View>
 
-      {/* Logout */}
-      <View style={s.section}>
-        <TouchableOpacity
-          style={s.logoutButton}
-          onPress={handleLogout}>
-          <Icon name="logout" size={24} color={theme.error} />
-          <Text style={s.logoutText}>Logout</Text>
-        </TouchableOpacity>
-      </View>
+        {/* About */}
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>About</Text>
+          <View style={s.settingGroup}>
+            <SettingItem
+              icon="information"
+              title="About App"
+              subtitle="Version 1.0.0"
+              onPress={() => console.log("About")}
+            />
+          </View>
+        </View>
 
-      <Snackbar {...snackbar} />
-    </ScrollView>
+        {/* Logout */}
+        <View style={s.section}>
+          <TouchableOpacity style={s.logoutButton} onPress={handleLogout}>
+            <Icon name="logout" size={20} color={theme.error} />
+            <Text style={s.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        </View>
+
+        <Snackbar {...snackbar} />
+      </ScrollView>
+    </Screen>
   );
 };
 
@@ -238,8 +226,8 @@ const styles = theme =>
     },
     loadingContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
       backgroundColor: theme.background,
     },
     loadingText: {
@@ -247,108 +235,130 @@ const styles = theme =>
       color: theme.textSecondary,
       marginTop: SPACING.md,
     },
+    // Gaya "inset grouped" iOS: grup kartu membulat dengan gutter.
+    scrollContent: {
+      ...surface.content(),
+      paddingHorizontal: SPACING.md,
+      paddingTop: SPACING.lg,
+      paddingBottom: SPACING.xl,
+    },
     profileSection: {
-      backgroundColor: theme.white,
-      alignItems: 'center',
-      padding: SPACING.xl,
-      marginBottom: SPACING.md,
+      ...surface.card(theme),
+      alignItems: "center",
+      paddingVertical: SPACING.lg,
+      paddingHorizontal: SPACING.md,
+      marginBottom: SPACING.lg,
     },
     userName: {
-      ...TYPOGRAPHY.h2,
-      color: theme.text,
-      fontWeight: '700',
-      marginTop: SPACING.md,
+      ...TYPOGRAPHY.title3,
+      color: theme.textMain,
+      marginTop: SPACING.smd,
+      textAlign: "center",
     },
     userEmail: {
-      ...TYPOGRAPHY.body,
+      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: SPACING.xs,
+      marginTop: 2,
     },
     userMeta: {
-      ...TYPOGRAPHY.caption,
+      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
       marginTop: SPACING.xs,
     },
     avatarImage: {
       width: 80,
       height: 80,
-      borderRadius: 40,
+      borderRadius: RADIUS.full,
     },
+    avatarPlaceholder: {
+      width: 80,
+      height: 80,
+      borderRadius: RADIUS.full,
+      backgroundColor: theme.primaryBlueLight,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    // Badge tonal (D5), bukan blok biru solid.
     roleBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       gap: SPACING.xs,
-      backgroundColor: theme.primaryBlue,
-      paddingHorizontal: SPACING.md,
+      backgroundColor: theme.primaryBlueLight,
+      paddingHorizontal: SPACING.smd,
       paddingVertical: SPACING.xs,
-      borderRadius: 20,
-      marginTop: SPACING.md,
+      borderRadius: RADIUS.full,
+      marginTop: SPACING.smd,
     },
     roleText: {
       ...TYPOGRAPHY.caption,
-      color: theme.white,
-      fontWeight: '600',
+      color: theme.primaryHover,
+      fontWeight: "600",
     },
     section: {
-      marginBottom: SPACING.md,
+      marginBottom: SPACING.lg,
     },
     sectionTitle: {
-      ...TYPOGRAPHY.body,
+      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      fontWeight: '600',
-      paddingHorizontal: SPACING.md,
-      paddingVertical: SPACING.sm,
+      fontWeight: "600",
+      paddingHorizontal: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     settingGroup: {
-      backgroundColor: theme.white,
+      ...surface.card(theme),
+      overflow: "hidden",
     },
     settingItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: SPACING.md,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      minHeight: 60,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.smd,
       borderBottomWidth: 1,
-      borderBottomColor: theme.border,
+      borderBottomColor: theme.separator,
     },
     settingLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       flex: 1,
-      gap: SPACING.md,
+      gap: SPACING.smd,
     },
     iconContainer: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: theme.lightBlue,
-      justifyContent: 'center',
-      alignItems: 'center',
+      width: 36,
+      height: 36,
+      borderRadius: RADIUS.md,
+      backgroundColor: theme.primaryBlueLight,
+      justifyContent: "center",
+      alignItems: "center",
     },
     settingContent: {
       flex: 1,
     },
     settingTitle: {
       ...TYPOGRAPHY.body,
-      color: theme.text,
-      fontWeight: '500',
+      color: theme.textMain,
+      fontWeight: "500",
     },
     settingSubtitle: {
-      ...TYPOGRAPHY.caption,
+      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: SPACING.xs,
+      marginTop: 2,
     },
+    // Logout di luar dialog = tombol destruktif tonal (B §8).
     logoutButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.white,
-      padding: SPACING.md,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 52,
+      backgroundColor: theme.errorLight,
+      borderRadius: RADIUS.lg,
       gap: SPACING.sm,
     },
     logoutText: {
-      ...TYPOGRAPHY.body,
+      ...TYPOGRAPHY.headline,
+      fontSize: TYPOGRAPHY.fontSize.md,
       color: theme.error,
-      fontWeight: '600',
     },
   });
 

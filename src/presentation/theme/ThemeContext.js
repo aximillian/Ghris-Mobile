@@ -1,48 +1,17 @@
-import React, {createContext, useContext, useState, useEffect} from 'react';
-import {Appearance} from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import {STORAGE_KEYS} from '../../shared/constants/AppConstants';
+import React, {createContext, useContext} from "react";
 
 const ThemeContext = createContext({
-  mode: 'light',
-  setMode: () => {},
-  toggleMode: () => {},
+  mode: "light",
 });
 
-export const ThemeProvider = ({children}) => {
-  const [mode, setMode] = useState('light');
-
-  useEffect(() => {
-    const hydrateTheme = async () => {
-      try {
-        const savedMode = await AsyncStorage.getItem(STORAGE_KEYS.THEME_MODE);
-        if (savedMode === 'light' || savedMode === 'dark') {
-          setMode(savedMode);
-          return;
-        }
-
-        const colorScheme = Appearance.getColorScheme();
-        setMode(colorScheme === 'dark' ? 'dark' : 'light');
-      } catch {
-        setMode('light');
-      }
-    };
-
-    hydrateTheme();
-  }, []);
-
-  const setThemeMode = newMode => {
-    setMode(newMode);
-    AsyncStorage.setItem(STORAGE_KEYS.THEME_MODE, newMode).catch(() => {});
-  };
-
-  const toggleMode = () => setThemeMode(mode === 'light' ? 'dark' : 'light');
-
-  return (
-    <ThemeContext.Provider value={{mode, setMode: setThemeMode, toggleMode}}>
-      {children}
-    </ThemeContext.Provider>
-  );
-};
+// GHRIS mobile pakai tema terang (putih-biru) secara permanen — tidak
+// mengikuti Appearance sistem dan tidak ada lagi toggle dark mode. Provider
+// tetap dipertahankan (bukan dihapus total) supaya useAppTheme()/useThemeMode()
+// yang sudah dipakai di banyak screen tidak perlu di-refactor satu-satu.
+export const ThemeProvider = ({children}) => (
+  <ThemeContext.Provider value={{mode: "light"}}>
+    {children}
+  </ThemeContext.Provider>
+);
 
 export const useThemeMode = () => useContext(ThemeContext);

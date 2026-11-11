@@ -1,104 +1,147 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
   Image,
-  Modal,
-  PermissionsAndroid,
-  Platform,
-} from 'react-native';
-import {useNavigation} from '@react-navigation/native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
-import {diContainer} from '../../../di/container';
-import {Logger} from '../../../infrastructure/logger/Logger';
-import {useAppTheme} from '../../theme/useAppTheme';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import Snackbar from '../../components/common/Snackbar';
-import {useSnackbar} from '../../hooks/useSnackbar';
+} from "react-native";
+import AppModal from "../../components/common/AppModal";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import Screen from "../../components/common/Screen";
+import {useNavigation, useRoute} from "@react-navigation/native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import {launchCamera, launchImageLibrary} from "react-native-image-picker";
+import {diContainer} from "../../../di/container";
+import {Logger} from "../../../infrastructure/logger/Logger";
+import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {API_CONFIG} from "../../../shared/constants/ApiConstants";
+import Snackbar from "../../components/common/Snackbar";
+import {useSnackbar} from "../../hooks/useSnackbar";
+import {usePhotoStamp} from "../../hooks/usePhotoStamp";
+import {useDialog} from "../../hooks/useDialog";
+import {useCameraPermission} from "../../hooks/useCameraPermission";
 
+import {surface} from "../../theme/commonStyles";
 const logger = Logger;
+
+// Format number with thousand separators (dots) - dipakai juga untuk prefill edit mode.
+function formatAmount(text) {
+  const cleanText = String(text).replace(/\D/g, "");
+  if (!cleanText) {
+    return "";
+  }
+  return cleanText.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+// Path existing dari backend relatif (mis. "/reimbursement/xxx.jpg") — sudah
+// public/tanpa auth (lihat generateAttendanceReport dkk. di app.js).
+function getExistingImageUrl(path) {
+  if (!path) {
+    return null;
+  }
+  return path.startsWith("http") ? path : `${API_CONFIG.baseUrl}${path}`;
+}
 
 export const ReimbursementFormScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
   const navigation = useNavigation();
+  const route = useRoute();
   const snackbar = useSnackbar();
+  const {dialogProps, show} = useDialog();
+  const ensureCamera = useCameraPermission(show);
+  const stampPhoto = usePhotoStamp();
+
+  // Kalau dibuka dari tombol Edit di ReimbursementDetailScreen, param ini
+  // berisi reimbursement (hasil mapReimbursement) yang sedang diedit.
+  const editingReimbursement = route.params?.reimbursement;
+  const isEditMode = !!editingReimbursement;
+
   const [types, setTypes] = useState([]);
-  const [details, setDetails] = useState([
-    {id: '1', typeId: '', typeName: '', amount: '', note: ''},
-  ]);
-  const [files, setFiles] = useState([]);
+  const [details, setDetails] = useState(
+    isEditMode
+      ? editingReimbursement.details.map((detail, index) => ({
+          id: String(index + 1),
+          typeId: detail.reimbursesTypeId,
+          typeName: detail.reimbursesTypeName || "",
+          amount: formatAmount(String(detail.reimbursesAmount)),
+          note: detail.reimbursesNote || "",
+          existingPath: detail.reimbursesPath || null,
+          photo: null,
+        }))
+      : [
+          {
+            id: "1",
+            typeId: "",
+            typeName: "",
+            amount: "",
+            note: "",
+            photo: null,
+          },
+        ],
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showTypeModal, setShowTypeModal] = useState(false);
-  const [selectedDetailId, setSelectedDetailId] = useState('');
+  const [selectedDetailId, setSelectedDetailId] = useState("");
 
   const getReimbursementTypesUseCase = useMemo(
-    () => diContainer.resolve('GetReimbursementTypesUseCase'),
+    () => diContainer.resolve("GetReimbursementTypesUseCase"),
     [],
   );
   const createReimbursementUseCase = useMemo(
-    () => diContainer.resolve('CreateReimbursementUseCase'),
+    () => diContainer.resolve("CreateReimbursementUseCase"),
+    [],
+  );
+  const updateReimbursementUseCase = useMemo(
+    () => diContainer.resolve("UpdateReimbursementUseCase"),
     [],
   );
 
-  useEffect(() => {
-    loadTypes();
-  }, []);
-
-  const loadTypes = async () => {
+  const loadTypes = useCallback(async () => {
     try {
-      logger.info('ReimbursementFormScreen: Loading reimbursement types');
+      logger.info("ReimbursementFormScreen: Loading reimbursement types");
       const result = await getReimbursementTypesUseCase.execute(true);
       setTypes(result);
-      logger.info('ReimbursementFormScreen: Types loaded', result);
+      logger.info("ReimbursementFormScreen: Types loaded", result);
     } catch (error) {
-      logger.error('ReimbursementFormScreen: Error loading types', error);
-      snackbar.showError('Failed to load reimbursement types');
+      logger.error("ReimbursementFormScreen: Error loading types", error);
+      snackbar.showError("Failed to load reimbursement types");
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [getReimbursementTypesUseCase, snackbar]);
+
+  useEffect(() => {
+    loadTypes();
+  }, [loadTypes]);
 
   const addDetail = () => {
     const newId = (details.length + 1).toString();
     setDetails([
       ...details,
-      {id: newId, typeId: '', typeName: '', amount: '', note: ''},
+      {id: newId, typeId: "", typeName: "", amount: "", note: "", photo: null},
     ]);
   };
 
   const removeDetail = id => {
     if (details.length === 1) {
-      snackbar.showWarning('At least one detail is required');
+      snackbar.showWarning("At least one detail is required");
       return;
     }
     setDetails(details.filter(detail => detail.id !== id));
   };
 
-  // Format number with thousand separators (dots)
-  const formatAmount = text => {
-    // Remove all non-digit characters
-    const cleanText = text.replace(/\D/g, '');
-
-    if (!cleanText) return '';
-
-    // Add thousand separators (dots)
-    return cleanText.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  };
-
   const updateDetail = (id, field, value) => {
     // Format amount field with thousand separators
-    const formattedValue = field === 'amount' ? formatAmount(value) : value;
+    const formattedValue = field === "amount" ? formatAmount(value) : value;
 
     setDetails(
       details.map(detail =>
@@ -116,173 +159,198 @@ export const ReimbursementFormScreen = () => {
     setDetails(
       details.map(detail =>
         detail.id === selectedDetailId
-          ? {...detail, typeId: type.id || '', typeName: type.name}
+          ? {...detail, typeId: type.id || "", typeName: type.name}
           : detail,
       ),
     );
     setShowTypeModal(false);
   };
 
-  const requestCameraPermission = async () => {
-    if (Platform.OS === 'android') {
-      try {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.CAMERA,
-          {
-            title: 'Camera Permission',
-            message: 'App needs access to your camera to take photos',
-            buttonNeutral: 'Ask Me Later',
-            buttonNegative: 'Cancel',
-            buttonPositive: 'OK',
-          },
-        );
-        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-          snackbar.showWarning(
-            'Camera permission is required. Please enable it in Settings.',
-          );
-          return false;
-        }
-        return true;
-      } catch (err) {
-        logger.error(
-          'ReimbursementFormScreen: Error requesting camera permission',
-          err,
-        );
-        return false;
-      }
-    }
-    return true;
+  // Foto sekarang melekat langsung ke 1 detail spesifik (bukan daftar global
+  // terpisah) — jadi tidak ada lagi tebak-tebakan urutan "foto ke-N ini punya
+  // detail yang mana".
+  // Updater fungsional: foto kamera diset setelah proses stempel (async), jadi
+  // jangan pakai `details` dari closure yang mungkin sudah basi.
+  const setPhotoForDetail = (detailId, asset) => {
+    setDetails(prev =>
+      prev.map(detail =>
+        detail.id === detailId ? {...detail, photo: asset} : detail,
+      ),
+    );
   };
 
-  const handleTakePhoto = async () => {
-    const hasPermission = await requestCameraPermission();
-    if (!hasPermission) return;
+  const handleTakePhotoForDetail = async detailId => {
+    if (!(await ensureCamera("foto nota reimbursement"))) {
+      return;
+    }
 
     launchCamera(
       {
-        mediaType: 'photo',
+        mediaType: "photo",
         quality: 0.8,
-        saveToPhotos: true,
+        saveToPhotos: false,
       },
-      response => {
+      async response => {
         if (response.didCancel) {
-          logger.info('ReimbursementFormScreen: User cancelled camera');
+          logger.info("ReimbursementFormScreen: User cancelled camera");
         } else if (response.errorCode) {
           logger.error(
-            'ReimbursementFormScreen: Camera error',
+            "ReimbursementFormScreen: Camera error",
             response.errorMessage,
           );
-          snackbar.showError('Failed to take photo');
+          snackbar.showError("Failed to take photo");
         } else if (response.assets && response.assets.length > 0) {
-          setFiles([...files, ...response.assets]);
-          logger.info('ReimbursementFormScreen: Photo taken');
+          try {
+            const stamped = await stampPhoto(response.assets[0]);
+            setPhotoForDetail(detailId, stamped);
+            logger.info("ReimbursementFormScreen: Photo taken", {detailId});
+          } catch (error) {
+            logger.error("ReimbursementFormScreen: Photo stamp error", error);
+            snackbar.showError(error.message);
+          }
         }
       },
     );
   };
 
-  const handleChooseFromGallery = () => {
+  const handleChooseFromGalleryForDetail = detailId => {
     launchImageLibrary(
       {
-        mediaType: 'photo',
+        mediaType: "photo",
         quality: 0.8,
-        selectionLimit: 10,
+        selectionLimit: 1,
       },
       response => {
         if (response.didCancel) {
-          logger.info('ReimbursementFormScreen: User cancelled gallery');
+          logger.info("ReimbursementFormScreen: User cancelled gallery");
         } else if (response.errorCode) {
           logger.error(
-            'ReimbursementFormScreen: Gallery error',
+            "ReimbursementFormScreen: Gallery error",
             response.errorMessage,
           );
-          snackbar.showError('Failed to choose photos');
+          snackbar.showError("Failed to choose photo");
         } else if (response.assets && response.assets.length > 0) {
-          setFiles([...files, ...response.assets]);
-          logger.info(
-            'ReimbursementFormScreen: Photos selected',
-            response.assets.length,
-          );
+          setPhotoForDetail(detailId, response.assets[0]);
+          logger.info("ReimbursementFormScreen: Photo selected", {detailId});
         }
       },
     );
   };
 
-  const removeFile = index => {
-    setFiles(files.filter((_, i) => i !== index));
+  const removePhotoForDetail = detailId => {
+    setPhotoForDetail(detailId, null);
   };
 
   const validateForm = () => {
-    logger.info('ReimbursementFormScreen: Validating form', {
+    logger.info("ReimbursementFormScreen: Validating form", {
       detailsCount: details.length,
-      filesCount: files.length,
     });
 
-    for (const detail of details) {
+    for (let i = 0; i < details.length; i++) {
+      const detail = details[i];
+      const label = detail.typeName || `Detail ${i + 1}`;
+
       if (!detail.typeId) {
-        snackbar.showError(
-          `Please select type for detail: ${detail.typeName || 'Not selected'}`,
-        );
+        snackbar.showError(`Please select type for detail: ${label}`);
         return false;
       }
       // Remove dots before validating amount
-      const cleanAmount = detail.amount.replace(/\./g, '');
+      const cleanAmount = detail.amount.replace(/\./g, "");
       if (!cleanAmount || parseFloat(cleanAmount) <= 0) {
-        snackbar.showError('Please enter valid amount for all details');
+        snackbar.showError("Please enter valid amount for all details");
         return false;
       }
       if (!detail.note.trim()) {
-        snackbar.showError('Please enter note for all details');
+        snackbar.showError("Please enter note for all details");
         return false;
       }
-    }
-
-    if (files.length === 0) {
-      snackbar.showError('Please attach at least one receipt');
-      return false;
+      // 1 foto nota = 1 item — melekat langsung ke detail ini, jadi tidak
+      // mungkin salah pasang ke item lain. Item yang sudah punya foto lama
+      // (existingPath, edit mode) tidak wajib foto baru.
+      if (!detail.existingPath && !detail.photo) {
+        snackbar.showError(`Please attach a receipt photo for: ${label}`);
+        return false;
+      }
     }
 
     return true;
   };
 
   const handleSubmit = async () => {
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      return;
+    }
 
     try {
       setIsSubmitting(true);
-      logger.info('ReimbursementFormScreen: Submitting reimbursement');
 
-      const detailsData = details.map(detail => ({
-        reimbursesTypeId: detail.typeId,
-        // Remove dots (thousand separators) before parsing
-        reimbursesAmount: parseFloat(detail.amount.replace(/\./g, '')),
-        reimbursesNote: detail.note,
-      }));
+      if (isEditMode) {
+        logger.info("ReimbursementFormScreen: Updating reimbursement", {
+          id: editingReimbursement.id,
+        });
 
-      const request = {
-        details: detailsData,
-        reimbursementFiles: files,
-      };
+        const detailsData = details.map(detail => ({
+          reimbursesTypeId: detail.typeId,
+          reimbursesAmount: parseFloat(detail.amount.replace(/\./g, "")),
+          reimbursesNote: detail.note,
+          reimbursesPath: detail.existingPath || null,
+        }));
+        // Backend memasangkan file baru secara berurutan HANYA ke detail yang
+        // belum punya existingPath — urutan di sini harus mengikuti urutan
+        // `details` di atas (bukan urutan foto diambil) supaya tetap sinkron.
+        const filesToUpload = details
+          .filter(detail => !detail.existingPath)
+          .map(detail => detail.photo);
 
-      await createReimbursementUseCase.execute(request);
+        await updateReimbursementUseCase.execute({
+          id: editingReimbursement.id,
+          details: detailsData,
+          reimbursementFiles: filesToUpload,
+        });
 
-      snackbar.showSuccess('Reimbursement created successfully');
+        snackbar.showSuccess("Reimbursement updated successfully");
+      } else {
+        logger.info("ReimbursementFormScreen: Submitting reimbursement");
+
+        const detailsData = details.map(detail => ({
+          reimbursesTypeId: detail.typeId,
+          // Remove dots (thousand separators) before parsing
+          reimbursesAmount: parseFloat(detail.amount.replace(/\./g, "")),
+          reimbursesNote: detail.note,
+        }));
+        // Setiap detail sudah wajib punya foto sendiri (divalidasi di
+        // validateForm), jadi urutannya otomatis 1:1 dengan detailsData.
+        const filesToUpload = details.map(detail => detail.photo);
+
+        const request = {
+          details: detailsData,
+          reimbursementFiles: filesToUpload,
+        };
+
+        await createReimbursementUseCase.execute(request);
+
+        snackbar.showSuccess("Reimbursement created successfully");
+      }
+
       setTimeout(() => {
         navigation.goBack();
       }, 1500);
     } catch (error) {
       logger.error(
-        'ReimbursementFormScreen: Error creating reimbursement',
+        "ReimbursementFormScreen: Error submitting reimbursement",
         error,
       );
-      snackbar.showError('Failed to create reimbursement');
+      snackbar.showError(
+        error.message ||
+          `Failed to ${isEditMode ? "update" : "create"} reimbursement`,
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const renderTypeModal = () => (
-    <Modal
+    <AppModal
       visible={showTypeModal}
       transparent
       animationType="slide"
@@ -307,14 +375,14 @@ export const ReimbursementFormScreen = () => {
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 
   if (isLoading) {
     return (
-      <SafeAreaView style={s.container}>
+      <Screen style={s.container}>
         <StatusBar
-          barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+          barStyle={theme.isDark ? "light-content" : "dark-content"}
           backgroundColor={theme.white}
         />
 
@@ -325,22 +393,24 @@ export const ReimbursementFormScreen = () => {
             style={s.backButton}>
             <Icon name="arrow-left" size={24} color={theme.textMain} />
           </TouchableOpacity>
-          <Text style={s.headerTitle}>New Reimbursement</Text>
-          <View style={{width: 40}} />
+          <Text style={s.headerTitle}>
+            {isEditMode ? "Edit Reimbursement" : "New Reimbursement"}
+          </Text>
+          <View style={s.headerSpacer} />
         </View>
 
         <View style={s.centerContainer}>
           <ActivityIndicator size="large" color={theme.primaryBlue} />
           <Text style={s.loadingText}>Loading...</Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={s.container}>
+    <Screen style={s.container}>
       <StatusBar
-        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        barStyle={theme.isDark ? "light-content" : "dark-content"}
         backgroundColor={theme.white}
       />
 
@@ -351,20 +421,18 @@ export const ReimbursementFormScreen = () => {
           style={s.backButton}>
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>New Reimbursement</Text>
-        <View style={{width: 40}} />
+        <Text style={s.headerTitle}>
+          {isEditMode ? "Edit Reimbursement" : "New Reimbursement"}
+        </Text>
+        <View style={s.headerSpacer} />
       </View>
 
       <ScrollView style={s.content}>
         {/* Details Section */}
         <View style={s.section}>
           <View style={s.sectionHeader}>
-            <Text style={s.sectionTitle}>
-              Reimbursement Details
-            </Text>
-            <TouchableOpacity
-              onPress={addDetail}
-              style={s.addButton}>
+            <Text style={s.sectionTitle}>Reimbursement Details</Text>
+            <TouchableOpacity onPress={addDetail} style={s.addButton}>
               <Icon name="plus" size={20} color={theme.primaryBlue} />
               <Text style={s.addButtonText}>Add</Text>
             </TouchableOpacity>
@@ -373,9 +441,7 @@ export const ReimbursementFormScreen = () => {
           {details.map((detail, index) => (
             <View key={detail.id} style={s.detailCard}>
               <View style={s.detailHeader}>
-                <Text style={s.detailNumber}>
-                  Detail {index + 1}
-                </Text>
+                <Text style={s.detailNumber}>Detail {index + 1}</Text>
                 {details.length > 1 && (
                   <TouchableOpacity onPress={() => removeDetail(detail.id)}>
                     <Icon
@@ -396,12 +462,8 @@ export const ReimbursementFormScreen = () => {
                 </Text>
                 <View style={s.typeSelectorContent}>
                   <Text
-                    style={
-                      detail.typeName
-                        ? s.typeText
-                        : s.typePlaceholder
-                    }>
-                    {detail.typeName || 'Select type'}
+                    style={detail.typeName ? s.typeText : s.typePlaceholder}>
+                    {detail.typeName || "Select type"}
                   </Text>
                   <Icon
                     name="chevron-down"
@@ -421,7 +483,7 @@ export const ReimbursementFormScreen = () => {
                   placeholder="Enter amount"
                   placeholderTextColor={theme.textMuted}
                   value={detail.amount}
-                  onChangeText={text => updateDetail(detail.id, 'amount', text)}
+                  onChangeText={text => updateDetail(detail.id, "amount", text)}
                   keyboardType="numeric"
                 />
               </View>
@@ -436,69 +498,76 @@ export const ReimbursementFormScreen = () => {
                   placeholder="Enter note"
                   placeholderTextColor={theme.textMuted}
                   value={detail.note}
-                  onChangeText={text => updateDetail(detail.id, 'note', text)}
+                  onChangeText={text => updateDetail(detail.id, "note", text)}
                   multiline
                   numberOfLines={3}
                   textAlignVertical="top"
                 />
               </View>
+
+              {/* Receipt Photo: melekat langsung ke detail ini, bukan daftar global */}
+              <View style={s.inputGroup}>
+                <Text style={s.label}>
+                  Receipt Photo{" "}
+                  {!detail.existingPath && <Text style={s.required}>*</Text>}
+                </Text>
+
+                {detail.existingPath ? (
+                  <View style={s.imageContainer}>
+                    <Image
+                      source={{uri: getExistingImageUrl(detail.existingPath)}}
+                      style={s.imagePreview}
+                    />
+                    <View style={s.existingPhotoBadge}>
+                      <Text style={s.existingPhotoBadgeText}>Existing</Text>
+                    </View>
+                  </View>
+                ) : detail.photo ? (
+                  <View style={s.imageContainer}>
+                    <Image
+                      source={{uri: detail.photo.uri}}
+                      style={s.imagePreview}
+                    />
+                    <TouchableOpacity
+                      style={s.removeImageButton}
+                      onPress={() => removePhotoForDetail(detail.id)}>
+                      <Icon name="close-circle" size={24} color={theme.error} />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={s.imageActions}>
+                    <TouchableOpacity
+                      style={s.imageButton}
+                      onPress={() => handleTakePhotoForDetail(detail.id)}>
+                      <Icon name="camera" size={24} color={theme.primaryBlue} />
+                      <Text style={s.imageButtonText}>Camera</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={s.imageButton}
+                      onPress={() =>
+                        handleChooseFromGalleryForDetail(detail.id)
+                      }>
+                      <Icon name="image" size={24} color={theme.primaryBlue} />
+                      <Text style={s.imageButtonText}>Gallery</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
             </View>
           ))}
         </View>
 
-        {/* Files Section */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>Receipts *</Text>
-
-          <View style={s.imageActions}>
-            <TouchableOpacity
-              style={s.imageButton}
-              onPress={handleTakePhoto}>
-              <Icon name="camera" size={24} color={theme.primaryBlue} />
-              <Text style={s.imageButtonText}>Camera</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={s.imageButton}
-              onPress={handleChooseFromGallery}>
-              <Icon name="image" size={24} color={theme.primaryBlue} />
-              <Text style={s.imageButtonText}>Gallery</Text>
-            </TouchableOpacity>
-          </View>
-
-          {files.length > 0 && (
-            <View style={s.imagesGrid}>
-              {files.map((file, index) => (
-                <View key={index} style={s.imageContainer}>
-                  <Image
-                    source={{uri: file.uri}}
-                    style={s.imagePreview}
-                  />
-
-                  <TouchableOpacity
-                    style={s.removeImageButton}
-                    onPress={() => removeFile(index)}>
-                    <Icon name="close-circle" size={24} color={theme.error} />
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-
         {/* Submit Button */}
         <TouchableOpacity
-          style={[
-            s.submitButton,
-            isSubmitting && s.submitButtonDisabled,
-          ]}
+          style={[s.submitButton, isSubmitting && s.submitButtonDisabled]}
           onPress={handleSubmit}
           disabled={isSubmitting}>
           {isSubmitting ? (
-            <ActivityIndicator color={theme.white} />
+            <ActivityIndicator color={theme.iconOnPrimary} />
           ) : (
             <Text style={s.submitButtonText}>
-              Submit Reimbursement
+              {isEditMode ? "Update Reimbursement" : "Submit Reimbursement"}
             </Text>
           )}
         </TouchableOpacity>
@@ -507,7 +576,8 @@ export const ReimbursementFormScreen = () => {
       {renderTypeModal()}
 
       <Snackbar {...snackbar} />
-    </SafeAreaView>
+      <ConfirmModal {...dialogProps} />
+    </Screen>
   );
 };
 
@@ -518,30 +588,21 @@ const styles = theme =>
       backgroundColor: theme.background,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: SPACING.md,
-      paddingVertical: SPACING.md,
-      backgroundColor: theme.white,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
+      ...surface.header(theme),
     },
     backButton: {
-      width: 40,
-      height: 40,
-      justifyContent: 'center',
-      alignItems: 'center',
+      ...surface.iconButton(),
+    },
+    headerSpacer: {
+      width: 44,
     },
     headerTitle: {
-      ...TYPOGRAPHY.h3,
-      color: theme.textMain,
-      fontWeight: '600',
+      ...surface.headerTitle(theme),
     },
     centerContainer: {
       flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: "center",
+      alignItems: "center",
     },
     loadingText: {
       ...TYPOGRAPHY.body,
@@ -549,66 +610,65 @@ const styles = theme =>
       marginTop: SPACING.md,
     },
     content: {
+      ...surface.content(),
       flex: 1,
     },
     section: {
       padding: SPACING.md,
     },
     sectionHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: SPACING.md,
     },
     sectionTitle: {
-      ...TYPOGRAPHY.h3,
+      ...TYPOGRAPHY.headline,
       color: theme.textMain,
-      fontWeight: '600',
     },
     addButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       gap: 4,
     },
     addButtonText: {
       ...TYPOGRAPHY.body,
       color: theme.primaryBlue,
-      fontWeight: '500',
+      fontWeight: "500",
     },
     detailCard: {
       backgroundColor: theme.white,
-      borderRadius: 12,
+      borderRadius: RADIUS.lg,
       padding: SPACING.md,
       marginBottom: SPACING.md,
-      elevation: 1,
     },
     detailHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: SPACING.sm,
     },
     detailNumber: {
       ...TYPOGRAPHY.body,
       color: theme.textMain,
-      fontWeight: '600',
+      fontWeight: "600",
     },
     inputGroup: {
       marginBottom: SPACING.md,
     },
     label: {
-      ...TYPOGRAPHY.body,
-      color: theme.textMain,
-      fontWeight: '500',
-      marginBottom: SPACING.xs,
+      ...TYPOGRAPHY.subheadline,
+      color: theme.textBody,
+      marginBottom: SPACING.sm,
     },
     required: {
       color: theme.error,
-      fontWeight: 'bold',
+      fontWeight: "bold",
     },
     input: {
-      backgroundColor: theme.background,
-      borderRadius: 8,
+      minHeight: 48,
+      backgroundColor: theme.white,
+      borderRadius: RADIUS.md,
       paddingHorizontal: SPACING.md,
       paddingVertical: SPACING.sm,
       ...TYPOGRAPHY.body,
@@ -624,11 +684,12 @@ const styles = theme =>
       marginBottom: SPACING.md,
     },
     typeSelectorContent: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      backgroundColor: theme.background,
-      borderRadius: 8,
+      minHeight: 48,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      backgroundColor: theme.white,
+      borderRadius: RADIUS.md,
       paddingHorizontal: SPACING.md,
       paddingVertical: SPACING.sm,
       borderWidth: 1,
@@ -643,18 +704,18 @@ const styles = theme =>
       color: theme.textMuted,
     },
     imageActions: {
-      flexDirection: 'row',
+      flexDirection: "row",
       gap: SPACING.md,
       marginBottom: SPACING.md,
     },
     imageButton: {
       flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
       gap: SPACING.xs,
       backgroundColor: theme.white,
-      borderRadius: 8,
+      borderRadius: RADIUS.md,
       paddingVertical: SPACING.md,
       borderWidth: 1,
       borderColor: theme.primaryBlue,
@@ -662,60 +723,75 @@ const styles = theme =>
     imageButtonText: {
       ...TYPOGRAPHY.body,
       color: theme.primaryBlue,
-      fontWeight: '500',
+      fontWeight: "500",
     },
     imagesGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+      flexDirection: "row",
+      flexWrap: "wrap",
       gap: SPACING.sm,
     },
     imageContainer: {
-      position: 'relative',
+      position: "relative",
       width: 100,
       height: 100,
     },
     imagePreview: {
-      width: '100%',
-      height: '100%',
-      borderRadius: 8,
+      width: "100%",
+      height: "100%",
+      borderRadius: RADIUS.lg,
     },
     removeImageButton: {
-      position: 'absolute',
+      position: "absolute",
       top: -8,
       right: -8,
       backgroundColor: theme.white,
-      borderRadius: 12,
+      borderRadius: RADIUS.full,
+    },
+    existingPhotoBadge: {
+      position: "absolute",
+      bottom: 4,
+      left: 4,
+      backgroundColor: theme.overlay,
+      borderRadius: RADIUS.full,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+    },
+    existingPhotoBadgeText: {
+      fontSize: TYPOGRAPHY.fontSize.xxs,
+      fontWeight: "600",
+      color: theme.iconOnPrimary,
     },
     submitButton: {
       backgroundColor: theme.primaryBlue,
-      borderRadius: 8,
-      paddingVertical: SPACING.md,
+      borderRadius: RADIUS.md,
       margin: SPACING.md,
-      alignItems: 'center',
+      alignItems: "center",
+      minHeight: 52,
+      justifyContent: "center",
+      paddingHorizontal: SPACING.md,
     },
     submitButtonDisabled: {
       opacity: 0.6,
     },
     submitButtonText: {
-      ...TYPOGRAPHY.body,
-      color: theme.white,
-      fontWeight: '600',
+      ...TYPOGRAPHY.headline,
+      color: theme.onPrimary,
     },
     modalOverlay: {
       flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
-      justifyContent: 'flex-end',
+      backgroundColor: theme.overlay,
+      justifyContent: "flex-end",
     },
     modalContent: {
       backgroundColor: theme.white,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      maxHeight: '50%',
+      borderTopLeftRadius: RADIUS.xl,
+      borderTopRightRadius: RADIUS.xl,
+      maxHeight: "50%",
     },
     modalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
       padding: SPACING.md,
       borderBottomWidth: 1,
       borderBottomColor: theme.border,
@@ -723,7 +799,7 @@ const styles = theme =>
     modalTitle: {
       ...TYPOGRAPHY.h3,
       color: theme.textMain,
-      fontWeight: '600',
+      fontWeight: "600",
     },
     modalList: {
       maxHeight: 280,

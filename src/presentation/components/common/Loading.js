@@ -1,16 +1,16 @@
-import React from 'react';
-import {View, ActivityIndicator, Text, StyleSheet} from 'react-native';
-import {SPACING} from '../../theme/spacing';
-import {TYPOGRAPHY} from '../../theme/typography';
-import {useAppTheme} from '../../theme/useAppTheme';
+import React from "react";
+import {View, ActivityIndicator, Text, StyleSheet} from "react-native";
+import {SPACING} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
+import {useAppTheme} from "../../theme/useAppTheme";
 
-const Loading = ({message = 'Loading...', size = 'large', color}) => {
+const Loading = ({message = "Loading...", size = "large", color}) => {
   const theme = useAppTheme();
   return (
     <View style={styles.container}>
-      <ActivityIndicator size={size} color={color || theme.primaryGreen} />
+      <ActivityIndicator size={size} color={color || theme.primaryBlue} />
       {message && (
-        <Text style={[styles.message, {color: theme.textMuted}]}>
+        <Text style={[styles.message, {color: theme.textSecondary}]}>
           {message}
         </Text>
       )}
@@ -21,14 +21,14 @@ const Loading = ({message = 'Loading...', size = 'large', color}) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     padding: SPACING.xl,
   },
   message: {
     marginTop: SPACING.md,
-    fontSize: TYPOGRAPHY.fontSize.md,
-    textAlign: 'center',
+    ...TYPOGRAPHY.footnote,
+    textAlign: "center",
   },
 });
 export default Loading;
