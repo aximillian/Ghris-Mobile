@@ -172,8 +172,8 @@ const ApprovalNotesModal = ({
                   isCancel
                     ? "Why are you cancelling this leave?"
                     : isReject
-                    ? "Explain the reason to the employee"
-                    : "Add a note for the employee"
+                    ? "Tell the Talent why"
+                    : "Add a note for the Talent"
                 }
                 placeholderTextColor={theme.textMuted}
                 value={note}

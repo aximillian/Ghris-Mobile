@@ -8,11 +8,12 @@ export function navigate(name, params) {
   }
 }
 
-export function reset(routeName) {
+// Ganti seluruh tumpukan layar dengan satu layar. params boleh kosong.
+export function reset(routeName, params) {
   if (navigationRef.isReady()) {
     navigationRef.reset({
       index: 0,
-      routes: [{name: routeName}],
+      routes: [{name: routeName, params: params}],
     });
   }
 }

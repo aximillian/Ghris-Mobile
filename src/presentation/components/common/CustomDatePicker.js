@@ -156,11 +156,11 @@ export const CustomDatePicker = ({
       visible={visible}
       animationType="fade"
       onRequestClose={onCancel}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, {backgroundColor: theme.overlay}]}>
         <View
           style={[styles.container, {backgroundColor: theme.backgroundCard}]}>
           <Text style={[styles.title, {color: theme.textMain}]}>
-            {mode === "date" ? "Select Date" : "Select Time"}
+            {mode === "date" ? "Pick a date" : "Pick a time"}
           </Text>
 
           <View style={styles.pickerContainer}>
@@ -383,7 +383,6 @@ export const CustomDatePicker = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(6,6,6,0.40)",
     paddingHorizontal: SPACING.lg,
     justifyContent: "center",
     alignItems: "center",

@@ -15,6 +15,7 @@ import {useAppTheme} from "../../theme/useAppTheme";
 //   primary     — aksi utama (Submit, Save, Login): biru terisi
 //   tonal       — aksi sekunder: latar primary 50, teks primary 600
 //   tertiary    — tanpa latar (Cancel)
+//   dangerTertiary — destruktif ringan tanpa latar, teks merah (Discard draf)
 //   danger      — destruktif dalam konfirmasi: merah terisi
 //   dangerTonal — destruktif di luar dialog: latar merah muda, teks merah
 //   success     — Approve / Activate: hijau 700, teks putih
@@ -34,6 +35,12 @@ const getPalette = (variant, theme) => {
         bg: "transparent",
         pressed: theme.backgroundSecondary,
         fg: theme.primaryBlue,
+      };
+    case "dangerTertiary":
+      return {
+        bg: "transparent",
+        pressed: theme.errorLight,
+        fg: theme.errorColor,
       };
     case "danger":
       return {
@@ -101,7 +108,9 @@ const Button = ({
   const palette = getPalette(v, theme);
   const sz = SIZES[size] || SIZES.medium;
   const isDisabled = disabled || loading;
-  const fg = isDisabled && v !== "tertiary" ? theme.textTertiary : palette.fg;
+  // Tombol teks tanpa latar tetap tanpa latar saat nonaktif.
+  const isTextButton = v === "tertiary" || v === "dangerTertiary";
+  const fg = isDisabled && !isTextButton ? theme.textTertiary : palette.fg;
 
   return (
     <Pressable
@@ -116,8 +125,8 @@ const Button = ({
           paddingHorizontal: sz.paddingHorizontal,
           backgroundColor: pressed ? palette.pressed : palette.bg,
         },
-        isDisabled && v !== "tertiary" && {backgroundColor: theme.fill},
-        isDisabled && v === "tertiary" && styles.disabledText,
+        isDisabled && !isTextButton && {backgroundColor: theme.fill},
+        isDisabled && isTextButton && styles.disabledText,
         fullWidth && styles.fullWidth,
         style,
       ]}>

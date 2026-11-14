@@ -14,31 +14,8 @@ export const API_CONFIG = {
   reportTimeout: 30000,
 };
 
+// Endpoint push. Fitur lain menulis alamatnya langsung di <fitur>Api.js.
 export const API_ENDPOINTS = {
-  AUTH: {
-    LOGIN: "/auth/login-mobile",
-    REGISTER: "/auth/register-mobile",
-    CHECK_EMAIL: "/auth/check-email",
-    LOGOUT: "/auth/logout",
-    VERIFY_OTP: "/auth/verify-otp",
-    REQUEST_OTP: "/auth/request-otp",
-    REQUEST_RESET_PASSWORD: "/auth/request-reset-password",
-    VERIFY_RESET_OTP: "/auth/verify-reset-otp",
-    RESET_PASSWORD: "/auth/reset-password",
-  },
-  ROLE: {
-    LIST: "/auth/roles/Mo",
-  },
-  USER: {
-    PROFILE: "/master/users/me",
-    UPDATE: "/master/users/update",
-    DOCUMENTS: "/master/users/me/documents",
-    // Simpan/ganti tanda tangan sendiri (base64 PNG) — dipakai di timesheet.
-    SIGNATURE: "/master/users/me/signature",
-    // Berkas pribadi (KTP, KK, ...): daftar tanpa path; /open mencatat pembukaan & memberi URL.
-    PERSONAL_FILES: "/document/personal/list",
-    PERSONAL_FILE_OPEN: "/document/personal/open",
-  },
   NOTIFICATION: {
     REGISTER_TOKEN: "/notification/register-token",
     CLEAR_TOKEN: "/notification/clear-token",

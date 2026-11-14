@@ -1,30 +1,6 @@
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 
-// Approval dari backend (services/approvalService.js) cuma simpan satu status
-// 'rejected' — tidak ada kolom terpisah siapa yang reject. Info level penolak
-// (1=Lead, 2=HR) diturunkan dari array `approvals` yang sudah di-include di
-// endpoint my-attendance/my-leave-requests/my-reimbursements & detail-nya.
-export const resolveRejectionLevel = approvals => {
-  const rejected = Array.isArray(approvals)
-    ? approvals.find(a => a.Status === "rejected")
-    : null;
-  if (!rejected) {
-    return null;
-  }
-
-  return rejected.ApprovalLevel === 2 ? "hr" : "lead";
-};
-
-// Alasan penolakan (kolom Notes) dari baris approval yang berstatus
-// 'rejected'. Sengaja hanya teksnya — nama approver tidak ikut diambil
-// karena Tenaga Kerja cukup tahu perannya (lihat resolveRejectionLevel).
-export const resolveRejectionNotes = approvals => {
-  const rejected = Array.isArray(approvals)
-    ? approvals.find(a => a.Status === "rejected")
-    : null;
-  return rejected?.Notes || null;
-};
-
+// Badge status pengajuan. Peran penolak (Lead/HR) dibaca lewat shared/utils/approvalState.js.
 export const getStatusBadgeConfig = (status, styles, rejectionLevel) => {
   const normalizedStatus = status?.toLowerCase();
   if (normalizedStatus === "pending") {

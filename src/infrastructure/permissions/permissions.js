@@ -20,9 +20,9 @@ export async function requestCameraPermission() {
   }
   try {
     const res = await PermissionsAndroid.request(P.CAMERA, {
-      title: "Izin kamera",
-      message: "GHRIS memakai kamera untuk mengambil foto bukti pengajuan.",
-      buttonPositive: "Lanjut",
+      title: "Camera access",
+      message: "GHRIS uses the camera to take photos for your requests.",
+      buttonPositive: "Continue",
     });
     if (res === R.GRANTED) {
       return "granted";

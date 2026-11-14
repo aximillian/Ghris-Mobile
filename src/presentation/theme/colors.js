@@ -1,8 +1,5 @@
-// Palet GHRIS — sumber: Dokumen/UI-GUIDELINES.md Bagian B §2 & §9.2.
-// Tiga warna dasar: Primary #224DAD, Secondary #36C195, Ink #060606.
-// Nama kunci lama dipertahankan (alias, lihat UI-M04) — yang berubah nilainya.
-// Aturan: biru = satu-satunya warna aksi; judul/teks = ink (bukan biru);
-// hijau dekoratif #36C195 tidak dipakai untuk teks (kontras 2.2:1).
+// Palet warna Mob. Nilai light sama dengan hex CMS, dark punya nilai sendiri. Nama kunci lama tetap dipakai sebagai alias.
+// Biru satu-satunya warna aksi; judul dan teks memakai ink, bukan biru.
 
 const PALETTE = {
   primary50: "#EEF3FC",
@@ -15,12 +12,11 @@ const PALETTE = {
   primary700: "#163372",
   primary800: "#102757",
 
-  secondary50: "#EAF8F3",
-  secondary200: "#A6E6D2",
-  secondary400: "#36C195",
-  secondary500: "#2BA67F",
-  secondary700: "#1E7A5C",
-  secondary800: "#17654C",
+  secondary50: "#EDF5EF",
+  secondary200: "#BAD8C2",
+  secondary500: "#2D8C4D",
+  secondary700: "#287A43",
+  secondary800: "#246B3B",
 
   neutral0: "#FFFFFF",
   neutral25: "#FAFBFC",
@@ -35,12 +31,12 @@ const PALETTE = {
   neutral700: "#22262E",
   ink: "#060606",
 
-  warningText: "#A15C07",
-  warningBg: "#FFF7E0",
-  warningLine: "#F2C230",
-  dangerText: "#B42318",
-  dangerBg: "#FEF2F2",
-  dangerBorder: "#FECACA",
+  warningText: "#8A6416",
+  warningBg: "#FBF5E8",
+  warningLine: "#E4C985",
+  dangerText: "#B43B3B",
+  dangerBg: "#FBEEEE",
+  dangerBorder: "#E6BBBB",
 };
 
 export const COLORS = {
@@ -54,8 +50,8 @@ export const COLORS = {
   primaryTonalPressed: PALETTE.primary100,
   lightBlue: PALETTE.primary50,
   tintBlueBg: PALETTE.primary50,
-  darkBlue: PALETTE.primary800, // latar gelap auth/hero
-  primaryGreen: PALETTE.secondary400, // dekoratif saja (logo, progress, titik)
+  darkBlue: "#0D2E7D", // latar gelap auth/hero
+  primaryGreen: PALETTE.secondary500, // dekoratif saja (logo, progress, titik)
   accentGreen: PALETTE.secondary500,
   primaryDark: PALETTE.ink,
   iconBrandBlue: PALETTE.primary500,
@@ -97,7 +93,7 @@ export const COLORS = {
   warningLine: PALETTE.warningLine,
   errorColor: PALETTE.dangerText,
   error: PALETTE.dangerText,
-  errorPressed: "#9F1D14",
+  errorPressed: "#9B3030",
   errorLight: PALETTE.dangerBg,
   errorBorder: PALETTE.dangerBorder,
   info: PALETTE.primary500,
@@ -194,6 +190,7 @@ export const DARK_COLORS = {
   successBorder: "#1E4636",
   warning: "#F2C230",
   warningLight: "#2E2510",
+  warningLine: "#F2C230",
   errorColor: "#FF6B5E",
   error: "#FF6B5E",
   errorPressed: "#FF8A80",

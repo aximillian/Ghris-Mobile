@@ -111,7 +111,7 @@ export const MultiDatePicker = ({
       onRequestClose={onCancel}>
       <View style={s.overlay}>
         <View style={s.container}>
-          <Text style={s.title}>Select Leave Dates</Text>
+          <Text style={s.title}>Pick your leave days</Text>
 
           <View style={s.monthHeader}>
             <TouchableOpacity

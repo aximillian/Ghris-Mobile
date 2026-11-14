@@ -21,7 +21,7 @@ export const formatStampTime = date =>
   )} ` +
   zoneLabel(date);
 
-// Cetak tanggal & waktu (jam server) + nama Worker di kiri bawah foto kamera.
+// Cetak tanggal & waktu (jam server) + nama Talent di kanan bawah foto kamera.
 // Menerima & mengembalikan asset react-native-image-picker ({uri, type,
 // fileName, width, height}) supaya alur upload di layar tidak berubah.
 // Melempar error bila waktu server tidak bisa dipastikan — foto tanpa stempel
@@ -32,7 +32,7 @@ export async function stampPhoto(asset, workerName) {
   const synced = (await ServerClock.sync()) || ServerClock.isSynced();
   if (!synced) {
     throw new Error(
-      "Unable to get server time. Check your connection and take the photo again.",
+      "Couldn't get the time. Check your internet and take the photo again.",
     );
   }
 
@@ -55,7 +55,7 @@ export async function stampPhoto(asset, workerName) {
     watermarkTexts: [
       {
         text: lines.join("\n"),
-        position: {position: Position.bottomLeft, X: margin, Y: margin},
+        position: {position: Position.bottomRight, X: margin, Y: margin},
         style: {
           color: "#FFFFFF",
           fontSize,

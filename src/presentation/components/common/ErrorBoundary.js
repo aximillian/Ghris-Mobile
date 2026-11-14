@@ -22,8 +22,8 @@ class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Something went wrong!</Text>
-          <Text style={styles.errorDetail}>{this.state.error?.message}</Text>
+          <Text style={styles.errorText}>Something went wrong</Text>
+          <Text style={styles.errorDetail}>Close GHRIS and open it again.</Text>
         </View>
       );
     }

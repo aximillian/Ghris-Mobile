@@ -54,5 +54,31 @@ export const useDialog = () => {
     [close],
   );
 
-  return {dialogProps: {...state, onClose: close}, show, close};
+  // Tampilkan pertanyaan Service (409 errors.confirm). onContinue(true) dipanggil bila user memilih lanjut,
+  // lalu layar mengirim ulang body yang sama + Confirmed: true. Hasil true berarti error sudah ditangani di sini.
+  const askConfirm = useCallback(
+    (error, onContinue) => {
+      if (!error || !error.confirm) {
+        return false;
+      }
+      let label = "Continue";
+      if (error.confirm.label) {
+        label = error.confirm.label;
+      }
+      show({
+        type: "confirm",
+        variant: "confirm",
+        title: error.message,
+        confirmText: label,
+        cancelText: "Cancel",
+        onConfirm: () => {
+          onContinue(true);
+        },
+      });
+      return true;
+    },
+    [show],
+  );
+
+  return {dialogProps: {...state, onClose: close}, show, close, askConfirm};
 };

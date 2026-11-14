@@ -1,10 +1,10 @@
 import React from "react";
 import {createBottomTabNavigator} from "@react-navigation/bottom-tabs";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import LeadHomeScreen from "../screens/home/LeadHomeScreen";
-import ApprovalScreen from "../screens/approval/ApprovalScreen";
-import FeedbackScreen from "../screens/feedback/FeedbackScreen";
-import SettingsScreen from "../screens/settings/SettingsScreen";
+import LeadHomeScreen from "../../features/home/LeadHomeScreen";
+import ApprovalScreen from "../../features/approval/ApprovalScreen";
+import FeedbackScreen from "../../features/feedback/FeedbackScreen";
+import SettingsScreen from "../../features/settings/SettingsScreen";
 import {useAppTheme} from "../theme/useAppTheme";
 import {createTabIcon, getTabBarScreenOptions} from "./tabBarOptions";
 

@@ -15,7 +15,7 @@ import {useAppTheme} from "../../theme/useAppTheme";
 
 const Picker = ({
   label,
-  placeholder = "Select an option",
+  placeholder = "Choose one",
   value,
   options,
   onValueChange,
@@ -124,7 +124,7 @@ const Picker = ({
         animationType="fade"
         onRequestClose={() => setModalVisible(false)}>
         <Pressable
-          style={styles.modalOverlay}
+          style={[styles.modalOverlay, {backgroundColor: theme.overlay}]}
           onPress={() => setModalVisible(false)}>
           <View
             style={[
@@ -138,7 +138,7 @@ const Picker = ({
                 {borderBottomColor: theme.borderColor},
               ]}>
               <Text style={[styles.modalTitle, {color: theme.textMain}]}>
-                {label || "Select Option"}
+                {label ? label : "Choose one"}
               </Text>
               <TouchableOpacity
                 onPress={() => setModalVisible(false)}
@@ -196,7 +196,6 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(6,6,6,0.40)",
     paddingHorizontal: SPACING.lg,
     justifyContent: "center",
     alignItems: "center",

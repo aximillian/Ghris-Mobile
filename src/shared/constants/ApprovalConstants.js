@@ -3,11 +3,11 @@
 // Teks yang dikirim ke backend (`notes`) = label alasan, ditambah catatan
 // tambahan bila ada; lihat buildApprovalNotes.
 export const REJECTION_REASONS = [
-  {key: "incomplete_data", label: "Incomplete or incorrect data"},
-  {key: "invalid_attachment", label: "Missing or invalid attachment"},
-  {key: "date_mismatch", label: "Date or time does not match records"},
-  {key: "over_limit", label: "Exceeds allowed quota or limit"},
-  {key: "duplicate", label: "Duplicate submission"},
+  {key: "incomplete_data", label: "Some details are missing or wrong"},
+  {key: "invalid_attachment", label: "The photo or file is missing or unclear"},
+  {key: "date_mismatch", label: "The date or time doesn't match"},
+  {key: "over_limit", label: "It's over the allowed limit"},
+  {key: "duplicate", label: "You already sent this"},
   {key: "other", label: "Other", requiresNote: true},
 ];
 

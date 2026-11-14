@@ -1,11 +1,11 @@
 import React from "react";
 import {createBottomTabNavigator} from "@react-navigation/bottom-tabs";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import HomeScreen from "../screens/home/HomeScreen";
-import AttendanceListScreen from "../screens/attendance/AttendanceListScreen";
-import ReimbursementListScreen from "../screens/reimbursement/ReimbursementListScreen";
-import LeaveListScreen from "../screens/leave/LeaveListScreen";
-import SettingsScreen from "../screens/settings/SettingsScreen";
+import HomeScreen from "../../features/home/HomeScreen";
+import AttendanceListScreen from "../../features/attendance/AttendanceListScreen";
+import ReimbursementListScreen from "../../features/reimbursement/ReimbursementListScreen";
+import LeaveListScreen from "../../features/leave/LeaveListScreen";
+import SettingsScreen from "../../features/settings/SettingsScreen";
 import {useAppTheme} from "../theme/useAppTheme";
 import {createTabIcon, getTabBarScreenOptions} from "./tabBarOptions";
 
