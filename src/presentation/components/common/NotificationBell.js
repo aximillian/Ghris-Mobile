@@ -1,4 +1,3 @@
-// Lonceng di header Home: ikon dengan badge jumlah notifikasi yang belum dibaca. Tanpa badge kalau 0.
 import React, {useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
@@ -12,9 +11,11 @@ function badgeText(count) {
   return String(count);
 }
 
-const NotificationBell = ({count, onPress}) => {
+// Tombol lonceng.
+function NotificationBell(props) {
+  const {count, onPress} = props;
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   let label = "Notifications";
   if (count > 0) {
@@ -23,19 +24,19 @@ const NotificationBell = ({count, onPress}) => {
 
   return (
     <TouchableOpacity
-      style={s.button}
+      style={styles.button}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}>
       <Icon name="bell-outline" size={24} color={theme.textMain} />
       {count > 0 ? (
-        <View style={s.badge}>
-          <Text style={s.badgeText}>{badgeText(count)}</Text>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{badgeText(count)}</Text>
         </View>
       ) : null}
     </TouchableOpacity>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

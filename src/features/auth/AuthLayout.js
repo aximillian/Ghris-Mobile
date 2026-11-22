@@ -1,4 +1,3 @@
-// Kerangka layar auth: latar gradient biru yang sama di semua layar, header transparan, dan lembar putih membulat.
 import React from "react";
 import {
   View,
@@ -18,10 +17,11 @@ import {SPACING, RADIUS} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 
-const AuthLayout = ({children, overlay}) => {
+// Isi layar dan overlay.
+function AuthLayout(props) {
   const theme = useAppTheme();
 
-  // fullWidth: gradient memenuhi layar tablet, lebar isi dibatasi lewat authSheet.
+  // Latar memenuhi layar tablet.
   return (
     <Screen
       fullWidth
@@ -38,22 +38,23 @@ const AuthLayout = ({children, overlay}) => {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          {children}
+          {props.children}
         </ScrollView>
       </KeyboardAvoidingView>
-      {overlay}
+      {props.overlay}
     </Screen>
   );
-};
+}
 
-// Header tipe auth: tombol kembali 44×44 + judul opsional di tengah.
-export const AuthHeader = ({title, onBack}) => {
+// Header auth.
+export function AuthHeader(props) {
+  const title = props.title;
   const theme = useAppTheme();
 
   return (
     <View style={styles.header}>
       <Pressable
-        onPress={onBack}
+        onPress={props.onBack}
         accessibilityRole="button"
         accessibilityLabel="Back"
         style={[styles.backButton, {backgroundColor: theme.onPrimaryFill}]}>
@@ -67,19 +68,21 @@ export const AuthHeader = ({title, onBack}) => {
       <View style={styles.headerSpacer} />
     </View>
   );
-};
+}
 
-// Sheet putih membulat di bawah header (dipakai via spread di createStyles).
-export const authSheet = theme => ({
-  ...surface.content(),
-  flex: 1,
-  backgroundColor: theme.white,
-  borderTopLeftRadius: RADIUS.xl,
-  borderTopRightRadius: RADIUS.xl,
-  paddingTop: SPACING.xl,
-  paddingHorizontal: SPACING.lg,
-  paddingBottom: SPACING.xl,
-});
+// Sheet putih di bawah header.
+export function authSheet(theme) {
+  return {
+    ...surface.content(),
+    flex: 1,
+    backgroundColor: theme.white,
+    borderTopLeftRadius: RADIUS.xl,
+    borderTopRightRadius: RADIUS.xl,
+    paddingTop: SPACING.xl,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.xl,
+  };
+}
 
 const styles = StyleSheet.create({
   flex: {

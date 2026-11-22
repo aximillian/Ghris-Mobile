@@ -1,4 +1,3 @@
-// Navigator utama: memasang push dan penanganan sesi habis sekali saat app dibuka, lalu menampilkan RootStack.
 import React, {useEffect} from "react";
 import {AppState} from "react-native";
 import {Logger} from "../../infrastructure/logger/Logger";
@@ -17,14 +16,14 @@ import {
 import {reset} from "./NavigationService";
 import RootStack from "./RootStack";
 
-// Sesi habis: lepas push di HP ini, hapus data user, lalu kembali ke Login dengan pesan dari Service.
+// Tangani sesi habis.
 async function handleSessionExpired(message) {
   await stopPushLocal();
   await clearCachedUser();
   reset("Login", {notice: message});
 }
 
-// Daftarkan token push bila user sudah login. registerFcm sendiri yang memeriksa izin.
+// Daftarkan token push.
 async function registerPushIfLoggedIn() {
   try {
     const token = await SecureStorage.getToken();
@@ -36,8 +35,8 @@ async function registerPushIfLoggedIn() {
   }
 }
 
-// Frame DevMultiPreview hanya merender RootStack supaya efek di sini tidak terpasang berkali-kali.
-const RootNavigator = ({isOnboarded, initialAuthRoute}) => {
+// Efek ini hanya sekali.
+function RootNavigator(props) {
   useEffect(() => {
     httpClient.setOnSessionExpired(handleSessionExpired);
 
@@ -46,7 +45,7 @@ const RootNavigator = ({isOnboarded, initialAuthRoute}) => {
     setupNotificationOpenHandlers();
     registerPushIfLoggedIn();
 
-    // App kembali dibuka: lonceng memuat ulang, dan HP didaftarkan kalau izin baru saja diberikan lewat Settings HP.
+    // Muat ulang saat app aktif lagi.
     const appStateSubscription = AppState.addEventListener("change", state => {
       if (state !== "active") {
         return;
@@ -66,8 +65,11 @@ const RootNavigator = ({isOnboarded, initialAuthRoute}) => {
   }, []);
 
   return (
-    <RootStack isOnboarded={isOnboarded} initialAuthRoute={initialAuthRoute} />
+    <RootStack
+      isOnboarded={props.isOnboarded}
+      initialAuthRoute={props.initialAuthRoute}
+    />
   );
-};
+}
 
 export default RootNavigator;

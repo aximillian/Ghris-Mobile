@@ -1,4 +1,3 @@
-// Draf satu jenis pengajuan di layar daftar: muat, kirim ulang, buang, dan cegah pengajuan baru selama draf ada.
 import {useState, useCallback} from "react";
 import {
   readDraft,
@@ -6,18 +5,18 @@ import {
   isOfflineError,
 } from "../../shared/utils/drafts";
 
-// type: "attendance", "leave", atau "reimbursement".
-// send(draft): mengirim draf lewat fungsi kirim fitur itu, hasilnya pesan dari Service.
-// show dan snackbar dari layar pemanggil. onSent dipanggil setelah draf terkirim atau ditolak, untuk memuat ulang daftar.
-export const useDraft = ({type, send, show, snackbar, onSent}) => {
+// Kirim ulang draf satu jenis pengajuan.
+export function useDraft(options) {
+  const {type, send, show, snackbar, onSent} = options;
   const [draft, setDraft] = useState(null);
   const [sending, setSending] = useState(false);
 
+  // Muat draf yang tersimpan di HP.
   const loadDraft = useCallback(async () => {
     setDraft(await readDraft(type));
   }, [type]);
 
-  // Kirim ulang. Masih tidak tersambung: draf tetap. Terkirim atau ditolak Service: draf dihapus.
+  // Kirim ulang draf.
   async function resend() {
     if (!draft) {
       return;
@@ -49,6 +48,10 @@ export const useDraft = ({type, send, show, snackbar, onSent}) => {
 
   // Buang draf setelah dikonfirmasi.
   function confirmDiscard() {
+    async function discard() {
+      await deleteDraft(type);
+      setDraft(null);
+    }
     show({
       type: "confirm",
       variant: "warning",
@@ -57,14 +60,11 @@ export const useDraft = ({type, send, show, snackbar, onSent}) => {
       confirmText: "Discard",
       cancelText: "Keep",
       confirmVariant: "destructive",
-      onConfirm: async () => {
-        await deleteDraft(type);
-        setDraft(null);
-      },
+      onConfirm: discard,
     });
   }
 
-  // Buka form baru hanya kalau tidak ada draf. Kalau ada, tawarkan kirim ulang dulu.
+  // Buka form baru kalau tidak ada draf.
   function guardNew(openForm) {
     if (!draft) {
       openForm();
@@ -81,5 +81,12 @@ export const useDraft = ({type, send, show, snackbar, onSent}) => {
     });
   }
 
-  return {draft, sending, loadDraft, resend, confirmDiscard, guardNew};
-};
+  return {
+    draft: draft,
+    sending: sending,
+    loadDraft: loadDraft,
+    resend: resend,
+    confirmDiscard: confirmDiscard,
+    guardNew: guardNew,
+  };
+}

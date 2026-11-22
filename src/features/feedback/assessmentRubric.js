@@ -1,6 +1,4 @@
-// Isi rubrik penilaian: sembilan kriteria, label skor, dan pilihan rekomendasi.
-// key dipakai di form, serverKey adalah nama kolom yang dikirim ke Service.
-
+// Kunci form dan nama kolom Service.
 const WORK_QUALITY = [
   {
     key: "scoreTargetSuitability",
@@ -74,17 +72,17 @@ export const SCORE_GROUPS = [
 // Kesembilan kriteria dalam satu daftar.
 export const SCORE_ITEMS = WORK_QUALITY.concat(TIMELINESS, TEAMWORK);
 
-// Label skor 1 sampai 5. Skor 1 = "Poor", skor 5 = "Excellent".
+// Label skor 1 sampai 5.
 export const SCORE_LABELS = ["Poor", "Fair", "Good", "Great", "Excellent"];
 
-// Pilihan rekomendasi. value harus sama dengan yang diterima Service.
+// Pilihan rekomendasi.
 export const RECOMMENDATION_OPTIONS = [
   {value: "yes", label: "Yes, extend"},
   {value: "no", label: "No"},
   {value: "needs_evaluation", label: "Not sure yet"},
 ];
 
-// Teks rekomendasi untuk ditampilkan, contoh "yes" -> "Yes, extend".
+// Teks rekomendasi.
 export function recommendationLabel(value) {
   for (const option of RECOMMENDATION_OPTIONS) {
     if (option.value === value) {
@@ -92,4 +90,36 @@ export function recommendationLabel(value) {
     }
   }
   return "-";
+}
+
+// Ubah tanggal "2025-08-07" jadi "7 Aug 2025".
+export function formatAssessmentDate(value) {
+  if (!value) {
+    return "-";
+  }
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+// Rata-rata sembilan skor.
+export function averageScore(assessment) {
+  let total = 0;
+  for (const item of SCORE_ITEMS) {
+    const score = assessment.scores[item.key];
+    if (score) {
+      total = total + Number(score);
+    }
+  }
+  return (total / SCORE_ITEMS.length).toFixed(1);
+}
+
+// Teks satu skor, contoh "4 · Great".
+export function scoreText(value) {
+  if (!value) {
+    return "-";
+  }
+  return `${value} · ${SCORE_LABELS[value - 1]}`;
 }

@@ -1,13 +1,12 @@
-// Tanya "Discard changes?" sebelum keluar dari form yang sudah diisi, termasuk lewat tombol back Android.
 import {useEffect, useRef} from "react";
 import {useNavigation} from "@react-navigation/native";
 
-// hasChanges: form sudah diubah. show dari useDialog layar pemanggil. message: apa yang hilang kalau keluar.
-// Hasilnya fungsi allowLeave(), dipanggil sebelum keluar karena berhasil (misalnya setelah tersimpan) supaya tidak ditanya.
-export const useDiscardGuard = (hasChanges, show, message) => {
+// Jaga form dari keluar tanpa simpan.
+export function useDiscardGuard(hasChanges, show, message) {
   const navigation = useNavigation();
   const allowedRef = useRef(false);
 
+  // Tahan perpindahan layar.
   useEffect(() => {
     const unsubscribe = navigation.addListener("beforeRemove", event => {
       if (!hasChanges || allowedRef.current) {
@@ -28,9 +27,10 @@ export const useDiscardGuard = (hasChanges, show, message) => {
     return unsubscribe;
   }, [navigation, hasChanges, show, message]);
 
+  // Izinkan keluar tanpa bertanya.
   function allowLeave() {
     allowedRef.current = true;
   }
 
   return allowLeave;
-};
+}

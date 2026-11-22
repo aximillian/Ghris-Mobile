@@ -1,6 +1,4 @@
-// Bentuk error yang dipakai seluruh aplikasi: pesan, kode status, dan pesan per kolom dari Service.
-
-// Teks saat Service tidak bisa dihubungi, termasuk saat tunnel mati.
+// Teks saat Service tidak bisa dihubungi.
 export const NETWORK_MESSAGE =
   "Can't connect right now. Check your internet and try again.";
 
@@ -8,8 +6,9 @@ export const NETWORK_MESSAGE =
 export const SERVER_MESSAGE =
   "Something went wrong on our side. Try again in a bit.";
 
+// Error aplikasi yang membawa kode status dan pesan per kolom.
 export class AppError extends Error {
-  // fieldErrors berisi pesan per kolom dari balasan 422, contoh {UserEmail: "Email is required"}.
+  // Pesan per kolom dari balasan 422.
   constructor(
     message,
     statusCode = 500,
@@ -21,11 +20,11 @@ export class AppError extends Error {
     this.statusCode = statusCode;
     this.code = code;
     this.fieldErrors = fieldErrors;
-    // Isi errors.confirm dari balasan 409, contoh {label: "Assign anyway"}. null bila bukan pertanyaan.
+    // Isi pertanyaan Konfirmasi.
     this.confirm = null;
   }
 
-  // Ubah error apa pun jadi AppError. Error dari HttpClient sudah AppError, jadi dipakai apa adanya.
+  // Ubah error apa pun jadi AppError.
   static from(error, fallbackMessage = SERVER_MESSAGE) {
     if (error instanceof AppError) {
       return error;
@@ -57,44 +56,51 @@ export class AppError extends Error {
     if (statusCode === 422) {
       return AppError.validation(message, fieldErrors);
     }
-    // 409 dengan errors.confirm: Service bertanya dulu, boleh lanjut dengan Confirmed: true.
+    // Cek balasan Konfirmasi.
     if (statusCode === 409 && fieldErrors && fieldErrors.confirm) {
       return AppError.needsConfirm(message, fieldErrors.confirm);
     }
     return new AppError(message, statusCode, "SERVER_ERROR");
   }
 
-  // Pertanyaan dari Service (jenis Konfirmasi). message = pertanyaan, confirm.label = teks tombol lanjut.
+  // Pertanyaan Konfirmasi dari Service.
   static needsConfirm(message, confirm) {
     const error = new AppError(message, 409, "CONFIRM_REQUIRED");
     error.confirm = confirm;
     return error;
   }
 
+  // Isian salah (400).
   static badRequest(message, code = "BAD_REQUEST") {
     return new AppError(message, 400, code);
   }
 
+  // Sesi habis atau email/password salah (401).
   static unauthorized(message = "Please log in again.", code = "UNAUTHORIZED") {
     return new AppError(message, 401, code);
   }
 
+  // Tidak boleh melakukan aksi ini (403).
   static forbidden(message = "You can't do this.", code = "FORBIDDEN") {
     return new AppError(message, 403, code);
   }
 
+  // Data tidak ditemukan (404).
   static notFound(message = "We couldn't find it.", code = "NOT_FOUND") {
     return new AppError(message, 404, code);
   }
 
+  // Service gagal (500).
   static internal(message = SERVER_MESSAGE, code = "INTERNAL_ERROR") {
     return new AppError(message, 500, code);
   }
 
+  // Isian ditolak Service, dengan pesan per kolom (422).
   static validation(message, fieldErrors = null, code = "VALIDATION_ERROR") {
     return new AppError(message, 422, code, fieldErrors);
   }
 
+  // Service tidak bisa dihubungi.
   static network(message = NETWORK_MESSAGE, code = "NETWORK_ERROR") {
     return new AppError(message, 0, code);
   }

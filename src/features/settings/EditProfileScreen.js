@@ -1,4 +1,3 @@
-// Ubah profil sendiri: foto, nomor HP, dan alamat. Data lain hanya dilihat dan diubah HR di CMS.
 import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
@@ -13,9 +12,7 @@ import {
 } from "react-native";
 import {useNavigation} from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
-import {launchCamera, launchImageLibrary} from "react-native-image-picker";
 import Screen from "../../presentation/components/common/Screen";
-import Avatar from "../../presentation/components/common/Avatar";
 import Button from "../../presentation/components/common/Button";
 import Input from "../../presentation/components/common/Input";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
@@ -23,51 +20,32 @@ import Snackbar from "../../presentation/components/common/Snackbar";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useSnackbar} from "../../presentation/hooks/useSnackbar";
 import {useDiscardGuard} from "../../presentation/hooks/useDiscardGuard";
-import {useCameraPermission} from "../../presentation/hooks/useCameraPermission";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
-import {TYPOGRAPHY} from "../../presentation/theme/typography";
+import {SPACING} from "../../presentation/theme/spacing";
 import {surface} from "../../presentation/theme/commonStyles";
 import {Logger} from "../../infrastructure/logger/Logger";
-import {roleLabel} from "../../shared/utils/roleLabel";
 import {readCachedUser} from "../../shared/utils/userCache";
 import {getMyProfile, updateMyProfile} from "./settingsApi";
+import ProfileInfoCard from "./ProfileInfoCard";
+import ProfilePhotoPicker from "./ProfilePhotoPicker";
 
-const PHOTO_OPTIONS = {
-  mediaType: "photo",
-  quality: 0.8,
-  maxWidth: 1024,
-  maxHeight: 1024,
-};
-
-// Ambil foto pertama dari hasil kamera/galeri. Hasilnya null kalau dibatalkan atau gagal.
-function firstPhoto(response) {
-  if (response.didCancel || response.errorCode) {
-    return null;
-  }
-  if (!response.assets || response.assets.length === 0) {
-    return null;
-  }
-  return response.assets[0];
-}
-
-const EditProfileScreen = () => {
+// Halaman Edit profile.
+function EditProfileScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
   const snackbar = useSnackbar();
-  const ensureCamera = useCameraPermission(show);
 
   const [user, setUser] = useState(null);
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
-  // Foto baru yang dipilih tapi belum disimpan, contoh {uri, type, name}.
+  // Foto baru yang belum disimpan.
   const [newPhoto, setNewPhoto] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
 
-  // Isi form dari profil. Profil dari login belum punya nomor HP, alamat, dan skill.
+  // Isi form dari profil.
   function applyUser(profile) {
     setUser(profile);
     setPhone(profile.phone || "");
@@ -98,7 +76,7 @@ const EditProfileScreen = () => {
     loadProfile();
   }, [show]);
 
-  // Isian dianggap berubah kalau berbeda dari profil yang tersimpan atau ada foto baru.
+  // Cek isian berubah.
   let savedPhone = "";
   let savedAddress = "";
   if (user && user.phone) {
@@ -112,52 +90,7 @@ const EditProfileScreen = () => {
     (newPhoto !== null || phone !== savedPhone || address !== savedAddress);
   useDiscardGuard(hasChanges, show, "Your profile changes won't be saved.");
 
-  // Simpan foto yang dipilih sebagai berkas yang siap diunggah.
-  function keepPhoto(asset) {
-    if (!asset) {
-      return;
-    }
-    let name = asset.fileName;
-    if (!name) {
-      name = "profile.jpg";
-    }
-    let type = asset.type;
-    if (!type) {
-      type = "image/jpeg";
-    }
-    setNewPhoto({uri: asset.uri, type: type, name: name});
-  }
-
-  async function takePhoto() {
-    if (!(await ensureCamera("take your profile photo"))) {
-      return;
-    }
-    launchCamera(PHOTO_OPTIONS, response => keepPhoto(firstPhoto(response)));
-  }
-
-  function chooseFromGallery() {
-    launchImageLibrary(PHOTO_OPTIONS, response =>
-      keepPhoto(firstPhoto(response)),
-    );
-  }
-
-  function handlePhotoPress() {
-    show({
-      type: "actions",
-      title: "Profile photo",
-      actions: [
-        {text: "Take photo", icon: "camera", onPress: takePhoto},
-        {
-          text: "Choose from gallery",
-          icon: "image",
-          onPress: chooseFromGallery,
-        },
-        {text: "Cancel", variant: "cancel", onPress: () => {}},
-      ],
-    });
-  }
-
-  // Simpan perubahan. Kolom yang salah ditandai dari balasan 422 Service.
+  // Simpan perubahan profil.
   async function handleSave() {
     setIsSaving(true);
     setFieldErrors({});
@@ -187,13 +120,9 @@ const EditProfileScreen = () => {
     }
   }
 
-  function renderInfo(label, value) {
-    return (
-      <View style={s.infoRow}>
-        <Text style={s.infoLabel}>{label}</Text>
-        <Text style={s.infoValue}>{value}</Text>
-      </View>
-    );
+  // Simpan hanya angka dan tanda + di nomor HP.
+  function handlePhoneChange(text) {
+    setPhone(text.replace(/[^0-9+]/g, ""));
   }
 
   let barStyle = "dark-content";
@@ -206,24 +135,24 @@ const EditProfileScreen = () => {
   }
 
   const header = (
-    <View style={s.header}>
+    <View style={styles.header}>
       <TouchableOpacity
         onPress={() => navigation.goBack()}
-        style={s.iconButton}
+        style={styles.iconButton}
         accessibilityLabel="Back">
         <Icon name="arrow-left" size={24} color={theme.textMain} />
       </TouchableOpacity>
-      <Text style={s.headerTitle}>Edit profile</Text>
-      <View style={s.iconButton} />
+      <Text style={styles.headerTitle}>Edit profile</Text>
+      <View style={styles.iconButton} />
     </View>
   );
 
   if (!user) {
     return (
-      <Screen style={s.container}>
+      <Screen style={styles.container}>
         <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
         {header}
-        <View style={s.centerContainer}>
+        <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={theme.primaryBlue} />
         </View>
         <ConfirmModal {...dialogProps} />
@@ -235,44 +164,28 @@ const EditProfileScreen = () => {
   if (newPhoto) {
     photo = newPhoto.uri;
   }
-  const isTalent = user.roleName === "Tenaga Kerja";
-  let skills = [];
-  if (user.skills) {
-    skills = user.skills;
-  }
-  const isLead = user.roleName === "Lead";
-  let company = "";
-  if (user.client) {
-    company = user.client.name;
-    if (user.client.location) {
-      company = `${company} · ${user.client.location}`;
-    }
-  }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
       {header}
 
-      <KeyboardAvoidingView style={s.flex} behavior={keyboardBehavior}>
+      <KeyboardAvoidingView style={styles.flex} behavior={keyboardBehavior}>
         <ScrollView
-          contentContainerStyle={s.content}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled">
-          <TouchableOpacity
-            style={s.avatarWrapper}
-            onPress={handlePhotoPress}
-            accessibilityLabel="Change profile photo">
-            <Avatar name={user.name} photo={photo} size={96} />
-            <View style={s.avatarBadge}>
-              <Icon name="camera" size={14} color={theme.onPrimary} />
-            </View>
-          </TouchableOpacity>
+          <ProfilePhotoPicker
+            name={user.name}
+            photo={photo}
+            onPick={setNewPhoto}
+            show={show}
+          />
 
-          <View style={s.card}>
+          <View style={styles.card}>
             <Input
               label="Phone number"
               value={phone}
-              onChangeText={text => setPhone(text.replace(/[^0-9+]/g, ""))}
+              onChangeText={handlePhoneChange}
               placeholder="081234567890"
               keyboardType="phone-pad"
               error={fieldErrors.UserPhoneNo}
@@ -286,37 +199,16 @@ const EditProfileScreen = () => {
               multiline
               numberOfLines={3}
               textAlignVertical="top"
-              style={s.textArea}
+              style={styles.textArea}
               error={fieldErrors.UserAddress}
               editable={!isSaving}
             />
           </View>
 
-          <Text style={s.groupTitle}>Ask your HR to change these</Text>
-          <View style={s.card}>
-            {renderInfo("Name", user.name)}
-            {renderInfo("Email", user.email)}
-            {renderInfo("Role", roleLabel(user.roleName))}
-            {isTalent && user.jobTitle
-              ? renderInfo("Job title", user.jobTitle)
-              : null}
-            {isLead && company ? renderInfo("Company", company) : null}
-            {isTalent && skills.length > 0 ? (
-              <View style={s.infoRow}>
-                <Text style={s.infoLabel}>Skills</Text>
-                <View style={s.skillsWrap}>
-                  {skills.map(skill => (
-                    <View key={skill} style={s.skillChip}>
-                      <Text style={s.skillText}>{skill}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-          </View>
+          <ProfileInfoCard user={user} />
         </ScrollView>
 
-        <View style={s.footer}>
+        <View style={styles.footer}>
           <Button
             title="Save"
             size="large"
@@ -331,7 +223,7 @@ const EditProfileScreen = () => {
       <Snackbar {...snackbar} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({
@@ -361,23 +253,6 @@ const createStyles = theme =>
       padding: SPACING.md,
       paddingBottom: SPACING.xl,
     },
-    avatarWrapper: {
-      alignSelf: "center",
-      marginVertical: SPACING.md,
-    },
-    avatarBadge: {
-      position: "absolute",
-      bottom: 2,
-      right: 2,
-      width: 28,
-      height: 28,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.primaryBlue,
-      alignItems: "center",
-      justifyContent: "center",
-      borderWidth: 2,
-      borderColor: theme.white,
-    },
     card: {
       ...surface.card(theme),
       padding: SPACING.md,
@@ -386,43 +261,6 @@ const createStyles = theme =>
     textArea: {
       minHeight: 80,
       paddingTop: SPACING.sm,
-    },
-    groupTitle: {
-      ...TYPOGRAPHY.footnote,
-      fontWeight: "600",
-      color: theme.textSecondary,
-      paddingHorizontal: SPACING.xs,
-      marginBottom: SPACING.sm,
-    },
-    infoRow: {
-      paddingVertical: SPACING.sm,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.separator,
-    },
-    infoLabel: {
-      ...TYPOGRAPHY.footnote,
-      color: theme.textSecondary,
-    },
-    infoValue: {
-      ...TYPOGRAPHY.body,
-      color: theme.textMain,
-      marginTop: 2,
-    },
-    skillsWrap: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: SPACING.xs,
-      marginTop: SPACING.xs,
-    },
-    skillChip: {
-      backgroundColor: theme.backgroundSecondary,
-      paddingHorizontal: SPACING.sm,
-      paddingVertical: 4,
-      borderRadius: RADIUS.xs,
-    },
-    skillText: {
-      ...TYPOGRAPHY.caption,
-      color: theme.textSecondary,
     },
     footer: {
       paddingHorizontal: SPACING.md,

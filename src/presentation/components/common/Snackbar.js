@@ -6,18 +6,36 @@ import {SPACING, RADIUS, SHADOWS, CONTROL} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 import {useAppTheme} from "../../theme/useAppTheme";
 
-const Snackbar = ({
-  visible,
-  message,
-  type = "info",
-  duration = 3000,
-  onDismiss,
-  action,
-}) => {
+// Ikon dan warna garis kiri untuk tiap jenis pesan.
+function getSnackbarConfig(type, theme) {
+  if (type === "success") {
+    return {icon: "check-circle", color: theme.success};
+  }
+  if (type === "error") {
+    return {icon: "alert-circle", color: theme.error};
+  }
+  if (type === "warning") {
+    return {icon: "alert", color: theme.warning};
+  }
+  return {icon: "information", color: theme.primaryBlue};
+}
+
+// Pesan singkat di bawah layar.
+function Snackbar(props) {
+  const {visible, message, onDismiss, action} = props;
+  let type = "info";
+  if (props.type) {
+    type = props.type;
+  }
+  let duration = props.duration;
+  if (duration === undefined) {
+    duration = 3000;
+  }
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(160)).current;
 
+  // Geser pesan ke bawah lalu tutup.
   const handleDismiss = useCallback(() => {
     Animated.timing(translateY, {
       toValue: 160,
@@ -28,6 +46,7 @@ const Snackbar = ({
     });
   }, [onDismiss, translateY]);
 
+  // Munculkan lalu tutup sendiri.
   useEffect(() => {
     if (visible) {
       Animated.spring(translateY, {
@@ -45,7 +64,7 @@ const Snackbar = ({
         return () => clearTimeout(timer);
       }
     } else {
-      // Slide down
+      // Geser turun keluar layar.
       Animated.timing(translateY, {
         toValue: 160,
         duration: 250,
@@ -54,22 +73,7 @@ const Snackbar = ({
     }
   }, [duration, handleDismiss, translateY, visible]);
 
-  // Toast (B §8): kartu putih melayang, warna hanya di ikon & garis kiri.
-  const getSnackbarConfig = () => {
-    switch (type) {
-      case "success":
-        return {icon: "check-circle", color: theme.success};
-      case "error":
-        return {icon: "alert-circle", color: theme.error};
-      case "warning":
-        return {icon: "alert", color: theme.warning};
-      case "info":
-      default:
-        return {icon: "information", color: theme.primaryBlue};
-    }
-  };
-
-  const config = getSnackbarConfig();
+  const config = getSnackbarConfig(type, theme);
 
   if (!visible) {
     return null;
@@ -84,7 +88,7 @@ const Snackbar = ({
           backgroundColor: theme.backgroundCard,
           borderColor: theme.separator,
           borderLeftColor: config.color,
-          transform: [{translateY}],
+          transform: [{translateY: translateY}],
         },
       ]}>
       <View style={styles.content}>
@@ -113,7 +117,7 @@ const Snackbar = ({
       </View>
     </Animated.View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {

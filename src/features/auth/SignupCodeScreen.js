@@ -1,4 +1,3 @@
-// Langkah akhir daftar akun: isi kode dari email, akun dibuat, lalu info bahwa akun menunggu persetujuan HR.
 import React, {useState, useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
@@ -10,9 +9,12 @@ import AuthLayout, {AuthHeader, authSheet} from "./AuthLayout";
 import CodeInput, {CODE_LENGTH} from "./CodeInput";
 import {verifySignupCode, createAccount, resendSignupCode} from "./authApi";
 
-const SignupCodeScreen = ({route, navigation}) => {
+// Langkah kode dan layar info.
+function SignupCodeScreen(props) {
+  const route = props.route;
+  const navigation = props.navigation;
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const form = route.params.form;
 
   const [code, setCode] = useState("");
@@ -21,16 +23,17 @@ const SignupCodeScreen = ({route, navigation}) => {
   const [note, setNote] = useState(route.params.message);
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
-  // Pesan dari Service setelah akun dibuat. Selama masih kosong, layar menampilkan kolom kode.
+  // Pesan setelah akun dibuat.
   const [doneMessage, setDoneMessage] = useState("");
 
+  // Ketikan baru menghapus pesan salah yang lama.
   function handleCodeChange(text) {
     setCode(text);
     setCodeError("");
     setErrorMessage("");
   }
 
-  // Cek kode lalu buat akun. Kode salah ditandai di bawah kotak kode.
+  // Cek kode lalu buat akun.
   async function handleVerify() {
     setIsLoading(true);
     setCodeError("");
@@ -49,6 +52,7 @@ const SignupCodeScreen = ({route, navigation}) => {
     setIsLoading(false);
   }
 
+  // Kirim ulang kode ke email lalu kosongkan kolom kode.
   async function handleResend() {
     setIsResending(true);
     setCodeError("");
@@ -63,6 +67,7 @@ const SignupCodeScreen = ({route, navigation}) => {
     setIsResending(false);
   }
 
+  // Kembali ke Login tanpa bisa kembali ke form daftar.
   function backToLogin() {
     navigation.reset({index: 0, routes: [{name: "Login"}]});
   }
@@ -70,38 +75,47 @@ const SignupCodeScreen = ({route, navigation}) => {
   if (doneMessage) {
     return (
       <AuthLayout>
-        <View style={[s.content, s.doneContent]}>
-          <View style={s.doneIcon}>
+        <View style={[styles.content, styles.doneContent]}>
+          <View style={styles.doneIcon}>
             <Icon
               name="account-clock-outline"
               size={40}
               color={theme.primaryBlue}
             />
           </View>
-          <Text style={s.title}>Your account is waiting for HR approval</Text>
-          <Text style={s.subtitle}>{doneMessage}</Text>
+          <Text style={styles.title}>
+            Your account is waiting for HR approval
+          </Text>
+          <Text style={styles.subtitle}>{doneMessage}</Text>
           <Button
             title="Back to log in"
             onPress={backToLogin}
             size="large"
             fullWidth
-            style={s.action}
+            style={styles.action}
           />
         </View>
       </AuthLayout>
     );
   }
 
+  let resendStyle = styles.resendLink;
+  let resendText = "Resend code";
+  if (isResending) {
+    resendStyle = styles.resendDisabled;
+    resendText = "Sending...";
+  }
+
   return (
     <AuthLayout>
       <AuthHeader title="Check your email" onBack={() => navigation.goBack()} />
 
-      <View style={s.content}>
-        <Text style={s.title}>Enter the 6-digit code</Text>
-        <Text style={s.subtitle}>
+      <View style={styles.content}>
+        <Text style={styles.title}>Enter the 6-digit code</Text>
+        <Text style={styles.subtitle}>
           {note}
           {"\n"}
-          <Text style={s.emailText}>{form.email.trim()}</Text>
+          <Text style={styles.emailText}>{form.email.trim()}</Text>
         </Text>
 
         <CodeInput
@@ -111,26 +125,24 @@ const SignupCodeScreen = ({route, navigation}) => {
           editable={!isLoading}
         />
 
-        <View style={s.resendRow}>
-          <Text style={s.resendText}>Didn't get it? </Text>
+        <View style={styles.resendRow}>
+          <Text style={styles.resendText}>Didn't get it? </Text>
           <TouchableOpacity
             hitSlop={CONTROL.hitSlop}
             onPress={handleResend}
             disabled={isResending || isLoading}>
-            <Text style={isResending ? s.resendDisabled : s.resendLink}>
-              {isResending ? "Sending..." : "Resend code"}
-            </Text>
+            <Text style={resendStyle}>{resendText}</Text>
           </TouchableOpacity>
         </View>
 
         {errorMessage ? (
-          <View style={s.errorBox}>
+          <View style={styles.errorBox}>
             <Icon
               name="alert-circle-outline"
               size={20}
               color={theme.errorColor}
             />
-            <Text style={s.errorText}>{errorMessage}</Text>
+            <Text style={styles.errorText}>{errorMessage}</Text>
           </View>
         ) : null}
 
@@ -141,12 +153,12 @@ const SignupCodeScreen = ({route, navigation}) => {
           disabled={code.length !== CODE_LENGTH}
           size="large"
           fullWidth
-          style={s.action}
+          style={styles.action}
         />
       </View>
     </AuthLayout>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

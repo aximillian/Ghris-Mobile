@@ -9,65 +9,72 @@ import React, {
 import {Modal, View, StyleSheet} from "react-native";
 import {COLORS} from "../../theme/colors";
 
-/**
- * AppModal — pengganti Modal React Native dengan API yang sama.
- *
- * Normalnya merender Modal asli. Di dalam frame DevMultiPreview (ada
- * ModalHostContext), isinya dipindah ke ModalHost milik frame dan dirender
- * sebagai View absolute: Modal native selalu tampil di window sendiri, jadi
- * dialog dari satu frame akan menutup layar penuh dan tidak ikut diskala.
- * Semua dialog/sheet di aplikasi wajib memakai AppModal, bukan Modal.
- */
+// Ada isinya hanya di dalam frame DevMultiPreview.
 export const ModalHostContext = createContext(null);
 
-// Registry kecil: AppModal mendaftarkan isi, ModalHost merendernya. State
-// sengaja di luar React agar update dari AppModal tidak me-render ulang
-// leluhurnya (hanya ModalHost yang berlangganan).
+// Titipan isi dialog per frame.
 export function createModalHost() {
   const entries = new Map();
   const listeners = new Set();
-  const emit = () => listeners.forEach(listener => listener());
+
+  // Beri tahu ModalHost bahwa isi titipan berubah.
+  function notifyListeners() {
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+
   return {
+    // Titipkan atau perbarui isi dialog.
     set(id, element) {
       entries.set(id, element);
-      emit();
+      notifyListeners();
     },
+    // Ambil kembali isi dialog yang ditutup.
     remove(id) {
       if (entries.delete(id)) {
-        emit();
+        notifyListeners();
       }
     },
+    // Dengarkan perubahan.
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    entries: () => [...entries.entries()],
+    // Semua isi titipan dalam bentuk [id, element].
+    entries() {
+      return Array.from(entries.entries());
+    },
   };
 }
 
-export function ModalHost({host}) {
-  const [, rerender] = useReducer(x => x + 1, 0);
-  useEffect(() => host.subscribe(rerender), [host]);
+// Gambar semua dialog yang dititipkan ke frame ini.
+export function ModalHost(props) {
+  const host = props.host;
+  // Gambar ulang setiap kali isi titipan berubah.
+  const [, forceRender] = useReducer(count => count + 1, 0);
+
+  useEffect(() => {
+    return host.subscribe(forceRender);
+  }, [host]);
+
   return host
     .entries()
-    .map(([id, element]) => (
-      <React.Fragment key={id}>{element}</React.Fragment>
-    ));
+    .map(entry => <React.Fragment key={entry[0]}>{entry[1]}</React.Fragment>);
 }
 
-const AppModal = ({
-  visible = true,
-  transparent,
-  onShow,
-  onRequestClose,
-  children,
-  ...rest
-}) => {
+// Dialog dengan props yang sama seperti Modal React Native.
+function AppModal(props) {
+  const {transparent, onShow, onRequestClose, children, ...rest} = props;
+  let visible = props.visible;
+  if (visible === undefined) {
+    visible = true;
+  }
   const host = useContext(ModalHostContext);
   const id = useId();
   const shown = useRef(false);
 
-  // Tanpa deps: isi di host ikut diperbarui setiap kali AppModal render.
+  // Perbarui titipan setiap digambar.
   useEffect(() => {
     if (!host) {
       return;
@@ -85,7 +92,9 @@ const AppModal = ({
       );
       if (!shown.current) {
         shown.current = true;
-        onShow && onShow();
+        if (onShow) {
+          onShow();
+        }
       }
     } else {
       host.remove(id);
@@ -93,7 +102,14 @@ const AppModal = ({
     }
   });
 
-  useEffect(() => () => host && host.remove(id), [host, id]);
+  // Ambil kembali titipan saat AppModal hilang dari layar.
+  useEffect(() => {
+    return () => {
+      if (host) {
+        host.remove(id);
+      }
+    };
+  }, [host, id]);
 
   if (host) {
     return null;
@@ -108,11 +124,10 @@ const AppModal = ({
       {children}
     </Modal>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  // Ditulis eksplisit (bukan absoluteFillObject). elevation/zIndex tinggi
-  // supaya tetap di atas kartu ber-elevation di Android.
+  // Tetap di atas kartu di Android.
   embedded: {
     position: "absolute",
     top: 0,

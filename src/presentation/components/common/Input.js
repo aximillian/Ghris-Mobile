@@ -11,29 +11,58 @@ import {SPACING, RADIUS, CONTROL} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 import {useAppTheme} from "../../theme/useAppTheme";
 
-// Input (UI-GUIDELINES B §8): latar putih, border neutral 200, radius md,
-// fokus = border primary; error = border + teks bantu danger. Label di atas.
-const Input = ({
-  label,
-  error,
-  leftIcon,
-  rightIcon,
-  onRightIconPress,
-  required = false,
-  style,
-  onFocus,
-  onBlur,
-  editable = true,
-  ...props
-}) => {
+// Kolom isian.
+function Input(props) {
+  const {
+    label,
+    error,
+    leftIcon,
+    rightIcon,
+    onRightIconPress,
+    required,
+    style,
+    onFocus,
+    onBlur,
+    editable,
+    ...inputProps
+  } = props;
+  const isEditable = editable !== false;
   const theme = useAppTheme();
-  const [focused, setFocused] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
-  const borderColor = error
-    ? theme.errorColor
-    : focused
-    ? theme.primaryBlue
-    : theme.borderColor;
+  // Warna garis kolom.
+  let borderColor = theme.borderColor;
+  if (error) {
+    borderColor = theme.errorColor;
+  } else if (isFocused) {
+    borderColor = theme.primaryBlue;
+  }
+
+  let backgroundColor = theme.fill;
+  if (isEditable) {
+    backgroundColor = theme.white;
+  }
+
+  let leftIconColor = theme.textTertiary;
+  if (isFocused) {
+    leftIconColor = theme.primaryBlue;
+  }
+
+  // Tandai kolom sedang diketik.
+  function handleFocus(e) {
+    setIsFocused(true);
+    if (onFocus) {
+      onFocus(e);
+    }
+  }
+
+  // Tandai kolom selesai diketik.
+  function handleBlur(e) {
+    setIsFocused(false);
+    if (onBlur) {
+      onBlur(e);
+    }
+  }
 
   return (
     <View style={styles.container}>
@@ -47,16 +76,16 @@ const Input = ({
         style={[
           styles.inputContainer,
           {
-            backgroundColor: editable ? theme.white : theme.fill,
-            borderColor,
+            backgroundColor: backgroundColor,
+            borderColor: borderColor,
           },
-          focused && !error && {borderWidth: 1.5},
+          isFocused && !error && {borderWidth: 1.5},
         ]}>
         {leftIcon && (
           <Icon
             name={leftIcon}
             size={20}
-            color={focused ? theme.primaryBlue : theme.textTertiary}
+            color={leftIconColor}
             style={styles.leftIcon}
           />
         )}
@@ -64,16 +93,10 @@ const Input = ({
           style={[styles.input, {color: theme.textMain}, style]}
           placeholderTextColor={theme.textTertiary}
           selectionColor={theme.primaryBlue}
-          editable={editable}
-          onFocus={e => {
-            setFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={e => {
-            setFocused(false);
-            onBlur?.(e);
-          }}
-          {...props}
+          editable={isEditable}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          {...inputProps}
         />
 
         {rightIcon && (
@@ -92,7 +115,7 @@ const Input = ({
       )}
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {

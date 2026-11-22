@@ -1,4 +1,3 @@
-// Lupa password dalam tiga langkah: email, kode 6 digit dari email, lalu password baru.
 import React, {useState, useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
@@ -12,23 +11,17 @@ import {SPACING, RADIUS, CONTROL} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import AuthLayout, {AuthHeader, authSheet} from "./AuthLayout";
 import CodeInput, {CODE_LENGTH} from "./CodeInput";
+import ResetPasswordStep from "./ResetPasswordStep";
 import {
   requestPasswordCode,
   verifyPasswordCode,
   resetPassword,
 } from "./authApi";
 
-// Ikon mata untuk kolom password: "eye" saat tersembunyi, "eye-off" saat terlihat.
-function eyeIcon(visible) {
-  if (visible) {
-    return "eye-off";
-  }
-  return "eye";
-}
-
-const ForgotPasswordScreen = () => {
+// Header Reset password dan satu langkah yang sedang aktif.
+function ForgotPasswordScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
 
@@ -46,12 +39,13 @@ const ForgotPasswordScreen = () => {
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  // Hapus semua pesan salah.
   function clearErrors() {
     setFieldErrors({});
     setErrorMessage("");
   }
 
-  // Tampilkan kesalahan dari Service: per kolom kalau ada, selain itu di atas tombol.
+  // Tampilkan pesan dari Service.
   function showError(error) {
     if (error.fieldErrors) {
       setFieldErrors(error.fieldErrors);
@@ -60,6 +54,28 @@ const ForgotPasswordScreen = () => {
     }
   }
 
+  // Hapus pesan salah saat mengetik.
+  function handleEmailChange(text) {
+    setEmail(text);
+    clearErrors();
+  }
+
+  function handleCodeChange(text) {
+    setCode(text);
+    clearErrors();
+  }
+
+  function handleNewPasswordChange(text) {
+    setNewPassword(text);
+    clearErrors();
+  }
+
+  function handleConfirmPasswordChange(text) {
+    setConfirmPassword(text);
+    clearErrors();
+  }
+
+  // Langkah 1: kirim kode ke email lalu lanjut ke langkah kode.
   async function handleSendCode() {
     setIsLoading(true);
     clearErrors();
@@ -74,6 +90,7 @@ const ForgotPasswordScreen = () => {
     setIsLoading(false);
   }
 
+  // Kirim ulang kode ke email.
   async function handleResend() {
     setIsLoading(true);
     clearErrors();
@@ -87,6 +104,7 @@ const ForgotPasswordScreen = () => {
     setIsLoading(false);
   }
 
+  // Langkah 2: cek kode lalu lanjut ke password baru.
   async function handleVerifyCode() {
     setIsLoading(true);
     clearErrors();
@@ -99,7 +117,7 @@ const ForgotPasswordScreen = () => {
     setIsLoading(false);
   }
 
-  // Simpan password baru, lalu kembali ke Login setelah pesan dibaca.
+  // Simpan password baru.
   async function handleReset() {
     setIsLoading(true);
     clearErrors();
@@ -120,7 +138,7 @@ const ForgotPasswordScreen = () => {
     setIsLoading(false);
   }
 
-  // Tombol kembali mundur satu langkah, dari langkah pertama kembali ke Login.
+  // Tombol kembali mundur satu langkah.
   function handleBack() {
     clearErrors();
     if (step === "password") {
@@ -134,22 +152,31 @@ const ForgotPasswordScreen = () => {
     }
   }
 
+  // Kotak pesan salah di atas tombol, atau null.
+  let errorBox = null;
+  if (errorMessage) {
+    errorBox = (
+      <View style={styles.errorBox}>
+        <Icon name="alert-circle-outline" size={20} color={theme.errorColor} />
+        <Text style={styles.errorText}>{errorMessage}</Text>
+      </View>
+    );
+  }
+
+  // Langkah 1: isian email.
   function renderEmailStep() {
     return (
       <>
-        <Text style={s.stepLabel}>Step 1 of 3</Text>
-        <Text style={s.title}>Forgot your password?</Text>
-        <Text style={s.subtitle}>
+        <Text style={styles.stepLabel}>Step 1 of 3</Text>
+        <Text style={styles.title}>Forgot your password?</Text>
+        <Text style={styles.subtitle}>
           Enter your email and we'll send you a code to reset it.
         </Text>
         <Input
           label="Email"
           placeholder="name@company.com"
           value={email}
-          onChangeText={text => {
-            setEmail(text);
-            clearErrors();
-          }}
+          onChangeText={handleEmailChange}
           leftIcon="email-outline"
           error={fieldErrors.UserEmail}
           keyboardType="email-address"
@@ -157,50 +184,50 @@ const ForgotPasswordScreen = () => {
           autoComplete="email"
           editable={!isLoading}
         />
-        {renderErrorBox()}
+        {errorBox}
         <Button
           title="Send code"
           onPress={handleSendCode}
           loading={isLoading}
           size="large"
           fullWidth
-          style={s.action}
+          style={styles.action}
         />
       </>
     );
   }
 
+  // Langkah 2: kolom kode dan Resend code.
   function renderCodeStep() {
+    let resendStyle = styles.resendLink;
+    if (isLoading) {
+      resendStyle = styles.resendDisabled;
+    }
     return (
       <>
-        <Text style={s.stepLabel}>Step 2 of 3</Text>
-        <Text style={s.title}>Enter the 6-digit code</Text>
-        <Text style={s.subtitle}>
+        <Text style={styles.stepLabel}>Step 2 of 3</Text>
+        <Text style={styles.title}>Enter the 6-digit code</Text>
+        <Text style={styles.subtitle}>
           {note}
           {"\n"}
-          <Text style={s.emailText}>{email.trim()}</Text>
+          <Text style={styles.emailText}>{email.trim()}</Text>
         </Text>
         <CodeInput
           value={code}
-          onChangeText={text => {
-            setCode(text);
-            clearErrors();
-          }}
+          onChangeText={handleCodeChange}
           error={fieldErrors.otp}
           editable={!isLoading}
         />
-        <View style={s.resendRow}>
-          <Text style={s.resendText}>Didn't get it? </Text>
+        <View style={styles.resendRow}>
+          <Text style={styles.resendText}>Didn't get it? </Text>
           <TouchableOpacity
             hitSlop={CONTROL.hitSlop}
             onPress={handleResend}
             disabled={isLoading}>
-            <Text style={isLoading ? s.resendDisabled : s.resendLink}>
-              Resend code
-            </Text>
+            <Text style={resendStyle}>Resend code</Text>
           </TouchableOpacity>
         </View>
-        {renderErrorBox()}
+        {errorBox}
         <Button
           title="Continue"
           onPress={handleVerifyCode}
@@ -208,72 +235,9 @@ const ForgotPasswordScreen = () => {
           disabled={code.length !== CODE_LENGTH}
           size="large"
           fullWidth
-          style={s.action}
+          style={styles.action}
         />
       </>
-    );
-  }
-
-  function renderPasswordStep() {
-    return (
-      <>
-        <Text style={s.stepLabel}>Step 3 of 3</Text>
-        <Text style={s.title}>Create a new password</Text>
-        <Text style={s.subtitle}>
-          You'll be logged out on all your devices.
-        </Text>
-        <Input
-          label="New password"
-          placeholder="At least 8 characters"
-          value={newPassword}
-          onChangeText={text => {
-            setNewPassword(text);
-            clearErrors();
-          }}
-          leftIcon="lock-outline"
-          rightIcon={eyeIcon(showNew)}
-          onRightIconPress={() => setShowNew(!showNew)}
-          error={fieldErrors.newPassword}
-          secureTextEntry={!showNew}
-          editable={!isLoading}
-        />
-        <Input
-          label="Confirm new password"
-          placeholder="Type it again"
-          value={confirmPassword}
-          onChangeText={text => {
-            setConfirmPassword(text);
-            clearErrors();
-          }}
-          leftIcon="lock-check-outline"
-          rightIcon={eyeIcon(showConfirm)}
-          onRightIconPress={() => setShowConfirm(!showConfirm)}
-          error={fieldErrors.confirmPassword}
-          secureTextEntry={!showConfirm}
-          editable={!isLoading}
-        />
-        {renderErrorBox()}
-        <Button
-          title="Update password"
-          onPress={handleReset}
-          loading={isLoading}
-          size="large"
-          fullWidth
-          style={s.action}
-        />
-      </>
-    );
-  }
-
-  function renderErrorBox() {
-    if (!errorMessage) {
-      return null;
-    }
-    return (
-      <View style={s.errorBox}>
-        <Icon name="alert-circle-outline" size={20} color={theme.errorColor} />
-        <Text style={s.errorText}>{errorMessage}</Text>
-      </View>
     );
   }
 
@@ -281,14 +245,29 @@ const ForgotPasswordScreen = () => {
     <AuthLayout overlay={<ConfirmModal {...dialogProps} />}>
       <AuthHeader title="Reset password" onBack={handleBack} />
 
-      <View style={s.content}>
+      <View style={styles.content}>
         {step === "email" && renderEmailStep()}
         {step === "code" && renderCodeStep()}
-        {step === "password" && renderPasswordStep()}
+        {step === "password" && (
+          <ResetPasswordStep
+            newPassword={newPassword}
+            confirmPassword={confirmPassword}
+            showNew={showNew}
+            showConfirm={showConfirm}
+            fieldErrors={fieldErrors}
+            isLoading={isLoading}
+            errorBox={errorBox}
+            onChangeNew={handleNewPasswordChange}
+            onChangeConfirm={handleConfirmPasswordChange}
+            onToggleNew={() => setShowNew(!showNew)}
+            onToggleConfirm={() => setShowConfirm(!showConfirm)}
+            onSubmit={handleReset}
+          />
+        )}
       </View>
     </AuthLayout>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

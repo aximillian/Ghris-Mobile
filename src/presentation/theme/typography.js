@@ -1,7 +1,3 @@
-// Skala tipografi mengikuti HIG Apple, satuan dp (UI-GUIDELINES B §3).
-// Font sistem (SF Pro di iOS, Roboto di Android). Font scale OS dihormati
-// otomatis oleh <Text>; batas atasnya diatur global di App.js.
-
 const scale = {
   largeTitle: {
     fontSize: 34,
@@ -80,9 +76,7 @@ export const TYPOGRAPHY = {
     wide: 0.2,
   },
 
-  // Alias lama — dipetakan ke skala HIG agar screen lama ikut seragam.
-  // h1 = title1 (judul layar), h2 = title3 (judul header/section),
-  // h3 = headline (judul kartu/list item).
+  // Nama lama: h1 judul layar, h2 judul bagian, h3 judul kartu.
   h1: scale.title1,
   h2: {fontSize: 20, fontWeight: "600", lineHeight: 25, letterSpacing: -0.2},
   h3: {fontSize: 17, fontWeight: "600", lineHeight: 22},

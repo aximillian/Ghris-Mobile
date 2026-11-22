@@ -2,45 +2,49 @@ import axios from "axios";
 import {API_CONFIG} from "../constants/ApiConstants";
 import {Logger} from "../../infrastructure/logger/Logger";
 
-// Jam HP bisa dimundurkan/dimajukan pengguna, jadi waktu yang dicetak di foto
-// memakai jam HP yang dikoreksi dengan selisih terhadap waktu server.
-// Sumber waktu: endpoint root `GET /` (publik, tanpa auth, tanpa rate limit)
-// yang mengembalikan `timestamp` ISO dari server.
+// Selisih jam Service dan HP.
 let offsetMs = null;
 
 export const ServerClock = {
-  // Ambil waktu server & hitung selisihnya. Latensi jaringan dikompensasi
-  // dengan menganggap server menjawab di titik tengah request.
+  // Ambil jam Service.
   async sync() {
     try {
       const startedAt = Date.now();
-      const res = await axios.get(
-        `${API_CONFIG.baseUrl.replace(/\/+$/, "")}/`,
-        {
-          headers: {Accept: "application/json"},
-          timeout: 5000,
-        },
-      );
+      const baseUrl = API_CONFIG.baseUrl.replace(/\/+$/, "");
+      const response = await axios.get(`${baseUrl}/`, {
+        headers: {Accept: "application/json"},
+        timeout: 5000,
+      });
       const endedAt = Date.now();
-      const serverMs = Date.parse(res.data?.timestamp);
-      if (Number.isNaN(serverMs)) {
-        throw new Error("Respons server tidak berisi timestamp");
+      let serverTimestamp;
+      if (response.data) {
+        serverTimestamp = response.data.timestamp;
       }
+      const serverMs = Date.parse(serverTimestamp);
+      if (Number.isNaN(serverMs)) {
+        throw new Error("Server response has no timestamp");
+      }
+      // Hitung lama jaringan.
       offsetMs = serverMs - (startedAt + endedAt) / 2;
       Logger.info("🕒 ServerClock synced, offset (ms):", Math.round(offsetMs));
       return true;
-    } catch (error) {
-      Logger.warn("⚠️ ServerClock sync failed:", error.message);
+    } catch (err) {
+      Logger.warn("⚠️ ServerClock sync failed:", err.message);
       return false;
     }
   },
 
+  // Cek jam Service sudah pernah berhasil diambil.
   isSynced() {
     return offsetMs !== null;
   },
 
-  // Waktu "sekarang" menurut server. Panggil hanya setelah isSynced().
+  // Waktu sekarang menurut Service.
   now() {
-    return new Date(Date.now() + (offsetMs ?? 0));
+    let offset = 0;
+    if (offsetMs !== null) {
+      offset = offsetMs;
+    }
+    return new Date(Date.now() + offset);
   },
 };

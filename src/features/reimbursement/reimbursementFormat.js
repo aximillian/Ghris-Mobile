@@ -1,25 +1,21 @@
-// Teks nominal, tanggal, dan badge status untuk layar Reimbursement.
 import {getStatusBadgeConfig} from "../../shared/utils/StatusBadgeHelper";
 
-// Badge status. Yang sudah disetujui HR cukup "Approved", urusan berikutnya di Finance.
+// Badge status pengajuan reimbursement.
 export function reimbursementBadge(item, styles) {
-  const badge = getStatusBadgeConfig(
+  return getStatusBadgeConfig(
     item.approvalStatus,
     styles,
-    item.rejectionLevel,
+    item.waitingFor,
+    false,
   );
-  if (item.approvalStatus === "approved_hr") {
-    badge.text = "Approved";
-  }
-  return badge;
 }
 
-// Ubah angka jadi teks Rupiah, contoh 1250000 jadi "Rp 1.250.000".
+// Ubah angka jadi Rupiah.
 export function formatRupiah(amount) {
   return `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
-// Rapikan isian nominal saat diketik: hanya angka, diberi titik ribuan. Contoh "1250000" jadi "1.250.000".
+// Beri titik ribuan saat mengetik.
 export function formatAmountInput(text) {
   const digits = String(text).replace(/\D/g, "");
   if (digits === "") {
@@ -28,7 +24,7 @@ export function formatAmountInput(text) {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-// Ubah isian nominal "1.250.000" kembali jadi angka 1250000. Isian kosong jadi 0.
+// Ubah "1.250.000" jadi angka.
 export function parseAmountInput(text) {
   const digits = String(text).replace(/\D/g, "");
   if (digits === "") {

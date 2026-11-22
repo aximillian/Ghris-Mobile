@@ -1,0 +1,108 @@
+import React, {useMemo} from "react";
+import {View, StyleSheet} from "react-native";
+import Button from "../../presentation/components/common/Button";
+import {useAppTheme} from "../../presentation/theme/useAppTheme";
+import {SPACING} from "../../presentation/theme/spacing";
+
+// Tombol aksi reimbursement.
+function ReimbursementActions(props) {
+  const reimbursement = props.reimbursement;
+  const busyAction = props.busyAction;
+  const status = reimbursement.approvalStatus;
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const isBusy = busyAction !== null;
+
+  // Tombol keputusan Lead.
+  if (props.isLead) {
+    const waitingForMe =
+      status === "pending" && reimbursement.waitingFor === "Lead";
+    if (!waitingForMe || reimbursement.isOnHold) {
+      return null;
+    }
+    return (
+      <View style={styles.footer}>
+        <Button
+          title="Reject"
+          variant="danger"
+          style={styles.flex}
+          disabled={isBusy}
+          loading={busyAction === "reject"}
+          onPress={props.onReject}
+        />
+        <Button
+          title="Approve"
+          variant="success"
+          style={styles.flex}
+          disabled={isBusy}
+          loading={busyAction === "approve"}
+          onPress={props.onApprove}
+        />
+      </View>
+    );
+  }
+
+  // Talent: Delete dan Edit selama menunggu Lead.
+  if (status === "pending") {
+    return (
+      <View style={styles.footer}>
+        <Button
+          title="Delete"
+          variant="dangerTonal"
+          style={styles.flex}
+          disabled={isBusy}
+          loading={busyAction === "delete"}
+          onPress={props.onDelete}
+        />
+        <Button
+          title="Edit"
+          variant="tonal"
+          style={styles.flex}
+          disabled={isBusy}
+          onPress={props.onEdit}
+        />
+      </View>
+    );
+  }
+  if (status === "approved_lead") {
+    return (
+      <View style={styles.footer}>
+        <Button
+          title="Cancel reimbursement"
+          variant="dangerTonal"
+          fullWidth
+          disabled={isBusy}
+          loading={busyAction === "cancel"}
+          onPress={props.onCancel}
+        />
+      </View>
+    );
+  }
+  if (status === "rejected") {
+    return (
+      <View style={styles.footer}>
+        <Button title="Copy to new request" fullWidth onPress={props.onCopy} />
+      </View>
+    );
+  }
+  return null;
+}
+
+const createStyles = theme =>
+  StyleSheet.create({
+    flex: {
+      flex: 1,
+    },
+    footer: {
+      flexDirection: "row",
+      gap: SPACING.sm,
+      paddingHorizontal: SPACING.md,
+      paddingTop: SPACING.sm,
+      paddingBottom: SPACING.md,
+      backgroundColor: theme.background,
+      borderTopWidth: 1,
+      borderTopColor: theme.separator,
+    },
+  });
+
+export default ReimbursementActions;

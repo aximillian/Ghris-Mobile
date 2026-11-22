@@ -1,9 +1,8 @@
-// Panggilan API fitur Settings: profil, tanda tangan, ganti password, kontrak, dan berkas pribadi.
 import {httpClient} from "../../infrastructure/http/HttpClient";
 import {buildFileUrl} from "../../shared/utils/fileUrl";
 import {readCachedUser, saveCachedUser} from "../../shared/utils/userCache";
 
-// Ambil profil dari Service lalu simpan ke HP. Bentuk datanya dipakai layar lain, jadi jangan diubah.
+// Ambil profil lalu simpan ke HP.
 export async function getMyProfile() {
   const response = await httpClient.post("/master/users/me", {});
   const data = response.data;
@@ -49,8 +48,7 @@ export async function getMyProfile() {
   return user;
 }
 
-// Ubah nomor HP, alamat, dan foto profil sendiri. Nama tidak dikirim karena hanya HR yang boleh mengubahnya.
-// photo berisi {uri, type, name} dari kamera/galeri, atau null kalau tidak diganti.
+// Ubah profil sendiri.
 export async function updateMyProfile(userId, phone, address, photo) {
   let body;
   let config;
@@ -65,13 +63,12 @@ export async function updateMyProfile(userId, phone, address, photo) {
     body = {UserId: userId, UserPhoneNo: phone, UserAddress: address};
   }
   const response = await httpClient.post("/master/users/update", body, config);
-  // Muat ulang profil supaya foto dan data di HP sama dengan Service.
+  // Muat ulang profil.
   await getMyProfile();
   return response.message;
 }
 
-// Ganti password. Service mengecek semua kolom dan menolak dengan pesan per kolom.
-// Setelah berhasil semua sesi keluar, termasuk HP ini.
+// Ganti password.
 export async function changeMyPassword(
   oldPassword,
   newPassword,
@@ -85,7 +82,7 @@ export async function changeMyPassword(
   return response.message;
 }
 
-// Simpan tanda tangan baru (PNG base64), lalu tandai di HP bahwa akun sudah punya tanda tangan.
+// Simpan tanda tangan baru.
 export async function saveMySignature(signatureBase64) {
   const response = await httpClient.post("/master/users/me/signature", {
     UserSignBase64: signatureBase64,
@@ -98,7 +95,7 @@ export async function saveMySignature(signatureBase64) {
   return response.message;
 }
 
-// Nama jenis dokumen dari satu berkas, atau null kalau tidak ada.
+// Nama jenis dokumen.
 function fileTypeName(file) {
   if (file.documentType) {
     return file.documentType.DocumentTypeName;
@@ -106,7 +103,7 @@ function fileTypeName(file) {
   return null;
 }
 
-// Ambil kontrak yang sedang berlaku dan yang akan mulai (isUpcoming, hasil Renew) beserta berkasnya.
+// Kontrak berlaku dan yang akan mulai.
 export async function getMyContracts() {
   const response = await httpClient.post("/master/users/me/documents", {
     type: "active",
@@ -142,7 +139,7 @@ export async function getMyContracts() {
   return contracts;
 }
 
-// Ambil berkas pribadi aktif (KTP, KK, ...). Alamat berkas diminta terpisah saat dibuka.
+// Berkas pribadi aktif.
 export async function getMyPersonalFiles() {
   const response = await httpClient.post("/document/personal/list", {});
   let rows = [];
@@ -164,7 +161,7 @@ export async function getMyPersonalFiles() {
   return files;
 }
 
-// Minta alamat satu berkas pribadi. Service mencatat siapa yang membukanya.
+// Minta alamat satu berkas pribadi.
 export async function getPersonalFileUrl(documentFileId) {
   const response = await httpClient.post("/document/personal/open", {
     DocumentFileId: documentFileId,

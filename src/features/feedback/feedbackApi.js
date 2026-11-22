@@ -1,12 +1,10 @@
-// Panggilan API fitur Feedback: anggota Team yang dipegang Lead, kirim penilaian, dan riwayat penilaian.
 import {httpClient} from "../../infrastructure/http/HttpClient";
 import {SCORE_ITEMS} from "./assessmentRubric";
 
-// Ambil anggota Team yang dipegang Lead, dikelompokkan per Team.
-// Hasil: [{projectId, projectName, members}], anggota yang perlu dinilai ada di paling atas.
+// Ambil anggota Team per Team.
 export async function getTeamMembers() {
   const response = await httpClient.post("/feedback/team-members", {});
-  // Service mengirim objek per Team, contoh {"<ProjectId>": {ProjectName, Members: [...]}}.
+  // Bentuk data dari Service.
   const teamsById = response.data.data;
 
   const teams = [];
@@ -30,8 +28,7 @@ export async function getTeamMembers() {
   return teams;
 }
 
-// Kirim penilaian. scores berisi skor 1-5 per kriteria, contoh {scoreReliability: 4}.
-// Hasilnya pesan berhasil dari Service.
+// Kirim penilaian.
 export async function createAssessment(form) {
   const body = {
     UserId: form.userId,
@@ -47,7 +44,7 @@ export async function createAssessment(form) {
   return response.message;
 }
 
-// Ambil satu halaman penilaian yang pernah dikirim Lead ini, terbaru dulu.
+// Penilaian yang pernah dikirim Lead.
 export async function getMyAssessments(page, limit) {
   const response = await httpClient.post("/feedback/my-list", {
     page: page,

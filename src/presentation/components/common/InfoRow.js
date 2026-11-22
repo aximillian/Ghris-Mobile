@@ -1,39 +1,42 @@
-// Satu baris "label : nilai" di layar Detail. multiline menaruh nilai di bawah label untuk teks panjang.
 import React, {useMemo} from "react";
 import {View, Text, StyleSheet} from "react-native";
 import {useAppTheme} from "../../theme/useAppTheme";
 import {SPACING} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 
-const InfoRow = ({label, value, multiline = false, last = false}) => {
+// last menghilangkan garis bawah di baris terakhir.
+function InfoRow(props) {
+  const {label, value} = props;
+  const multiline = props.multiline === true;
+  const last = props.last === true;
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const rowStyles = [s.row];
+  const rowStyles = [styles.row];
   if (multiline) {
-    rowStyles.push(s.column);
+    rowStyles.push(styles.column);
   }
   if (!last) {
-    rowStyles.push(s.divider);
+    rowStyles.push(styles.divider);
   }
 
-  // Nilai berupa teks dibungkus Text. Nilai lain, contoh chip tanggal, ditampilkan apa adanya.
+  // Teks dibungkus Text, lainnya apa adanya.
   let content = value;
   if (typeof value === "string" || typeof value === "number") {
-    let valueStyle = s.value;
+    let valueStyle = styles.value;
     if (multiline) {
-      valueStyle = s.valueMultiline;
+      valueStyle = styles.valueMultiline;
     }
     content = <Text style={valueStyle}>{value}</Text>;
   }
 
   return (
     <View style={rowStyles}>
-      <Text style={s.label}>{label}</Text>
+      <Text style={styles.label}>{label}</Text>
       {content}
     </View>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

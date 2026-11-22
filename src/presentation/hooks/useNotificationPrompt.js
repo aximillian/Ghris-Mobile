@@ -1,4 +1,3 @@
-// Satu-satunya tempat yang menanyakan izin notifikasi: dialog alasan dulu, baru dialog sistem.
 import {useEffect} from "react";
 import {
   checkNotificationPermission,
@@ -14,12 +13,27 @@ export function notificationReason(roleName) {
   return "Get a heads-up when your work logs, leave, and reimbursements are approved or rejected.";
 }
 
-// "Later" berlaku sampai aplikasi dibuka ulang, jadi cukup disimpan di variabel, bukan di HP.
+// Later berlaku sampai app dibuka ulang.
 let deferred = false;
 
-// Tampilkan dialog alasan. Turn on membuka dialog sistem, lalu HP didaftarkan kalau diizinkan.
-// onDone dipanggil setelah dialog sistem selesai, misalnya untuk memuat ulang status di Settings.
+// Tampilkan dialog alasan izin.
 export function promptNotification(show, reason, onDone) {
+  // Tampilkan dialog sistem, lalu daftarkan HP kalau diizinkan.
+  async function handleTurnOn() {
+    const isAllowed = await requestNotificationPermission();
+    if (isAllowed) {
+      registerFcm();
+    }
+    if (onDone) {
+      onDone();
+    }
+  }
+
+  // Jangan tanya lagi sampai app dibuka ulang.
+  function handleLater() {
+    deferred = true;
+  }
+
   show({
     type: "confirm",
     variant: "info",
@@ -27,26 +41,18 @@ export function promptNotification(show, reason, onDone) {
     message: reason,
     confirmText: "Turn on",
     cancelText: "Later",
-    onConfirm: async () => {
-      const allowed = await requestNotificationPermission();
-      if (allowed) {
-        registerFcm();
-      }
-      if (onDone) {
-        onDone();
-      }
-    },
-    onCancel: () => {
-      deferred = true;
-    },
+    onConfirm: handleTurnOn,
+    onCancel: handleLater,
   });
 }
 
-// Tanya sekitar 1,2 detik setelah Home tampil. Yang sudah mengizinkan atau menolak tidak ditanya lagi.
-export const useNotificationPrompt = (show, reason) => {
+// Tanya izin setelah Home tampil.
+export function useNotificationPrompt(show, reason) {
   useEffect(() => {
     let cancelled = false;
-    const timer = setTimeout(async () => {
+
+    // Cek izin dulu, lalu tanya hanya kalau belum pernah ditanya.
+    async function askIfNeeded() {
       if (deferred) {
         return;
       }
@@ -55,11 +61,13 @@ export const useNotificationPrompt = (show, reason) => {
         return;
       }
       promptNotification(show, reason);
-    }, 1200);
+    }
+
+    const timer = setTimeout(askIfNeeded, 1200);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
   }, [show, reason]);
-};
+}

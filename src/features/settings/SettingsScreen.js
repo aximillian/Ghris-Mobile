@@ -1,4 +1,3 @@
-// Tab Settings: kartu profil, menu akun, dokumen (Talent), status notifikasi, versi aplikasi, dan Log out.
 import React, {useState, useCallback, useMemo, useEffect} from "react";
 import {
   AppState,
@@ -12,7 +11,6 @@ import {
 import {useNavigation, useFocusEffect} from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
-import Avatar from "../../presentation/components/common/Avatar";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {
@@ -30,9 +28,9 @@ import {surface} from "../../presentation/theme/commonStyles";
 import {logout} from "../auth/authApi";
 import {Logger} from "../../infrastructure/logger/Logger";
 import {APP_CONSTANTS} from "../../shared/constants/AppConstants";
-import {roleLabel} from "../../shared/utils/roleLabel";
 import {readCachedUser} from "../../shared/utils/userCache";
 import {getMyProfile} from "./settingsApi";
+import ProfileSummaryCard from "./ProfileSummaryCard";
 
 // Subjudul baris Notifications per status izin.
 const NOTIFICATION_STATUS_TEXT = {
@@ -41,21 +39,22 @@ const NOTIFICATION_STATUS_TEXT = {
   denied: "Off",
 };
 
-const SettingsScreen = () => {
+// Halaman Settings.
+function SettingsScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
   const [user, setUser] = useState(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [notificationStatus, setNotificationStatus] = useState(null);
 
-  // Status izin notifikasi dipegang sistem HP, jadi dibaca ulang setiap kali bisa berubah.
+  // Baca status izin notifikasi.
   const loadNotificationStatus = useCallback(async () => {
     setNotificationStatus(await checkNotificationPermission());
   }, []);
 
-  // Baca ulang saat app kembali aktif, misalnya setelah izin diubah di Settings HP.
+  // Baca ulang saat app aktif lagi.
   useEffect(() => {
     const subscription = AppState.addEventListener("change", state => {
       if (state === "active") {
@@ -65,7 +64,7 @@ const SettingsScreen = () => {
     return () => subscription.remove();
   }, [loadNotificationStatus]);
 
-  // Tampilkan profil dari HP dulu, lalu perbarui dari Service setiap tab ini dibuka.
+  // Tampilkan profil lalu perbarui.
   useFocusEffect(
     useCallback(() => {
       async function loadProfile() {
@@ -85,7 +84,7 @@ const SettingsScreen = () => {
     }, [loadNotificationStatus]),
   );
 
-  // Belum pernah ditanya: tampilkan dialog alasan yang sama dengan Home. Sudah diputuskan: buka Settings HP.
+  // Minta izin atau buka Settings HP.
   function handleNotificationsPress() {
     if (notificationStatus === "undetermined") {
       let roleName = "";
@@ -102,7 +101,7 @@ const SettingsScreen = () => {
     }
   }
 
-  // Keluar akun: hapus token di Service dan di HP, lalu ke Login.
+  // Keluar akun.
   async function handleLogout() {
     setIsLoggingOut(true);
     try {
@@ -113,6 +112,7 @@ const SettingsScreen = () => {
     navigation.reset({index: 0, routes: [{name: "Login"}]});
   }
 
+  // Tanya dulu sebelum keluar akun.
   function handleLogoutPress() {
     show({
       type: "confirm",
@@ -125,17 +125,18 @@ const SettingsScreen = () => {
     });
   }
 
+  // Satu baris menu yang membuka layar lain.
   function renderRow(icon, title, subtitle, screenName) {
     return (
       <TouchableOpacity
-        style={s.row}
+        style={styles.row}
         onPress={() => navigation.navigate(screenName)}>
-        <View style={s.rowIcon}>
+        <View style={styles.rowIcon}>
           <Icon name={icon} size={20} color={theme.primaryBlue} />
         </View>
-        <View style={s.rowText}>
-          <Text style={s.rowTitle}>{title}</Text>
-          <Text style={s.rowSubtitle}>{subtitle}</Text>
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>{title}</Text>
+          <Text style={styles.rowSubtitle}>{subtitle}</Text>
         </View>
         <Icon name="chevron-right" size={22} color={theme.textTertiary} />
       </TouchableOpacity>
@@ -144,42 +145,31 @@ const SettingsScreen = () => {
 
   if (isLoggingOut) {
     return (
-      <Screen style={s.centerContainer}>
+      <Screen style={styles.centerContainer}>
         <ActivityIndicator size="large" color={theme.primaryBlue} />
-        <Text style={s.loadingText}>Logging out...</Text>
+        <Text style={styles.loadingText}>Logging out...</Text>
       </Screen>
     );
   }
 
-  let name = "";
-  let email = "";
-  let photo = null;
-  let role = "";
+  // Menu Documents hanya untuk Talent.
   let isTalent = false;
   if (user) {
-    name = user.name;
-    email = user.email;
-    photo = user.profilePhoto;
-    role = roleLabel(user.roleName);
     isTalent = user.roleName === "Tenaga Kerja";
+  }
+  // Jaga tinggi baris status izin.
+  let notificationSubtitle = " ";
+  if (notificationStatus) {
+    notificationSubtitle = NOTIFICATION_STATUS_TEXT[notificationStatus];
   }
 
   return (
-    <Screen style={s.container}>
-      <ScrollView contentContainerStyle={s.content}>
-        <View style={s.profileCard}>
-          <Avatar name={name} photo={photo} size={80} />
-          <Text style={s.userName}>{name}</Text>
-          <Text style={s.userEmail}>{email}</Text>
-          {role ? (
-            <View style={s.roleBadge}>
-              <Text style={s.roleText}>{role}</Text>
-            </View>
-          ) : null}
-        </View>
+    <Screen style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <ProfileSummaryCard user={user} />
 
-        <Text style={s.groupTitle}>Account</Text>
-        <View style={s.group}>
+        <Text style={styles.groupTitle}>Account</Text>
+        <View style={styles.group}>
           {renderRow(
             "account-edit-outline",
             "Edit profile",
@@ -202,8 +192,8 @@ const SettingsScreen = () => {
 
         {isTalent ? (
           <>
-            <Text style={s.groupTitle}>Documents</Text>
-            <View style={s.group}>
+            <Text style={styles.groupTitle}>Documents</Text>
+            <View style={styles.group}>
               {renderRow(
                 "file-document-outline",
                 "My documents",
@@ -214,51 +204,51 @@ const SettingsScreen = () => {
           </>
         ) : null}
 
-        <Text style={s.groupTitle}>Notifications</Text>
-        <View style={s.group}>
-          <TouchableOpacity style={s.row} onPress={handleNotificationsPress}>
-            <View style={s.rowIcon}>
+        <Text style={styles.groupTitle}>Notifications</Text>
+        <View style={styles.group}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={handleNotificationsPress}>
+            <View style={styles.rowIcon}>
               <Icon name="bell-outline" size={20} color={theme.primaryBlue} />
             </View>
-            <View style={s.rowText}>
-              <Text style={s.rowTitle}>Notifications</Text>
-              <Text style={s.rowSubtitle}>
-                {notificationStatus
-                  ? NOTIFICATION_STATUS_TEXT[notificationStatus]
-                  : " "}
-              </Text>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Notifications</Text>
+              <Text style={styles.rowSubtitle}>{notificationSubtitle}</Text>
             </View>
             <Icon name="chevron-right" size={22} color={theme.textTertiary} />
           </TouchableOpacity>
         </View>
 
-        <Text style={s.groupTitle}>About</Text>
-        <View style={s.group}>
-          <View style={s.row}>
-            <View style={s.rowIcon}>
+        <Text style={styles.groupTitle}>About</Text>
+        <View style={styles.group}>
+          <View style={styles.row}>
+            <View style={styles.rowIcon}>
               <Icon
                 name="information-outline"
                 size={20}
                 color={theme.primaryBlue}
               />
             </View>
-            <View style={s.rowText}>
-              <Text style={s.rowTitle}>Version</Text>
-              <Text style={s.rowSubtitle}>{APP_CONSTANTS.VERSION}</Text>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>Version</Text>
+              <Text style={styles.rowSubtitle}>{APP_CONSTANTS.VERSION}</Text>
             </View>
           </View>
         </View>
 
-        <TouchableOpacity style={s.logoutButton} onPress={handleLogoutPress}>
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleLogoutPress}>
           <Icon name="logout" size={20} color={theme.error} />
-          <Text style={s.logoutText}>Log out</Text>
+          <Text style={styles.logoutText}>Log out</Text>
         </TouchableOpacity>
       </ScrollView>
 
       <ConfirmModal {...dialogProps} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({
@@ -282,35 +272,6 @@ const createStyles = theme =>
       paddingHorizontal: SPACING.md,
       paddingTop: SPACING.lg,
       paddingBottom: SPACING.xl,
-    },
-    profileCard: {
-      ...surface.card(theme),
-      alignItems: "center",
-      paddingVertical: SPACING.lg,
-      paddingHorizontal: SPACING.md,
-      marginBottom: SPACING.lg,
-    },
-    userName: {
-      ...TYPOGRAPHY.title3,
-      color: theme.textMain,
-      marginTop: SPACING.smd,
-      textAlign: "center",
-    },
-    userEmail: {
-      ...TYPOGRAPHY.footnote,
-      color: theme.textSecondary,
-      marginTop: 2,
-    },
-    roleBadge: {
-      backgroundColor: theme.primaryBlueLight,
-      paddingHorizontal: SPACING.smd,
-      paddingVertical: SPACING.xs,
-      borderRadius: RADIUS.full,
-      marginTop: SPACING.smd,
-    },
-    roleText: {
-      ...TYPOGRAPHY.caption,
-      color: theme.primaryHover,
     },
     groupTitle: {
       ...TYPOGRAPHY.footnote,

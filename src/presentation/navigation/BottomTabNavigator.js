@@ -12,12 +12,16 @@ import {createTabIcon, getTabBarScreenOptions} from "./tabBarOptions";
 const Tab = createBottomTabNavigator();
 
 const homeIcon = createTabIcon("home-outline", "home");
-const attendanceIcon = createTabIcon("clock-outline", "clock-check");
-const reimbursementIcon = createTabIcon("cash-multiple");
+const attendanceIcon = createTabIcon(
+  "clipboard-text-outline",
+  "clipboard-text",
+);
+const reimbursementIcon = createTabIcon("receipt");
 const leaveIcon = createTabIcon("calendar-blank-outline", "calendar-blank");
 const settingsIcon = createTabIcon("cog-outline", "cog");
 
-const BottomTabNavigator = () => {
+// Lima tab Talent.
+function BottomTabNavigator() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
 
@@ -69,6 +73,6 @@ const BottomTabNavigator = () => {
       />
     </Tab.Navigator>
   );
-};
+}
 
 export default BottomTabNavigator;

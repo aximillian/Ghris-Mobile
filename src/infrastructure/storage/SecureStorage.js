@@ -3,18 +3,9 @@ import {Logger} from "../logger/Logger";
 
 const TOKEN_SERVICE = "com.ghrismob.auth_token";
 
-/**
- * SecureStorage — wrapper around react-native-keychain
- * for storing sensitive credentials (tokens) in the OS keystore
- * (Android Keystore / iOS Keychain).
- *
- * Non-sensitive data (user profile, preferences) should continue
- * using AsyncStorage via their existing helpers.
- */
+// Baca, simpan, dan hapus token login.
 export class SecureStorage {
-  /**
-   * Store the auth token securely.
-   */
+  // Simpan token setelah login.
   static async setToken(token) {
     try {
       await Keychain.setGenericPassword("auth_token", token, {
@@ -28,10 +19,7 @@ export class SecureStorage {
     }
   }
 
-  /**
-   * Retrieve the auth token.
-   * Returns `null` when no token is stored.
-   */
+  // Ambil token. Hasilnya null kalau belum ada.
   static async getToken() {
     try {
       const credentials = await Keychain.getGenericPassword({
@@ -51,9 +39,7 @@ export class SecureStorage {
     }
   }
 
-  /**
-   * Remove the auth token from secure storage.
-   */
+  // Hapus token saat logout atau sesi habis.
   static async removeToken() {
     try {
       await Keychain.resetGenericPassword({service: TOKEN_SERVICE});
@@ -62,13 +48,5 @@ export class SecureStorage {
       Logger.error("❌ SecureStorage.removeToken failed:", error);
       throw error;
     }
-  }
-
-  /**
-   * Check whether a token exists without returning it.
-   */
-  static async hasToken() {
-    const token = await SecureStorage.getToken();
-    return token !== null;
   }
 }

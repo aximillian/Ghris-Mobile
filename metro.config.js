@@ -8,7 +8,7 @@ const {getDefaultConfig, mergeConfig} = require("@react-native/metro-config");
  */
 const config = {
   resolver: {
-    // Jangan watch output build Gradle/Android (berubah/terhapus saat build -> ENOENT)
+    // Jangan pantau folder build Android.
     blockList: [
       /node_modules[\\/].*[\\/]android[\\/]build[\\/].*/,
       /node_modules[\\/]@react-native[\\/]gradle-plugin[\\/].*/,

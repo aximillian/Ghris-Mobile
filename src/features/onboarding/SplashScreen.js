@@ -1,4 +1,3 @@
-// Layar pembuka 2 detik saat app pertama kali dibuka, lalu ke Onboarding atau Login.
 import React, {useEffect, useMemo} from "react";
 import {
   View,
@@ -17,12 +16,13 @@ import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {Logger} from "../../infrastructure/logger/Logger";
 import {STORAGE_KEYS, APP_CONSTANTS} from "../../shared/constants/AppConstants";
 
-const SplashScreen = () => {
+// Logo, nama app, dan putaran loading di latar biru.
+function SplashScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
 
-  // Tunggu 2 detik, lalu tampilkan Onboarding bila belum pernah dilihat.
+  // Tunggu 2 detik lalu lanjut.
   useEffect(() => {
     async function openNextScreen() {
       await new Promise(resolve => setTimeout(resolve, 2000));
@@ -44,30 +44,30 @@ const SplashScreen = () => {
   }, [navigation]);
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={theme.primaryBlue} />
 
-      <View style={s.content}>
-        <View style={s.logoContainer}>
+      <View style={styles.content}>
+        <View style={styles.logoContainer}>
           <Image
             source={require("../../assets/ghris_mark.png")}
-            style={s.logo}
+            style={styles.logo}
             resizeMode="contain"
           />
         </View>
 
-        <Text style={s.appName}>{APP_CONSTANTS.APP_NAME}</Text>
-        <Text style={s.tagline}>Human Resource Information System</Text>
+        <Text style={styles.appName}>{APP_CONSTANTS.APP_NAME}</Text>
+        <Text style={styles.tagline}>Human Resource Information System</Text>
 
-        <View style={s.loadingContainer}>
+        <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.onPrimary} />
         </View>
 
-        <Text style={s.version}>v{APP_CONSTANTS.VERSION}</Text>
+        <Text style={styles.version}>v{APP_CONSTANTS.VERSION}</Text>
       </View>
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

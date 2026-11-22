@@ -1,4 +1,3 @@
-// Detail satu laporan kerja. Talent: ubah, hapus, atau salin yang ditolak. Lead: setujui atau tolak setelah melihat fotonya.
 import React, {useState, useEffect, useCallback, useMemo} from "react";
 import {
   View,
@@ -7,7 +6,6 @@ import {
   StatusBar,
   ScrollView,
   TouchableOpacity,
-  Image,
 } from "react-native";
 import {
   useNavigation,
@@ -18,8 +16,6 @@ import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
 import SkeletonCards from "../../presentation/components/common/SkeletonCards";
 import Button from "../../presentation/components/common/Button";
-import InfoRow from "../../presentation/components/common/InfoRow";
-import AppModal from "../../presentation/components/common/AppModal";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import OnHoldNote from "../../presentation/components/common/OnHoldNote";
 import ApprovalNotesModal from "../../presentation/components/common/ApprovalNotesModal";
@@ -27,14 +23,9 @@ import Snackbar from "../../presentation/components/common/Snackbar";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useSnackbar} from "../../presentation/hooks/useSnackbar";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
-import {
-  getAttendanceStatusBadgeConfig,
-  getStatusBadgeStyles,
-} from "../../shared/utils/StatusBadgeHelper";
-import {formatWaiting} from "../../shared/utils/approvalState";
 import {readCachedUser} from "../../shared/utils/userCache";
 import {ServerClock} from "../../shared/utils/ServerClock";
 import {
@@ -42,16 +33,15 @@ import {
   deleteAttendance,
   decideAttendance,
 } from "./attendanceApi";
-import {
-  formatWorkDate,
-  formatWorkHours,
-  formatSentDate,
-  isWithinWindow,
-} from "./attendanceFormat";
+import AttendanceStatusCard from "./AttendanceStatusCard";
+import AttendanceInfoCard from "./AttendanceInfoCard";
+import AttendancePhoto from "./AttendancePhoto";
+import AttendanceActions from "./AttendanceActions";
 
-const AttendanceDetailScreen = () => {
+// Judul, kartu status, foto, kartu isi, dan tombol aksi.
+function AttendanceDetailScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const route = useRoute();
   const {dialogProps, show} = useDialog();
@@ -59,16 +49,15 @@ const AttendanceDetailScreen = () => {
   const attendanceId = route.params.attendanceId;
 
   const [log, setLog] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [isLead, setIsLead] = useState(false);
   const [today, setToday] = useState(new Date());
-  // Aksi yang sedang berjalan: "delete", "approve", atau "reject".
+  // Aksi yang sedang berjalan.
   const [busyAction, setBusyAction] = useState(null);
   const [showRejectModal, setShowRejectModal] = useState(false);
-  const [showPhoto, setShowPhoto] = useState(false);
 
-  // Peran user yang login menentukan tombol yang tampil. "Hari ini" diambil dari Service untuk batas 3 hari.
+  // Role dan hari ini dari Service.
   useEffect(() => {
     async function loadRole() {
       const user = await readCachedUser();
@@ -95,18 +84,18 @@ const AttendanceDetailScreen = () => {
     } catch (error) {
       setLoadError(error.message);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [attendanceId]);
 
-  // Muat ulang setiap kali layar tampil, contoh setelah kembali dari form ubah.
+  // Muat ulang setiap layar tampil.
   useFocusEffect(
     useCallback(() => {
       loadLog();
     }, [loadLog]),
   );
 
-  // Form ubah mengirim pesan berhasil lewat parameter. Tampilkan sekali lalu hapus.
+  // Tampilkan pesan berhasil sekali.
   const sentMessage = route.params.sentMessage;
   const showSuccess = snackbar.showSuccess;
   useEffect(() => {
@@ -116,7 +105,7 @@ const AttendanceDetailScreen = () => {
     }
   }, [sentMessage, showSuccess, navigation]);
 
-  // Tampilkan pesan gagal dari Service. Data yang sudah berubah (409) dimuat ulang.
+  // Tampilkan pesan gagal dari Service.
   function showFailure(title, error) {
     show({
       type: "info",
@@ -129,6 +118,7 @@ const AttendanceDetailScreen = () => {
     }
   }
 
+  // Tanya dulu sebelum menghapus.
   function askDelete() {
     show({
       type: "confirm",
@@ -142,7 +132,7 @@ const AttendanceDetailScreen = () => {
     });
   }
 
-  // Hapus lalu kembali ke tab Attendance dengan pesan dari Service.
+  // Hapus lalu kembali ke daftar.
   async function handleDelete() {
     setBusyAction("delete");
     try {
@@ -158,7 +148,7 @@ const AttendanceDetailScreen = () => {
     }
   }
 
-  // Keputusan Lead. Approve langsung tanpa catatan, Reject wajib alasan dari modal.
+  // Keputusan Lead.
   async function handleDecision(action, notes) {
     setShowRejectModal(false);
     setBusyAction(action);
@@ -178,184 +168,47 @@ const AttendanceDetailScreen = () => {
     }
   }
 
-  function renderStatusCard() {
-    const badge = getAttendanceStatusBadgeConfig(
-      log.approvalStatus,
-      s,
-      log.rejectionLevel,
-    );
-    return (
-      <View style={s.card}>
-        <View style={s.statusTop}>
-          <View style={[s.statusBadge, badge.style]}>
-            <Text style={badge.textStyle}>{badge.text}</Text>
-          </View>
-          <Text style={s.metaText}>Sent {formatSentDate(log.createdAt)}</Text>
-        </View>
-        {isLead && log.userName && (
-          <Text style={s.statusLine}>From {log.userName}</Text>
-        )}
-        {log.waitingFor && (
-          <Text style={s.statusLine}>
-            {formatWaiting(log.waitingFor, log.waitingSince)}
-          </Text>
-        )}
-        {log.approvalStatus === "rejected" && log.rejectionNotes && (
-          <View style={s.rejectBox}>
-            <InfoRow label="Reason" value={log.rejectionNotes} multiline last />
-          </View>
-        )}
-      </View>
-    );
+  // Tombol Try again setelah gagal memuat.
+  function handleRetry() {
+    setIsLoading(true);
+    loadLog();
   }
 
-  function renderPhoto() {
-    if (!log.fileUrl) {
-      return null;
-    }
-    return (
-      <TouchableOpacity
-        onPress={() => setShowPhoto(true)}
-        accessibilityLabel="Open photo">
-        <Image source={{uri: log.fileUrl}} style={s.photo} resizeMode="cover" />
-      </TouchableOpacity>
-    );
-  }
-
-  function renderInfoCard() {
-    return (
-      <View style={s.card}>
-        <InfoRow label="Work date" value={formatWorkDate(log.workDate)} />
-        <InfoRow
-          label="Hours"
-          value={formatWorkHours(
-            log.attendanceStartTime,
-            log.attendanceEndTime,
-          )}
-        />
-        {log.projectName && <InfoRow label="Team" value={log.projectName} />}
-        <InfoRow
-          label="Task received"
-          value={formatWorkDate(log.attendanceDateTaskReceived)}
-        />
-        <InfoRow
-          label="Due date"
-          value={formatWorkDate(log.attendanceTaskDueDate)}
-        />
-        <InfoRow
-          label="Work done"
-          value={log.attendanceActivity}
-          multiline
-          last
-        />
-      </View>
-    );
-  }
-
-  // Tombol di bawah, menyesuaikan peran dan status laporan.
-  function renderActions() {
-    const isBusy = busyAction !== null;
-
-    if (isLead) {
-      if (log.approvalStatus !== "pending" || log.isOnHold) {
-        return null;
-      }
-      return (
-        <View style={s.footer}>
-          <Button
-            title="Reject"
-            variant="danger"
-            style={s.flex}
-            disabled={isBusy}
-            loading={busyAction === "reject"}
-            onPress={() => setShowRejectModal(true)}
-          />
-          <Button
-            title="Approve"
-            variant="success"
-            style={s.flex}
-            disabled={isBusy}
-            loading={busyAction === "approve"}
-            onPress={() => handleDecision("approve", "")}
-          />
-        </View>
-      );
-    }
-
-    if (log.approvalStatus === "pending") {
-      return (
-        <View style={s.footer}>
-          <Button
-            title="Delete"
-            variant="dangerTonal"
-            style={s.flex}
-            disabled={isBusy}
-            loading={busyAction === "delete"}
-            onPress={askDelete}
-          />
-          <Button
-            title="Edit"
-            variant="tonal"
-            style={s.flex}
-            disabled={isBusy}
-            onPress={() =>
-              navigation.navigate("NewAttendance", {attendance: log})
-            }
-          />
-        </View>
-      );
-    }
-    // Laporan ditolak bisa disalin selama tanggal kerjanya masih dalam batas 3 hari.
-    if (
-      log.approvalStatus === "rejected" &&
-      isWithinWindow(log.workDate, today)
-    ) {
-      return (
-        <View style={s.footer}>
-          <Button
-            title="Copy to new request"
-            fullWidth
-            onPress={() =>
-              navigation.navigate("NewAttendance", {copyFrom: log})
-            }
-          />
-        </View>
-      );
-    }
-    return null;
-  }
-
+  // Isi layar detail.
   function renderBody() {
-    if (loading) {
+    if (isLoading) {
       return <SkeletonCards count={2} lines={3} />;
     }
     if (!log) {
       return (
-        <View style={s.centerContainer}>
+        <View style={styles.centerContainer}>
           <Icon name="cloud-alert" size={48} color={theme.textMuted} />
-          <Text style={s.emptyText}>{loadError}</Text>
-          <Button
-            title="Try again"
-            variant="tonal"
-            onPress={() => {
-              setLoading(true);
-              loadLog();
-            }}
-          />
+          <Text style={styles.emptyText}>{loadError}</Text>
+          <Button title="Try again" variant="tonal" onPress={handleRetry} />
         </View>
       );
     }
+    const showOnHold =
+      isLead && log.approvalStatus === "pending" && log.isOnHold;
     return (
       <>
-        <ScrollView contentContainerStyle={s.content}>
-          {isLead && log.approvalStatus === "pending" && log.isOnHold && (
-            <OnHoldNote />
-          )}
-          {renderStatusCard()}
-          {renderPhoto()}
-          {renderInfoCard()}
+        <ScrollView contentContainerStyle={styles.content}>
+          {showOnHold && <OnHoldNote />}
+          <AttendanceStatusCard log={log} isLead={isLead} />
+          <AttendancePhoto fileUrl={log.fileUrl} />
+          <AttendanceInfoCard log={log} />
         </ScrollView>
-        {renderActions()}
+        <AttendanceActions
+          log={log}
+          isLead={isLead}
+          today={today}
+          busyAction={busyAction}
+          onReject={() => setShowRejectModal(true)}
+          onApprove={() => handleDecision("approve", "")}
+          onDelete={askDelete}
+          onEdit={() => navigation.navigate("NewAttendance", {attendance: log})}
+          onCopy={() => navigation.navigate("NewAttendance", {copyFrom: log})}
+        />
       </>
     );
   }
@@ -366,43 +219,21 @@ const AttendanceDetailScreen = () => {
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
 
-      <View style={s.header}>
+      <View style={styles.header}>
         <TouchableOpacity
-          style={s.iconButton}
+          style={styles.iconButton}
           onPress={() => navigation.goBack()}
           accessibilityLabel="Back">
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>Work log</Text>
-        <View style={s.iconButton} />
+        <Text style={styles.headerTitle}>Work log</Text>
+        <View style={styles.iconButton} />
       </View>
 
       {renderBody()}
-
-      {/* Foto kerja ukuran penuh */}
-      <AppModal
-        visible={showPhoto}
-        transparent
-        onRequestClose={() => setShowPhoto(false)}>
-        <View style={s.photoModal}>
-          <TouchableOpacity
-            style={s.photoClose}
-            onPress={() => setShowPhoto(false)}
-            accessibilityLabel="Close">
-            <Icon name="close" size={30} color={theme.onPrimary} />
-          </TouchableOpacity>
-          {log && log.fileUrl && (
-            <Image
-              source={{uri: log.fileUrl}}
-              style={s.photoFull}
-              resizeMode="contain"
-            />
-          )}
-        </View>
-      </AppModal>
 
       <ApprovalNotesModal
         visible={showRejectModal}
@@ -416,16 +247,13 @@ const AttendanceDetailScreen = () => {
       <Snackbar {...snackbar} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: theme.background,
-    },
-    flex: {
-      flex: 1,
     },
     header: {
       ...surface.header(theme),
@@ -452,60 +280,6 @@ const createStyles = theme =>
       ...surface.content(),
       padding: SPACING.md,
       gap: SPACING.smd,
-    },
-    card: {
-      ...surface.card(theme),
-      padding: SPACING.md,
-    },
-    statusTop: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-    },
-    ...getStatusBadgeStyles(theme),
-    metaText: {
-      ...TYPOGRAPHY.footnote,
-      color: theme.textSecondary,
-    },
-    statusLine: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.textMain,
-      marginTop: SPACING.sm,
-    },
-    rejectBox: {
-      marginTop: SPACING.sm,
-    },
-    photo: {
-      width: "100%",
-      height: 260,
-      borderRadius: RADIUS.lg,
-    },
-    footer: {
-      flexDirection: "row",
-      gap: SPACING.sm,
-      paddingHorizontal: SPACING.md,
-      paddingTop: SPACING.sm,
-      paddingBottom: SPACING.md,
-      backgroundColor: theme.background,
-      borderTopWidth: 1,
-      borderTopColor: theme.separator,
-    },
-    photoModal: {
-      flex: 1,
-      backgroundColor: theme.overlayStrong,
-      justifyContent: "center",
-      alignItems: "center",
-    },
-    photoClose: {
-      position: "absolute",
-      top: 40,
-      right: 20,
-      zIndex: 1,
-      padding: SPACING.sm,
-    },
-    photoFull: {
-      width: "92%",
-      height: "80%",
     },
   });
 

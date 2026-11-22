@@ -35,13 +35,36 @@ import NotificationsScreen from "../../features/notifications/NotificationsScree
 
 const Stack = createStackNavigator();
 
-// Wrapper component to handle role-based navigation
-const MainNavigator = () => {
+// Perpindahan layar berupa fade.
+function fadeCard(props) {
+  return {
+    cardStyle: {
+      opacity: props.current.progress,
+    },
+  };
+}
+
+// Layar Home sesuai peran.
+function MainNavigator() {
   const [userRole, setUserRole] = useState(null);
-  // Akun tanpa tanda tangan → "Complete your profile" sebelum Home (RANCANGAN §3.2, POC-22).
-  // Dibaca dari cache user. Later hanya berlaku sampai app ditutup, jadi layar muncul lagi saat app dibuka.
+  // Later berlaku sampai app ditutup.
   const [needsSignature, setNeedsSignature] = useState(false);
-  const [profileSkipped, setProfileSkipped] = useState(false);
+  const [isProfileSkipped, setIsProfileSkipped] = useState(false);
+
+  // Baca peran dan status tanda tangan dari profil tersimpan.
+  async function loadUserRole() {
+    try {
+      const userData = await AsyncStorage.getItem(STORAGE_KEYS.USER_DATA);
+      if (userData) {
+        const user = JSON.parse(userData);
+        setUserRole(user.roleName);
+        setNeedsSignature(Boolean(user.needsSignature));
+        Logger.info("👤 User role loaded:", user.roleName);
+      }
+    } catch (error) {
+      Logger.error("Failed to load user role:", error);
+    }
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -49,58 +72,45 @@ const MainNavigator = () => {
     }, []),
   );
 
-  // Notifikasi yang diketuk sebelum login atau sebelum app siap dibuka setelah layar utama tampil.
+  // Buka notifikasi yang tertunda.
   useEffect(() => {
     flushPendingNotification();
   }, []);
 
-  const loadUserRole = async () => {
-    try {
-      const userData = await AsyncStorage.getItem(STORAGE_KEYS.USER_DATA);
-      if (userData) {
-        const user = JSON.parse(userData);
-        setUserRole(user.roleName);
-        setNeedsSignature(!!user.needsSignature);
-        Logger.info("👤 User role loaded:", user.roleName);
-      }
-    } catch (error) {
-      Logger.error("Failed to load user role:", error);
-    }
-  };
-
-  if (needsSignature && !profileSkipped) {
+  if (needsSignature && !isProfileSkipped) {
     return (
       <SignatureSetupScreen
         reminder
         onCompleted={() => setNeedsSignature(false)}
-        onLater={() => setProfileSkipped(true)}
+        onLater={() => setIsProfileSkipped(true)}
       />
     );
   }
 
-  // Show Lead navigator for Lead role, otherwise show employee navigator
   if (userRole === "Lead") {
     return <LeadBottomTabNavigator />;
   }
 
   return <BottomTabNavigator />;
-};
+}
 
-// Murni daftar layar, tanpa efek samping global — dipakai RootNavigator dan
-// tiap frame DevMultiPreview. Efek global (FCM, dsb.) tempatnya di RootNavigator.
-const RootStack = ({isOnboarded, initialAuthRoute = "Login"}) => {
-  const initialRouteName = isOnboarded ? initialAuthRoute : "Splash";
+// Layar awal aplikasi.
+function RootStack(props) {
+  const isOnboarded = props.isOnboarded;
+  let initialRouteName = "Splash";
+  if (isOnboarded) {
+    initialRouteName = "Login";
+    if (props.initialAuthRoute) {
+      initialRouteName = props.initialAuthRoute;
+    }
+  }
 
   return (
     <Stack.Navigator
       initialRouteName={initialRouteName}
       screenOptions={{
         headerShown: false,
-        cardStyleInterpolator: ({current: {progress}}) => ({
-          cardStyle: {
-            opacity: progress,
-          },
-        }),
+        cardStyleInterpolator: fadeCard,
       }}>
       {/* Onboarding Flow */}
       {!isOnboarded && (
@@ -121,11 +131,10 @@ const RootStack = ({isOnboarded, initialAuthRoute = "Login"}) => {
       <Stack.Screen name="SignupCode" component={SignupCodeScreen} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
 
-      {/* Main App - Role-based Bottom Tab Navigator */}
+      {/* Tab utama sesuai peran */}
       <Stack.Screen name="Home" component={MainNavigator} />
 
-      {/* Approval Screen (Lead) — juga dipakai sebagai deep-link target dari
-          push notification "ada pengajuan baru menunggu approval Anda" */}
+      {/* Approval Lead, juga tujuan push "ada pengajuan baru" */}
       <Stack.Screen name="Approval" component={ApprovalScreen} />
 
       {/* Attendance Screens */}
@@ -142,7 +151,7 @@ const RootStack = ({isOnboarded, initialAuthRoute = "Login"}) => {
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
       <Stack.Screen name="Signature" component={SignatureSetupScreen} />
 
-      {/* Feedback Lead: form penilaian dan riwayat penilaian yang pernah dikirim */}
+      {/* Feedback Lead */}
       <Stack.Screen name="AssessmentForm" component={AssessmentFormScreen} />
       <Stack.Screen name="MyAssessments" component={MyAssessmentsScreen} />
 
@@ -167,6 +176,6 @@ const RootStack = ({isOnboarded, initialAuthRoute = "Login"}) => {
       />
     </Stack.Navigator>
   );
-};
+}
 
 export default RootStack;

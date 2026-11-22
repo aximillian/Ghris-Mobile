@@ -1,12 +1,13 @@
 import {useState, useCallback} from "react";
 
+// Isi dialog saat tertutup.
 const CLOSED = {
   visible: false,
   type: "info",
   variant: undefined,
   title: "",
   message: "",
-  confirmText: "OK",
+  confirmText: "Close",
   cancelText: "Cancel",
   confirmVariant: "primary",
   onConfirm: undefined,
@@ -14,48 +15,49 @@ const CLOSED = {
   actions: undefined,
 };
 
-/**
- * useDialog — manages ConfirmModal state
- *
- * Returns:
- *   dialogProps  — spread into <ConfirmModal {...dialogProps} />
- *   show(config) — open modal with given config
- *   close()      — force-close modal
- *
- * Config keys match ConfirmModal props. onConfirm/onCancel callbacks are
- * automatically wrapped to close the modal before calling the user callback.
- */
-export const useDialog = () => {
+// Dialog bersama untuk layar.
+export function useDialog() {
   const [state, setState] = useState(CLOSED);
 
+  // Tutup dialog.
   const close = useCallback(() => {
-    setState(prev => ({...prev, visible: false}));
+    setState(previous => ({...previous, visible: false}));
   }, []);
 
+  // Buka dialog.
   const show = useCallback(
     config => {
       const userConfirm = config.onConfirm;
       const userCancel = config.onCancel;
 
+      // Tutup lalu jalankan fungsi konfirmasi dari pemanggil.
+      function handleConfirm() {
+        close();
+        if (userConfirm) {
+          userConfirm();
+        }
+      }
+
+      // Tutup lalu jalankan fungsi batal dari pemanggil.
+      function handleCancel() {
+        close();
+        if (userCancel) {
+          userCancel();
+        }
+      }
+
       setState({
         ...CLOSED,
         ...config,
         visible: true,
-        onConfirm: () => {
-          close();
-          userConfirm && userConfirm();
-        },
-        onCancel: () => {
-          close();
-          userCancel && userCancel();
-        },
+        onConfirm: handleConfirm,
+        onCancel: handleCancel,
       });
     },
     [close],
   );
 
-  // Tampilkan pertanyaan Service (409 errors.confirm). onContinue(true) dipanggil bila user memilih lanjut,
-  // lalu layar mengirim ulang body yang sama + Confirmed: true. Hasil true berarti error sudah ditangani di sini.
+  // Tampilkan pertanyaan Service.
   const askConfirm = useCallback(
     (error, onContinue) => {
       if (!error || !error.confirm) {
@@ -80,5 +82,10 @@ export const useDialog = () => {
     [show],
   );
 
-  return {dialogProps: {...state, onClose: close}, show, close, askConfirm};
-};
+  return {
+    dialogProps: {...state, onClose: close},
+    show: show,
+    close: close,
+    askConfirm: askConfirm,
+  };
+}

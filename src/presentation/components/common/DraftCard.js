@@ -1,4 +1,3 @@
-// Kartu draf di atas daftar: pengajuan yang belum terkirim, hanya bisa dikirim ulang atau dibuang.
 import React, {useMemo} from "react";
 import {View, Text, StyleSheet} from "react-native";
 import Button from "./Button";
@@ -21,43 +20,44 @@ function formatSavedAt(value) {
   return `Saved ${day}, ${time}`;
 }
 
-// lines berisi baris ringkasan {icon, text}.
-const DraftCard = ({title, lines, savedAt, sending, onResend, onDiscard}) => {
+// Kartu satu draf. lines berisi baris ringkasan {icon, text}.
+function DraftCard(props) {
+  const {title, lines, savedAt, sending, onResend, onDiscard} = props;
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <View style={s.card}>
-      <View style={s.headerRow}>
-        <Text style={s.title} numberOfLines={1}>
+    <View style={styles.card}>
+      <View style={styles.headerRow}>
+        <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>
-        <View style={s.badge}>
-          <Text style={s.badgeText}>Not sent</Text>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>Not sent</Text>
         </View>
       </View>
       {lines.map(line => (
         <MetaLine key={line.text} icon={line.icon} text={line.text} />
       ))}
       <MetaLine icon="content-save-outline" text={formatSavedAt(savedAt)} />
-      <View style={s.actions}>
+      <View style={styles.actions}>
         <Button
           title="Discard"
           variant="dangerTertiary"
           onPress={onDiscard}
           disabled={sending}
-          style={s.action}
+          style={styles.action}
         />
         <Button
           title="Resend"
           onPress={onResend}
           loading={sending}
-          style={s.action}
+          style={styles.action}
         />
       </View>
     </View>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

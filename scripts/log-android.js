@@ -1,10 +1,5 @@
 /* eslint-env node */
-// `npm run log:android` — terminal khusus log API GhrisMob (build debug).
-// Menyalakan server log lokal dan `adb reverse` agar emulator/HP (USB) bisa
-// mengirim ke localhost:<port> komputer ini. Pasangan src/infrastructure/logger/ApiLogger.js.
-//
-//   npm run log:android              tampilkan request & response beserta body
-//   npm run log:android -- --no-body hanya baris ringkas (method, url, status, durasi)
+// Terminal log API Mob, jalankan npm run log:android.
 const http = require("http");
 const path = require("path");
 const fs = require("fs");
@@ -33,7 +28,7 @@ function adbPath() {
   return candidate && fs.existsSync(candidate) ? candidate : "adb";
 }
 
-// Diulang berkala: reverse hilang saat emulator/HP dicabut atau di-restart.
+// Ulangi berkala karena reverse bisa hilang.
 let reverseOk = null;
 function ensureReverse() {
   execFile(adbPath(), ["reverse", `tcp:${PORT}`, `tcp:${PORT}`], err => {

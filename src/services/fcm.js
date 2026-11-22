@@ -1,4 +1,3 @@
-// Push notification: daftarkan token HP ke Service, tampilkan push saat app terbuka, dan buka layar tujuan saat diketuk.
 import messaging from "@react-native-firebase/messaging";
 import PushNotification, {Importance} from "react-native-push-notification";
 import {httpClient} from "../infrastructure/http/HttpClient";
@@ -13,20 +12,21 @@ import {SecureStorage} from "../infrastructure/storage/SecureStorage";
 import {isTokenExpired} from "../shared/utils/jwt";
 import {emitNotificationsChanged} from "../shared/utils/notificationEvents";
 
-// ID channel notifikasi, harus sama dengan default_notification_channel_id di AndroidManifest.xml.
+// ID channel notifikasi.
 const CHANNEL_ID = "ghris-default";
 
 let channelCreated = false;
-let foregroundUnsub = null;
-let tokenRefreshUnsub = null;
-// Naik setiap push dilepas (logout atau sesi habis). registerFcm yang dimulai sebelumnya berhenti sendiri.
+// Fungsi berhenti mendengar push.
+let foregroundUnsubscribe = null;
+let tokenRefreshUnsubscribe = null;
+// Naik setiap push dilepas.
 let generation = 0;
-// Tujuan dari notifikasi yang diketuk sebelum navigasi siap atau sebelum login.
+// Tujuan notifikasi yang tertunda.
 let pendingData = null;
 
 // ===== Tampilan push saat app terbuka =====
 
-// Siapkan library tampilan notifikasi lokal dan channel-nya. Firebase yang menerima pesan.
+// Siapkan notifikasi lokal.
 export function configurePushNotifications() {
   PushNotification.configure({
     // Notifikasi lokal yang diketuk saat app terbuka.
@@ -59,8 +59,8 @@ export function configurePushNotifications() {
   }
 }
 
-// Tampilkan push sebagai notifikasi sistem walaupun app sedang terbuka.
-export function displayNotification(remoteMessage) {
+// Tampilkan push saat app terbuka.
+function displayNotification(remoteMessage) {
   let notification = {};
   let data = {};
   if (remoteMessage && remoteMessage.notification) {
@@ -87,20 +87,21 @@ export function displayNotification(remoteMessage) {
   });
 }
 
-// Push masuk saat app terbuka: tampilkan, lalu kabari lonceng supaya jumlahnya dimuat ulang.
+// Push masuk saat app terbuka.
 export function setupForegroundHandler() {
-  if (foregroundUnsub) {
-    return foregroundUnsub;
+  if (foregroundUnsubscribe) {
+    return foregroundUnsubscribe;
   }
-  foregroundUnsub = messaging().onMessage(async remoteMessage => {
+  foregroundUnsubscribe = messaging().onMessage(async remoteMessage => {
     displayNotification(remoteMessage);
     emitNotificationsChanged();
   });
-  return foregroundUnsub;
+  return foregroundUnsubscribe;
 }
 
 // ===== Token HP =====
 
+// Kirim token push HP ini ke Service.
 async function sendTokenToBackend(token) {
   try {
     await httpClient.post(API_ENDPOINTS.NOTIFICATION.REGISTER_TOKEN, {
@@ -112,15 +113,17 @@ async function sendTokenToBackend(token) {
   }
 }
 
-// Ambil token. Kegagalan SERVICE_NOT_AVAILABLE biasanya sementara, jadi dicoba lagi setelah 2, 4, lalu 8 detik.
+// Ambil token, coba lagi kalau gagal.
 async function getTokenWithRetry() {
   const maxAttempts = 4;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       return await messaging().getToken();
     } catch (error) {
-      const transient = String(error.message).includes("SERVICE_NOT_AVAILABLE");
-      if (!transient || attempt === maxAttempts) {
+      const isTemporary = String(error.message).includes(
+        "SERVICE_NOT_AVAILABLE",
+      );
+      if (!isTemporary || attempt === maxAttempts) {
         throw error;
       }
       const delay = 1000 * Math.pow(2, attempt);
@@ -132,30 +135,29 @@ async function getTokenWithRetry() {
 
 // Push HP ini sudah terdaftar dan sedang mendengar token baru.
 export function isPushRegistered() {
-  return tokenRefreshUnsub !== null;
+  return tokenRefreshUnsubscribe !== null;
 }
 
-// Daftarkan HP ini untuk push. Hanya memeriksa izin, tidak bertanya.
-// Dipanggil setelah login, saat app dibuka dengan sesi, dan setelah izin diberikan.
+// Daftarkan HP ini untuk push.
 export async function registerFcm() {
-  const mine = generation;
+  const myGeneration = generation;
   try {
     const permission = await checkNotificationPermission();
-    if (permission !== "granted" || mine !== generation) {
+    if (permission !== "granted" || myGeneration !== generation) {
       return;
     }
     const token = await getTokenWithRetry();
-    // Logout terjadi selagi menunggu token: jangan kirim token ke akun yang sudah keluar.
-    if (!token || mine !== generation) {
+    // Jangan kirim token setelah logout.
+    if (!token || myGeneration !== generation) {
       return;
     }
     await sendTokenToBackend(token);
-    if (mine !== generation) {
+    if (myGeneration !== generation) {
       return;
     }
-    // Token bisa berubah; kirim ulang setiap kali berubah.
-    if (!tokenRefreshUnsub) {
-      tokenRefreshUnsub = messaging().onTokenRefresh(newToken => {
+    // Token bisa berubah, jadi kirim ulang setiap kali berubah.
+    if (!tokenRefreshUnsubscribe) {
+      tokenRefreshUnsubscribe = messaging().onTokenRefresh(newToken => {
         sendTokenToBackend(newToken);
       });
     }
@@ -164,13 +166,13 @@ export async function registerFcm() {
   }
 }
 
-// Berhenti mendengar token baru lalu hapus token di HP ini. registerFcm yang sedang berjalan ikut berhenti.
+// Hapus token di HP ini.
 async function removeLocalPushToken() {
   generation = generation + 1;
   try {
-    if (tokenRefreshUnsub) {
-      tokenRefreshUnsub();
-      tokenRefreshUnsub = null;
+    if (tokenRefreshUnsubscribe) {
+      tokenRefreshUnsubscribe();
+      tokenRefreshUnsubscribe = null;
     }
     await messaging().deleteToken();
   } catch (error) {
@@ -178,7 +180,7 @@ async function removeLocalPushToken() {
   }
 }
 
-// Logout biasa: Service menghapus token dulu (butuh login), lalu token di HP dihapus.
+// Logout biasa.
 export async function unregisterFcm() {
   pendingData = null;
   try {
@@ -189,20 +191,26 @@ export async function unregisterFcm() {
   await removeLocalPushToken();
 }
 
-// Sesi habis (401): Service tidak bisa dipanggil lagi, jadi cukup hapus token di HP.
+// Sesi habis.
 export async function stopPushLocal() {
   await removeLocalPushToken();
 }
 
 // ===== Tujuan saat notifikasi diketuk =====
 
-// Layar tujuan dari type dan action, sama untuk push dan kotak notifikasi. Hasilnya {name, params} atau null.
+// Layar tujuan notifikasi.
 export function targetOf(data) {
-  const type = String(data.type || "");
-  const action = String(data.action || "");
+  let type = "";
+  if (data.type) {
+    type = String(data.type);
+  }
+  let action = "";
+  if (data.action) {
+    action = String(data.action);
+  }
   const referenceId = data.referenceId;
 
-  // Pengajuan baru dikirim ke Lead: buka Approval di segmen jenisnya.
+  // Pengajuan baru ke Lead.
   if (action === "created") {
     return {name: "Approval", params: {initialTabKey: type}};
   }
@@ -233,7 +241,7 @@ export function targetOf(data) {
   return null;
 }
 
-// Tandai satu notifikasi dibaca. Gagal tidak apa-apa, notifikasinya tetap terlihat di kotak notifikasi.
+// Tandai notifikasi dibaca.
 async function markRead(notificationId) {
   try {
     await httpClient.post("/notification/mark-read", {
@@ -245,14 +253,17 @@ async function markRead(notificationId) {
   emitNotificationsChanged();
 }
 
-// Buka layar tujuan dari data push. Kalau navigasi belum siap atau belum login, tujuannya disimpan dulu.
-export async function navigateFromData(data) {
+// Buka layar tujuan push.
+async function navigateFromData(data) {
   if (!data || !data.type) {
     return;
   }
   const token = await SecureStorage.getToken();
-  const loggedIn = Boolean(token) && !isTokenExpired(token);
-  if (!navigationRef.isReady() || !loggedIn) {
+  let isLoggedIn = false;
+  if (token && !isTokenExpired(token)) {
+    isLoggedIn = true;
+  }
+  if (!navigationRef.isReady() || !isLoggedIn) {
     pendingData = data;
     return;
   }
@@ -265,7 +276,7 @@ export async function navigateFromData(data) {
   }
 }
 
-// Buka tujuan yang tertunda. Dipanggil saat layar utama (setelah login) tampil.
+// Buka tujuan yang tertunda.
 export function flushPendingNotification() {
   if (!pendingData) {
     return;
@@ -275,19 +286,16 @@ export function flushPendingNotification() {
   navigateFromData(data);
 }
 
-// Notifikasi diketuk saat app di background, atau app dibuka dari notifikasi saat tertutup.
-export function setupNotificationOpenHandlers() {
+// Notifikasi diketuk.
+export async function setupNotificationOpenHandlers() {
   messaging().onNotificationOpenedApp(remoteMessage => {
     if (remoteMessage && remoteMessage.data) {
       navigateFromData(remoteMessage.data);
     }
   });
 
-  messaging()
-    .getInitialNotification()
-    .then(remoteMessage => {
-      if (remoteMessage && remoteMessage.data) {
-        navigateFromData(remoteMessage.data);
-      }
-    });
+  const initialMessage = await messaging().getInitialNotification();
+  if (initialMessage && initialMessage.data) {
+    navigateFromData(initialMessage.data);
+  }
 }

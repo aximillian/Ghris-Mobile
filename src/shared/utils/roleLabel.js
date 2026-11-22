@@ -1,5 +1,9 @@
-// Nama role di data tetap "Tenaga Kerja"; di layar disebut "Talent"
-// (glosarium UI-GUIDELINES A §10, sama dengan roleLabel() di CMS).
 const ROLE_LABELS = {"Tenaga Kerja": "Talent"};
 
-export const roleLabel = roleName => ROLE_LABELS[roleName] || roleName;
+// Ubah nama peran dari data jadi teks layar.
+export function roleLabel(roleName) {
+  if (ROLE_LABELS[roleName]) {
+    return ROLE_LABELS[roleName];
+  }
+  return roleName;
+}

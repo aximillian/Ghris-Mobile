@@ -1,6 +1,3 @@
-// Palet warna Mob. Nilai light sama dengan hex CMS, dark punya nilai sendiri. Nama kunci lama tetap dipakai sebagai alias.
-// Biru satu-satunya warna aksi; judul dan teks memakai ink, bukan biru.
-
 const PALETTE = {
   primary50: "#EEF3FC",
   primary100: "#DCE6F8",
@@ -99,8 +96,7 @@ export const COLORS = {
   info: PALETTE.primary500,
   infoLight: PALETTE.primary50,
 
-  // Status 2 level (Leave/Reimbursement): Pending=warning -> Approved by
-  // Lead=info -> Approved by HR=success; Rejected=danger. (B §2.4)
+  // Status Leave dan Reimbursement.
   statusPendingBg: PALETTE.warningBg,
   statusPendingText: PALETTE.warningText,
   statusRejectedBg: PALETTE.dangerBg,
@@ -112,13 +108,25 @@ export const COLORS = {
   statusNeutralBg: PALETTE.neutral100,
   statusNeutralText: PALETTE.neutral500,
 
-  // Attendance 1 level (Lead = final): Pending=warning, Approved=success.
+  // Status Attendance.
   statusAttendancePendingBg: PALETTE.warningBg,
   statusAttendancePendingText: PALETTE.warningText,
   statusAttendanceApprovedBg: PALETTE.secondary50,
   statusAttendanceApprovedText: PALETTE.secondary700,
 
-  // Ungu di luar palet (B §9.2) — dipetakan ke primary 300 / 50.
+  // Badge status solid.
+  badgeWarningBg: "#D6A32A",
+  badgeWarningText: PALETTE.ink,
+  badgeInfoBg: PALETTE.primary500,
+  badgeInfoText: "#FFFFFF",
+  badgeSuccessBg: PALETTE.secondary700,
+  badgeSuccessText: "#FFFFFF",
+  badgeDangerBg: PALETTE.dangerText,
+  badgeDangerText: "#FFFFFF",
+  badgeNeutralBg: PALETTE.neutral500,
+  badgeNeutralText: "#FFFFFF",
+
+  // Nama lama "ungu", warnanya kini biru muda dari palet.
   accentPurple: PALETTE.primary300,
   tintPurpleBg: PALETTE.primary50,
 
@@ -129,7 +137,7 @@ export const COLORS = {
   tabBarInactive: PALETTE.neutral400,
 
   // ── Lapisan ──────────────────────────────────────────────────────────────
-  shadow: PALETTE.ink, // bayangan berbasis ink, tidak berwarna (D4)
+  shadow: PALETTE.ink, // bayangan abu gelap, tidak berwarna
   overlay: "rgba(6,6,6,0.40)", // backdrop modal
   overlayStrong: "rgba(6,6,6,0.92)", // viewer gambar layar penuh
   onPrimaryMuted: "rgba(255,255,255,0.80)", // teks sekunder di atas primary
@@ -140,8 +148,7 @@ export const COLORS = {
   opacity: {low: 0.3, medium: 0.6, high: 0.9},
 };
 
-// Dark mode (B §2.6) — belum diaktifkan (ThemeContext mengunci light), tetapi
-// setiap kunci punya padanan agar siap dipakai.
+// Warna mode gelap.
 export const DARK_COLORS = {
   ...COLORS,
   isDark: true,
@@ -214,6 +221,18 @@ export const DARK_COLORS = {
   statusAttendanceApprovedBg: "#12291F",
   statusAttendanceApprovedText: "#4FD8AB",
 
+  // Badge solid di dark mode.
+  badgeWarningBg: "#F2C230",
+  badgeWarningText: PALETTE.ink,
+  badgeInfoBg: PALETTE.primary400,
+  badgeInfoText: PALETTE.ink,
+  badgeSuccessBg: "#4FD8AB",
+  badgeSuccessText: PALETTE.ink,
+  badgeDangerBg: "#FF6B5E",
+  badgeDangerText: PALETTE.ink,
+  badgeNeutralBg: "#A3AAB8",
+  badgeNeutralText: PALETTE.ink,
+
   accentPurple: PALETTE.primary400,
   tintPurpleBg: "#1A2747",
 
@@ -225,9 +244,4 @@ export const DARK_COLORS = {
   shadow: "#000000",
   overlay: "rgba(0,0,0,0.60)",
   overlayStrong: "rgba(0,0,0,0.95)",
-};
-
-export const ColorScheme = {
-  light: COLORS,
-  dark: DARK_COLORS,
 };

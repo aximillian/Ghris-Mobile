@@ -1,11 +1,10 @@
-// Panggilan API fitur Attendance (laporan kerja harian): ringkasan, daftar, detail, kirim, ubah, hapus, dan keputusan Lead.
 import {Platform} from "react-native";
 import {httpClient} from "../../infrastructure/http/HttpClient";
 import {API_CONFIG} from "../../shared/constants/ApiConstants";
 import {buildFileUrl} from "../../shared/utils/fileUrl";
 import {readApprovalState} from "../../shared/utils/approvalState";
 
-// Ambil "HH:MM" dari jam Service, contoh "08:30:00" jadi "08:30".
+// Ambil "HH:MM" dari jam Service.
 function shortTime(value) {
   if (!value) {
     return "";
@@ -13,8 +12,7 @@ function shortTime(value) {
   return String(value).slice(0, 5);
 }
 
-// Rapikan satu laporan kerja dari Service jadi objek untuk layar.
-// Nama field ini juga dipakai layar Approval dan Home, jadi jangan diganti.
+// Rapikan satu laporan kerja.
 function mapAttendance(item) {
   let projectName = null;
   if (item.project) {
@@ -26,11 +24,11 @@ function mapAttendance(item) {
   if (item.user) {
     userName = item.user.UserName;
     userEmail = item.user.UserEmail;
-    // Talent nonaktif: laporannya ditahan dan belum bisa diputuskan.
+    // Talent nonaktif, laporannya ditahan.
     isOnHold = item.user.IsActive === false;
   }
 
-  // Laporan kerja hanya diperiksa Lead. Setelah disetujui Lead sudah final, tidak menunggu HR.
+  // Laporan kerja final di Lead.
   const approval = readApprovalState(item);
   let waitingFor = null;
   let waitingSince = null;
@@ -39,7 +37,7 @@ function mapAttendance(item) {
     waitingSince = item.createdAt;
   }
 
-  // Data lama tanpa tanggal kerja memakai tanggal tugas diterima.
+  // Data lama memakai tanggal tugas.
   let workDate = item.AttendanceWorkDate;
   if (!workDate) {
     workDate = item.AttendanceDateTaskReceived;
@@ -71,7 +69,7 @@ function mapAttendance(item) {
   };
 }
 
-// Ubah foto berstempel jadi bentuk {uri, type, name} yang dibaca FormData.
+// Ubah foto jadi bentuk FormData.
 function toUploadFile(photo) {
   let uri = photo.uri;
   if (Platform.OS === "ios") {
@@ -84,8 +82,7 @@ function toUploadFile(photo) {
   return {uri: uri, type: "image/jpeg", name: name};
 }
 
-// Isi form jadi FormData. form berisi workDate, taskReceived, taskDue ("YYYY-MM-DD"),
-// startTime, endTime ("HH:MM"), dan activity.
+// Isi form jadi FormData.
 function buildFormBody(form, photo) {
   const body = new FormData();
   body.append("AttendanceWorkDate", form.workDate);
@@ -102,7 +99,7 @@ function buildFormBody(form, photo) {
 
 // ===== Talent =====
 
-// Ringkasan untuk kartu Today, kartu status Home, dan form: status Team, laporan hari ini, hari terlewat, dan bulan ini.
+// Ringkasan untuk Today dan Home.
 export async function getAttendanceSummary() {
   const response = await httpClient.post("/attendance/summary", {});
   const data = response.data;
@@ -125,13 +122,7 @@ export async function getAttendanceSummary() {
   };
 }
 
-// Laporan kerja hari ini, atau null kalau belum ada. Dipakai Home.
-export async function getTodayAttendance() {
-  const summary = await getAttendanceSummary();
-  return summary.todayLog;
-}
-
-// Ambil satu halaman laporan kerja sendiri, yang menunggu di atas.
+// Satu halaman laporan kerja sendiri.
 export async function getMyAttendance(page, limit) {
   const response = await httpClient.post("/attendance/my-attendance", {
     page: page,
@@ -144,7 +135,7 @@ export async function getMyAttendance(page, limit) {
   return list;
 }
 
-// Ambil satu laporan kerja. Dipakai Talent pemilik dan Lead yang memutuskannya.
+// Ambil satu laporan kerja.
 export async function getAttendance(attendanceId) {
   const response = await httpClient.post("/attendance/detail", {
     AttendanceId: attendanceId,
@@ -152,7 +143,7 @@ export async function getAttendance(attendanceId) {
   return mapAttendance(response.data);
 }
 
-// Kirim laporan kerja baru. Foto wajib. Hasilnya pesan dari Service.
+// Kirim laporan kerja baru.
 export async function createAttendance(form, photo) {
   const response = await httpClient.post(
     "/attendance/create",
@@ -165,7 +156,7 @@ export async function createAttendance(form, photo) {
   return response.message;
 }
 
-// Ubah laporan kerja yang belum diputuskan. photo null berarti foto lama tetap dipakai.
+// Ubah laporan kerja.
 export async function updateAttendance(attendanceId, form, photo) {
   const body = buildFormBody(form, photo);
   body.append("AttendanceId", attendanceId);
@@ -186,7 +177,7 @@ export async function deleteAttendance(attendanceId) {
 
 // ===== Lead =====
 
-// Ambil satu halaman laporan kerja Team yang menunggu Lead ini atau pernah ia putuskan, yang menunggu di atas.
+// Laporan kerja Team untuk Lead.
 export async function getTeamAttendance(page, limit) {
   const response = await httpClient.post("/attendance/pending-approval", {
     page: page,
@@ -199,8 +190,7 @@ export async function getTeamAttendance(page, limit) {
   return list;
 }
 
-// Setujui atau tolak laporan kerja. updatedAt = versi yang dilihat Lead; kalau Talent sudah mengubahnya, Service menolak.
-// action "approve" atau "reject". Hasilnya pesan dari Service.
+// Setujui atau tolak laporan kerja.
 export async function decideAttendance(attendanceId, action, notes, updatedAt) {
   const response = await httpClient.post("/attendance/approve", {
     AttendanceId: attendanceId,

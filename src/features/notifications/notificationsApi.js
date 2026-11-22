@@ -1,4 +1,3 @@
-// Panggilan API kotak notifikasi: daftar terbaru, jumlah belum dibaca, dan tandai dibaca.
 import {httpClient} from "../../infrastructure/http/HttpClient";
 
 // Ubah satu baris dari Service jadi bentuk yang dipakai layar.
@@ -15,7 +14,7 @@ function mapNotification(row) {
   };
 }
 
-// 50 notifikasi terbaru dan jumlah yang belum dibaca. Hasilnya {items, unreadCount}.
+// Notifikasi terbaru dan jumlah belum dibaca.
 export async function getNotifications() {
   const response = await httpClient.post("/notification/my-list", {});
   const items = [];
@@ -31,7 +30,7 @@ export async function getUnreadCount() {
   return result.unreadCount;
 }
 
-// Tandai satu notifikasi dibaca. Hasilnya jumlah yang masih belum dibaca.
+// Tandai satu notifikasi dibaca.
 export async function markNotificationRead(notificationId) {
   const response = await httpClient.post("/notification/mark-read", {
     NotificationId: notificationId,

@@ -12,7 +12,7 @@ import {useAppTheme} from "../../theme/useAppTheme";
 import {SPACING, RADIUS, SHADOWS} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 
-// Ikon dalam lingkaran tonal (B §2.4): warna ikon 700 + latar tint 50.
+// Ikon dialog.
 const ICON_MAP = {
   error: {name: "alert-circle-outline", colorKey: "error", bgKey: "errorLight"},
   success: {
@@ -35,59 +35,152 @@ const ICON_MAP = {
   delete: {name: "trash-can-outline", colorKey: "error", bgKey: "errorLight"},
 };
 
-/**
- * ConfirmModal — custom styled dialog to replace React Native Alert.alert
- *
- * Props:
- *   visible      boolean
- *   type         'confirm' | 'info' | 'actions'
- *   variant      'error' | 'success' | 'warning' | 'info' | 'confirm' | 'logout' | 'delete'
- *   title        string
- *   message      string
- *   confirmText  string (default 'OK')
- *   cancelText   string (default 'Cancel')
- *   confirmVariant 'primary' | 'destructive' | 'success'
- *   onConfirm    fn
- *   onCancel     fn   (omit → no cancel button, info mode)
- *   actions      [{ text, onPress, variant? }]  (for type='actions')
- */
-const ConfirmModal = ({
-  visible = false,
-  type = "confirm",
-  variant,
-  title,
-  message,
-  confirmText = "OK",
-  cancelText = "Cancel",
-  confirmVariant = "primary",
-  onConfirm,
-  onCancel,
-  onClose,
-  actions,
-}) => {
+// Warna ikon untuk satu aksi di daftar aksi.
+function getActionIconColor(action, theme) {
+  if (action.variant === "destructive") {
+    return theme.error;
+  }
+  if (action.variant === "cancel") {
+    return theme.textSecondary;
+  }
+  return theme.primaryBlue;
+}
+
+// Warna tombol konfirmasi.
+function getConfirmColor(confirmVariant, theme) {
+  if (confirmVariant === "destructive") {
+    return theme.error;
+  }
+  if (confirmVariant === "success") {
+    return theme.success;
+  }
+  return theme.primaryBlue;
+}
+
+// Dialog bersama.
+function ConfirmModal(props) {
+  const {variant, title, message, onConfirm, onCancel, onClose, actions} =
+    props;
+  const visible = props.visible === true;
+  let type = "confirm";
+  if (props.type) {
+    type = props.type;
+  }
+  let confirmText = "Close";
+  if (props.confirmText !== undefined) {
+    confirmText = props.confirmText;
+  }
+  let cancelText = "Cancel";
+  if (props.cancelText !== undefined) {
+    cancelText = props.cancelText;
+  }
   const theme = useAppTheme();
-  const s = styles(theme);
+  const styles = createStyles(theme);
 
-  const iconCfg = variant ? ICON_MAP[variant] : null;
-  const iconColor = iconCfg
-    ? theme[iconCfg.colorKey] ?? theme.primaryBlue
-    : theme.primaryBlue;
-  const iconBg = iconCfg
-    ? theme[iconCfg.bgKey] ?? theme.primaryBlueLight
-    : theme.primaryBlueLight;
-
-  const confirmBtnStyle = () => {
-    switch (confirmVariant) {
-      case "destructive":
-        return [s.btn, {backgroundColor: theme.error}];
-      case "success":
-        return [s.btn, {backgroundColor: theme.success}];
-      default:
-        return [s.btn, {backgroundColor: theme.primaryBlue}];
+  // Ikon di atas judul, hanya kalau variant diisi.
+  let icon = null;
+  if (variant) {
+    icon = ICON_MAP[variant];
+  }
+  let iconColor = theme.primaryBlue;
+  let iconBackground = theme.primaryBlueLight;
+  if (icon) {
+    if (theme[icon.colorKey] !== undefined) {
+      iconColor = theme[icon.colorKey];
     }
-  };
+    if (theme[icon.bgKey] !== undefined) {
+      iconBackground = theme[icon.bgKey];
+    }
+  }
 
-  const dismissOnOverlay = type === "info" ? onConfirm : undefined;
+  // Dialog info tertutup saat latar diketuk.
+  let handleOverlayPress;
+  if (type === "info") {
+    handleOverlayPress = onConfirm;
+  }
+
+  // Tutup dialog lalu jalankan aksi yang dipilih.
+  function handleActionPress(action) {
+    if (onClose) {
+      onClose();
+    }
+    if (action.onPress) {
+      action.onPress();
+    }
+  }
+
+  // Susunan tombol dialog.
+  let buttons;
+  if (type === "actions" && Array.isArray(actions)) {
+    buttons = (
+      <View style={styles.actionsCol}>
+        {actions.map((action, index) => (
+          <TouchableOpacity
+            key={index}
+            style={[
+              styles.actionRow,
+              action.variant === "cancel" && styles.actionRowCancel,
+            ]}
+            activeOpacity={0.7}
+            onPress={() => handleActionPress(action)}>
+            {action.icon ? (
+              <Icon
+                name={action.icon}
+                size={20}
+                color={getActionIconColor(action, theme)}
+                style={styles.actionIcon}
+              />
+            ) : null}
+            <Text
+              style={[
+                styles.actionText,
+                action.variant === "cancel" && styles.actionTextCancel,
+                action.variant === "destructive" && {color: theme.error},
+              ]}>
+              {action.text}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    );
+  } else if (type === "info" || !onCancel) {
+    buttons = (
+      <TouchableOpacity
+        style={[
+          styles.btn,
+          styles.btnFull,
+          {backgroundColor: theme.primaryBlue},
+        ]}
+        activeOpacity={0.8}
+        onPress={onConfirm}>
+        <Text style={styles.btnText}>{confirmText}</Text>
+      </TouchableOpacity>
+    );
+  } else {
+    const confirmColor = getConfirmColor(props.confirmVariant, theme);
+    buttons = (
+      <View style={styles.btnRow}>
+        <TouchableOpacity
+          style={[styles.btn, styles.btnRowItem, styles.btnCancel]}
+          activeOpacity={0.7}
+          onPress={onCancel}>
+          <Text style={[styles.btnText, {color: theme.primaryBlue}]}>
+            {cancelText}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.btn,
+            {backgroundColor: confirmColor},
+            styles.btnRowItem,
+          ]}
+          activeOpacity={0.8}
+          onPress={onConfirm}>
+          <Text style={styles.btnText}>{confirmText}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <AppModal
@@ -95,99 +188,34 @@ const ConfirmModal = ({
       transparent
       animationType="fade"
       statusBarTranslucent>
-      <Pressable style={s.overlay} onPress={dismissOnOverlay}>
-        <Pressable style={s.card}>
-          {/* Icon badge */}
-          {iconCfg && (
-            <View style={[s.iconCircle, {backgroundColor: iconBg}]}>
-              <Icon name={iconCfg.name} size={28} color={iconColor} />
+      <Pressable style={styles.overlay} onPress={handleOverlayPress}>
+        <Pressable style={styles.card}>
+          {/* Ikon di lingkaran */}
+          {icon && (
+            <View
+              style={[styles.iconCircle, {backgroundColor: iconBackground}]}>
+              <Icon name={icon.name} size={28} color={iconColor} />
             </View>
           )}
 
           {title ? (
-            <Text style={[s.title, iconCfg ? {marginTop: SPACING.md} : null]}>
+            <Text style={[styles.title, icon ? {marginTop: SPACING.md} : null]}>
               {title}
             </Text>
           ) : null}
 
-          {message ? <Text style={s.message}>{message}</Text> : null}
+          {message ? <Text style={styles.message}>{message}</Text> : null}
 
-          <View style={s.divider} />
+          <View style={styles.divider} />
 
-          {/* Action-sheet mode: stacked buttons */}
-          {type === "actions" && Array.isArray(actions) ? (
-            <View style={s.actionsCol}>
-              {actions.map((action, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  style={[
-                    s.actionRow,
-                    action.variant === "cancel" && s.actionRowCancel,
-                  ]}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    onClose && onClose();
-                    action.onPress && action.onPress();
-                  }}>
-                  {action.icon ? (
-                    <Icon
-                      name={action.icon}
-                      size={20}
-                      color={
-                        action.variant === "destructive"
-                          ? theme.error
-                          : action.variant === "cancel"
-                          ? theme.textSecondary
-                          : theme.primaryBlue
-                      }
-                      style={s.actionIcon}
-                    />
-                  ) : null}
-                  <Text
-                    style={[
-                      s.actionText,
-                      action.variant === "cancel" && s.actionTextCancel,
-                      action.variant === "destructive" && {color: theme.error},
-                    ]}>
-                    {action.text}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          ) : type === "info" || !onCancel ? (
-            /* Info mode: single full-width OK button */
-            <TouchableOpacity
-              style={[s.btn, s.btnFull, {backgroundColor: theme.primaryBlue}]}
-              activeOpacity={0.8}
-              onPress={onConfirm}>
-              <Text style={s.btnText}>{confirmText}</Text>
-            </TouchableOpacity>
-          ) : (
-            /* Confirm mode: Cancel + Confirm row */
-            <View style={s.btnRow}>
-              <TouchableOpacity
-                style={[s.btn, s.btnRowItem, s.btnCancel]}
-                activeOpacity={0.7}
-                onPress={onCancel}>
-                <Text style={[s.btnText, {color: theme.primaryBlue}]}>
-                  {cancelText}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[...confirmBtnStyle(), s.btnRowItem]}
-                activeOpacity={0.8}
-                onPress={onConfirm}>
-                <Text style={s.btnText}>{confirmText}</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+          {buttons}
         </Pressable>
       </Pressable>
     </AppModal>
   );
-};
+}
 
-const styles = theme =>
+const createStyles = theme =>
   StyleSheet.create({
     overlay: {
       flex: 1,
@@ -237,10 +265,7 @@ const styles = theme =>
       gap: SPACING.sm,
       width: "100%",
     },
-    // Tanpa flex di sini dengan sengaja: tombol single-OK (info mode) adalah
-    // anak langsung dari `card` (flex-column), bukan dari `btnRow`. Kalau
-    // `flex: 1` dibakar di sini, tinggi tombol jadi ikut kena hitungan flex
-    // kolom `card` yang auto-height, dan collapse (tombol biru tanpa teks).
+    // Sengaja tanpa flex.
     btn: {
       minHeight: 48,
       paddingHorizontal: SPACING.md,
@@ -248,12 +273,11 @@ const styles = theme =>
       alignItems: "center",
       justifyContent: "center",
     },
-    // Dipakai tambahan HANYA untuk tombol di dalam `btnRow`, supaya berbagi
-    // lebar secara merata (flex-row, bukan flex-column seperti `card`).
+    // Lebar sama di baris dua tombol.
     btnRowItem: {
       flex: 1,
     },
-    // Cancel = tombol tonal netral (B §8 tersier di dalam dialog).
+    // Cancel memakai latar abu muda.
     btnCancel: {
       backgroundColor: theme.backgroundSecondary,
     },
@@ -265,7 +289,7 @@ const styles = theme =>
       fontSize: TYPOGRAPHY.fontSize.md,
       color: theme.onPrimary,
     },
-    /* Action-sheet styles */
+    // Daftar aksi.
     actionsCol: {
       width: "100%",
     },

@@ -1,6 +1,3 @@
-// Tanda tangan Lead dan Talent untuk timesheet. Dua mode:
-// reminder = layar "Complete your profile" saat akun belum punya tanda tangan, dengan Save dan Later (POC-22).
-// selain itu = Settings > Signature, untuk melihat dan mengganti tanda tangan.
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import {
   View,
@@ -28,7 +25,7 @@ import {Logger} from "../../infrastructure/logger/Logger";
 import {buildFileUrl} from "../../shared/utils/fileUrl";
 import {getMyProfile, saveMySignature} from "./settingsApi";
 
-// Kanvas memenuhi kotak dan tombol bawaan disembunyikan, sama dengan kanvas di Register.
+// Gaya kanvas tanda tangan.
 const signatureWebStyle = `
   .m-signature-pad { box-shadow: none; border: none; margin: 0; width: 100%; height: 100%; touch-action: none; }
   .m-signature-pad--body { border: none; width: 100%; height: 100%; touch-action: none; }
@@ -37,9 +34,13 @@ const signatureWebStyle = `
   body, html { width: 100%; height: 100%; margin: 0; padding: 0; touch-action: none; overscroll-behavior: none; }
 `;
 
-const SignatureSetupScreen = ({reminder = false, onCompleted, onLater}) => {
+// Mode pengingat atau ganti tanda tangan.
+function SignatureSetupScreen(props) {
+  const reminder = Boolean(props.reminder);
+  const onCompleted = props.onCompleted;
+  const onLater = props.onLater;
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
   const snackbar = useSnackbar();
@@ -92,7 +93,7 @@ const SignatureSetupScreen = ({reminder = false, onCompleted, onLater}) => {
     }
   }
 
-  // Kanvas mengirim gambar setelah tombol Save ditekan. Tanda tangan lama diganti setelah dikonfirmasi.
+  // Simpan tanda tangan baru.
   function handleSignatureReady(signatureBase64) {
     if (!reminder && currentSignature) {
       show({
@@ -108,19 +109,21 @@ const SignatureSetupScreen = ({reminder = false, onCompleted, onLater}) => {
     save(signatureBase64);
   }
 
+  // Minta kanvas mengirim gambarnya ke handleSignatureReady.
   function handleSavePress() {
     if (signatureRef.current) {
       signatureRef.current.readSignature();
     }
   }
 
+  // Kosongkan kanvas.
   function handleClearPress() {
     if (signatureRef.current) {
       signatureRef.current.clearSignature();
     }
   }
 
-  // Later: langsung ke Home. Layar ini muncul lagi saat app dibuka berikutnya.
+  // Later langsung ke Home.
   function handleLater() {
     if (onLater) {
       onLater();
@@ -143,50 +146,50 @@ const SignatureSetupScreen = ({reminder = false, onCompleted, onLater}) => {
     saveTitle = "Save";
   }
 
-  let currentContent = <Text style={s.emptyText}>No signature yet</Text>;
+  let currentContent = <Text style={styles.emptyText}>No signature yet</Text>;
   if (isLoadingCurrent) {
     currentContent = <ActivityIndicator color={theme.primaryBlue} />;
   } else if (currentSignature) {
     currentContent = (
       <Image
         source={{uri: currentSignature}}
-        style={s.currentImage}
+        style={styles.currentImage}
         resizeMode="contain"
       />
     );
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
 
-      <View style={s.header}>
+      <View style={styles.header}>
         {reminder ? (
-          <View style={s.iconButton} />
+          <View style={styles.iconButton} />
         ) : (
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            style={s.iconButton}
+            style={styles.iconButton}
             accessibilityLabel="Back">
             <Icon name="arrow-left" size={24} color={theme.textMain} />
           </TouchableOpacity>
         )}
-        <Text style={s.headerTitle}>{title}</Text>
-        <View style={s.iconButton} />
+        <Text style={styles.headerTitle}>{title}</Text>
+        <View style={styles.iconButton} />
       </View>
 
-      <View style={s.content}>
-        <Text style={s.infoText}>{intro}</Text>
+      <View style={styles.content}>
+        <Text style={styles.infoText}>{intro}</Text>
 
         {reminder ? null : (
-          <View style={s.currentCard}>
-            <Text style={s.label}>Current signature</Text>
+          <View style={styles.currentCard}>
+            <Text style={styles.label}>Current signature</Text>
             {currentContent}
           </View>
         )}
 
-        <Text style={s.label}>{canvasLabel}</Text>
-        <View style={s.canvasContainer}>
+        <Text style={styles.label}>{canvasLabel}</Text>
+        <View style={styles.canvasContainer}>
           <SignatureCanvas
             ref={signatureRef}
             onOK={handleSignatureReady}
@@ -200,9 +203,9 @@ const SignatureSetupScreen = ({reminder = false, onCompleted, onLater}) => {
             androidHardwareAccelerationDisabled
           />
         </View>
-        <TouchableOpacity style={s.clearButton} onPress={handleClearPress}>
+        <TouchableOpacity style={styles.clearButton} onPress={handleClearPress}>
           <Icon name="eraser" size={18} color={theme.errorColor} />
-          <Text style={s.clearText}>Clear</Text>
+          <Text style={styles.clearText}>Clear</Text>
         </TouchableOpacity>
 
         <Button
@@ -220,7 +223,7 @@ const SignatureSetupScreen = ({reminder = false, onCompleted, onLater}) => {
             fullWidth
             disabled={isSaving}
             onPress={handleLater}
-            style={s.laterButton}
+            style={styles.laterButton}
           />
         ) : null}
       </View>
@@ -229,7 +232,7 @@ const SignatureSetupScreen = ({reminder = false, onCompleted, onLater}) => {
       <Snackbar {...snackbar} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

@@ -15,7 +15,8 @@ const approvalIcon = createTabIcon("check-decagram-outline", "check-decagram");
 const feedbackIcon = createTabIcon("comment-text-outline", "comment-text");
 const settingsIcon = createTabIcon("cog-outline", "cog");
 
-const LeadBottomTabNavigator = () => {
+// Empat tab Lead.
+function LeadBottomTabNavigator() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
 
@@ -58,6 +59,6 @@ const LeadBottomTabNavigator = () => {
       />
     </Tab.Navigator>
   );
-};
+}
 
 export default LeadBottomTabNavigator;

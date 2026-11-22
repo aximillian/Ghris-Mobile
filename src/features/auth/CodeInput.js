@@ -1,4 +1,3 @@
-// Kolom kode 6 digit dari email: enam kotak tampilan di atas satu TextInput tersembunyi yang menerima ketikan dan tempel.
 import React, {useEffect, useRef, useMemo} from "react";
 import {
   View,
@@ -13,9 +12,16 @@ import {TYPOGRAPHY} from "../../presentation/theme/typography";
 
 export const CODE_LENGTH = 6;
 
-const CodeInput = ({value, onChangeText, error, editable = true}) => {
+// value isi kode sekarang. editable bawaannya true.
+function CodeInput(props) {
+  const value = props.value;
+  const error = props.error;
+  let editable = true;
+  if (props.editable === false) {
+    editable = false;
+  }
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const inputRef = useRef(null);
 
   // Buka keyboard sesaat setelah layar tampil.
@@ -28,6 +34,7 @@ const CodeInput = ({value, onChangeText, error, editable = true}) => {
     return () => clearTimeout(timer);
   }, []);
 
+  // Ketuk kotak mana saja untuk membuka keyboard.
   function focusInput() {
     if (inputRef.current) {
       inputRef.current.focus();
@@ -36,7 +43,7 @@ const CodeInput = ({value, onChangeText, error, editable = true}) => {
 
   // Simpan angka saja.
   function handleChange(text) {
-    onChangeText(text.replace(/[^0-9]/g, "").slice(0, CODE_LENGTH));
+    props.onChangeText(text.replace(/[^0-9]/g, "").slice(0, CODE_LENGTH));
   }
 
   const boxes = [];
@@ -45,27 +52,27 @@ const CodeInput = ({value, onChangeText, error, editable = true}) => {
     if (index < value.length) {
       digit = value[index];
     }
-    const boxStyles = [s.box];
+    const boxStyles = [styles.box];
     if (digit !== "") {
-      boxStyles.push(s.boxFilled);
+      boxStyles.push(styles.boxFilled);
     }
     if (index === value.length) {
-      boxStyles.push(s.boxActive);
+      boxStyles.push(styles.boxActive);
     }
     if (error) {
-      boxStyles.push(s.boxError);
+      boxStyles.push(styles.boxError);
     }
     boxes.push(
       <View key={index} style={boxStyles}>
-        <Text style={s.digit}>{digit}</Text>
+        <Text style={styles.digit}>{digit}</Text>
       </View>,
     );
   }
 
   return (
-    <View style={s.container}>
+    <View style={styles.container}>
       <TouchableOpacity activeOpacity={1} onPress={focusInput}>
-        <View style={s.row} pointerEvents="none">
+        <View style={styles.row} pointerEvents="none">
           {boxes}
         </View>
         <TextInput
@@ -78,14 +85,14 @@ const CodeInput = ({value, onChangeText, error, editable = true}) => {
           autoComplete="sms-otp"
           caretHidden
           editable={editable}
-          style={s.hiddenInput}
+          style={styles.hiddenInput}
           accessibilityLabel="6-digit code"
         />
       </TouchableOpacity>
-      {error ? <Text style={s.errorText}>{error}</Text> : null}
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({
@@ -124,7 +131,7 @@ const createStyles = theme =>
       ...TYPOGRAPHY.title2,
       color: theme.textMain,
     },
-    // Input sebenarnya menutupi kotak tapi tidak terlihat, jadi ketukan di mana pun membuka keyboard.
+    // Input tak terlihat untuk membuka keyboard.
     hiddenInput: {
       position: "absolute",
       top: 0,

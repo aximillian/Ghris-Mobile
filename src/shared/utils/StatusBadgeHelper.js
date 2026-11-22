@@ -1,157 +1,106 @@
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 
-// Badge status pengajuan. Peran penolak (Lead/HR) dibaca lewat shared/utils/approvalState.js.
-export const getStatusBadgeConfig = (status, styles, rejectionLevel) => {
-  const normalizedStatus = status?.toLowerCase();
-  if (normalizedStatus === "pending") {
-    return {
-      style: styles.statusPending,
-      textStyle: styles.statusTextPending,
-      text: "Pending",
-    };
-  } else if (normalizedStatus === "rejected" || normalizedStatus === "reject") {
-    return {
-      style: styles.statusRejected,
-      textStyle: styles.statusTextRejected,
-      text:
-        rejectionLevel === "hr"
-          ? "Rejected by HR"
-          : rejectionLevel === "lead"
-          ? "Rejected by Lead"
-          : "Rejected",
-    };
-  } else if (
-    normalizedStatus === "approved_lead" ||
-    normalizedStatus === "approval_lead"
-  ) {
-    return {
-      style: styles.statusApprovedLead,
-      textStyle: styles.statusTextApprovedLead,
-      text: "Approved by Lead",
-    };
-  } else if (
-    normalizedStatus === "approved_hr" ||
-    normalizedStatus === "approval_hr" ||
-    normalizedStatus === "approved"
-  ) {
-    return {
-      style: styles.statusApprovedHR,
-      textStyle: styles.statusTextApprovedHR,
-      text: "Approved by HR",
-    };
-  } else if (normalizedStatus === "cancelled") {
-    return {
-      style: styles.statusCancelled,
-      textStyle: styles.statusTextCancelled,
-      text: "Cancelled",
-    };
+// Ubah status jadi huruf kecil.
+function lowerStatus(status) {
+  if (!status) {
+    return "";
   }
-  // Default
-  return {
-    style: styles.statusPending,
-    textStyle: styles.statusTextPending,
-    text: status || "Unknown",
-  };
-};
+  return status.toLowerCase();
+}
 
-// Attendance cuma 1 level approval (Lead = final), jadi skema warnanya beda
-// dari Leave/Reimbursement: Pending=kuning, Approved by Lead=hijau (final),
-// Rejected=merah (token sama dengan modul lain, sudah cocok).
-export const getAttendanceStatusBadgeConfig = (
-  status,
-  styles,
-  rejectionLevel,
-) => {
-  const normalizedStatus = status?.toLowerCase();
+// Susun satu badge dari nama warna dan teksnya.
+function makeBadge(styles, color, text) {
+  return {
+    style: styles[`badge${color}`],
+    textStyle: styles[`badgeText${color}`],
+    text: text,
+  };
+}
+
+// Satu badge untuk semua pengajuan.
+export function getStatusBadgeConfig(status, styles, waitingFor, isAttendance) {
+  const normalizedStatus = lowerStatus(status);
+
   if (normalizedStatus === "pending") {
-    return {
-      style: styles.statusAttendancePending,
-      textStyle: styles.statusTextAttendancePending,
-      text: "Pending",
-    };
-  } else if (normalizedStatus === "rejected" || normalizedStatus === "reject") {
-    return {
-      style: styles.statusRejected,
-      textStyle: styles.statusTextRejected,
-      text: rejectionLevel === "hr" ? "Rejected by HR" : "Rejected by Lead",
-    };
-  } else if (
-    normalizedStatus === "approved_lead" ||
-    normalizedStatus === "approval_lead"
-  ) {
-    return {
-      style: styles.statusAttendanceApproved,
-      textStyle: styles.statusTextAttendanceApproved,
-      text: "Approved by Lead",
-    };
+    if (waitingFor === "HR") {
+      return makeBadge(styles, "Info", "Pending HR");
+    }
+    return makeBadge(styles, "Warning", "Pending Lead");
   }
-  // Default
-  return {
-    style: styles.statusAttendancePending,
-    textStyle: styles.statusTextAttendancePending,
-    text: status || "Unknown",
-  };
-};
 
-const statusTextBase = {
-  fontSize: TYPOGRAPHY.fontSize.caption2,
+  if (normalizedStatus === "approved_lead") {
+    if (isAttendance) {
+      return makeBadge(styles, "Success", "Approved");
+    }
+    return makeBadge(styles, "Info", "Pending HR");
+  }
+
+  if (normalizedStatus === "approved_hr") {
+    return makeBadge(styles, "Success", "Approved");
+  }
+
+  if (normalizedStatus === "rejected") {
+    return makeBadge(styles, "Danger", "Rejected");
+  }
+
+  if (normalizedStatus === "cancelled") {
+    return makeBadge(styles, "Neutral", "Cancelled");
+  }
+
+  // Status lain ditampilkan apa adanya dengan warna netral.
+  let otherText = "Unknown";
+  if (status) {
+    otherText = status;
+  }
+  return makeBadge(styles, "Neutral", otherText);
+}
+
+const badgeTextBase = {
+  fontSize: TYPOGRAPHY.fontSize.xs,
   fontWeight: "600",
 };
 
+// Style badge solid yang ikut warna tema terang atau gelap.
 export const getStatusBadgeStyles = theme => ({
   statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 6,
     marginLeft: 8,
   },
-  statusPending: {
-    backgroundColor: theme.statusPendingBg,
+  badgeWarning: {
+    backgroundColor: theme.badgeWarningBg,
   },
-  statusTextPending: {
-    ...statusTextBase,
-    color: theme.statusPendingText,
+  badgeTextWarning: {
+    ...badgeTextBase,
+    color: theme.badgeWarningText,
   },
-  statusRejected: {
-    backgroundColor: theme.statusRejectedBg,
+  badgeInfo: {
+    backgroundColor: theme.badgeInfoBg,
   },
-  statusTextRejected: {
-    ...statusTextBase,
-    color: theme.statusRejectedText,
+  badgeTextInfo: {
+    ...badgeTextBase,
+    color: theme.badgeInfoText,
   },
-  statusApprovedLead: {
-    backgroundColor: theme.statusLeadBg,
+  badgeSuccess: {
+    backgroundColor: theme.badgeSuccessBg,
   },
-  statusTextApprovedLead: {
-    ...statusTextBase,
-    color: theme.statusLeadText,
+  badgeTextSuccess: {
+    ...badgeTextBase,
+    color: theme.badgeSuccessText,
   },
-  statusApprovedHR: {
-    backgroundColor: theme.statusHrBg,
+  badgeDanger: {
+    backgroundColor: theme.badgeDangerBg,
   },
-  statusTextApprovedHR: {
-    ...statusTextBase,
-    color: theme.statusHrText,
+  badgeTextDanger: {
+    ...badgeTextBase,
+    color: theme.badgeDangerText,
   },
-  statusCancelled: {
-    backgroundColor: theme.statusNeutralBg,
+  badgeNeutral: {
+    backgroundColor: theme.badgeNeutralBg,
   },
-  statusTextCancelled: {
-    ...statusTextBase,
-    color: theme.statusNeutralText,
-  },
-  statusAttendancePending: {
-    backgroundColor: theme.statusAttendancePendingBg,
-  },
-  statusTextAttendancePending: {
-    ...statusTextBase,
-    color: theme.statusAttendancePendingText,
-  },
-  statusAttendanceApproved: {
-    backgroundColor: theme.statusAttendanceApprovedBg,
-  },
-  statusTextAttendanceApproved: {
-    ...statusTextBase,
-    color: theme.statusAttendanceApprovedText,
+  badgeTextNeutral: {
+    ...badgeTextBase,
+    color: theme.badgeNeutralText,
   },
 });

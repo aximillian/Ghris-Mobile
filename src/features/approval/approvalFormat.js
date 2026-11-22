@@ -1,4 +1,3 @@
-// Teks kartu di layar Approval: ringkasan pengajuan per jenis dan lama menunggu.
 import {daysSince} from "../../shared/utils/approvalState";
 
 // Ubah "2025-08-11" jadi "11 Aug".
@@ -17,8 +16,7 @@ function dayCount(count) {
   return `${count} days`;
 }
 
-// Ringkasan satu baris untuk kartu, sesuai jenis pengajuan.
-// Attendance: "Mon, 11 Aug · 08:00–17:00". Leave: "Sick leave · 11 Aug – 13 Aug · 3 days". Reimbursement: "Rp 250.000 · 2 items".
+// Ringkasan satu baris untuk kartu.
 export function summaryOf(type, item) {
   if (type === "attendance") {
     const day = new Date(`${item.workDate}T00:00:00`).toLocaleDateString(
@@ -43,7 +41,7 @@ export function summaryOf(type, item) {
   )} · ${items}`;
 }
 
-// Lama menunggu untuk kartu, contoh "Waiting 4 days". Hari ini saja jadi "New today".
+// Lama menunggu, contoh "Waiting 4 days".
 export function waitingText(createdAt) {
   const days = daysSince(createdAt);
   if (days < 1) {

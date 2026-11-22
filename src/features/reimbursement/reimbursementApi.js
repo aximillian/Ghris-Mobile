@@ -1,12 +1,10 @@
-// Panggilan API fitur Reimbursement: daftar, detail, kirim, ubah, hapus, batal, dan keputusan Lead.
 import {Platform} from "react-native";
 import {httpClient} from "../../infrastructure/http/HttpClient";
 import {API_CONFIG} from "../../shared/constants/ApiConstants";
 import {buildFileUrl} from "../../shared/utils/fileUrl";
 import {readApprovalState} from "../../shared/utils/approvalState";
 
-// Rapikan satu reimbursement dari Service jadi objek untuk layar.
-// Nama field ini juga dipakai layar Approval dan Home Lead, jadi jangan diganti.
+// Rapikan satu reimbursement.
 function mapReimbursement(item) {
   let rows = item.reimbursesDetails;
   if (!rows) {
@@ -23,7 +21,7 @@ function mapReimbursement(item) {
       reimbursesTypeName: typeName,
       reimbursesAmount: Number(row.ReimbursesAmount),
       reimbursesNote: row.ReimbursesNote,
-      // Path asli dipakai saat mengubah supaya Service tahu foto lama mana yang dipertahankan.
+      // Path asli untuk foto lama.
       reimbursesPath: row.ReimbursesPath,
       fileUrl: buildFileUrl(row.ReimbursesPath),
     });
@@ -39,7 +37,7 @@ function mapReimbursement(item) {
   if (item.user) {
     userName = item.user.UserName;
     userEmail = item.user.UserEmail;
-    // Talent nonaktif: pengajuannya ditahan dan belum bisa diputuskan.
+    // Talent nonaktif, pengajuannya ditahan.
     isOnHold = item.user.IsActive === false;
   }
   const approval = readApprovalState(item);
@@ -75,7 +73,7 @@ function mapReimbursementList(response) {
   return list;
 }
 
-// Ubah foto dari kamera/galeri jadi bentuk {uri, type, name} yang dibaca FormData.
+// Ubah foto jadi bentuk FormData.
 function toUploadFile(photo) {
   let uri = photo.uri;
   if (Platform.OS === "ios") {
@@ -110,7 +108,7 @@ export async function getReimbursementTypes() {
   return types;
 }
 
-// Ambil satu halaman reimbursement sendiri, yang menunggu di atas.
+// Satu halaman reimbursement sendiri.
 export async function getMyReimbursements(page, limit) {
   const response = await httpClient.post("/reimburse/my-reimbursements", {
     page: page,
@@ -119,7 +117,7 @@ export async function getMyReimbursements(page, limit) {
   return mapReimbursementList(response);
 }
 
-// Ambil satu reimbursement. Dipakai Talent pemilik dan Lead yang memutuskannya.
+// Ambil satu reimbursement.
 export async function getReimbursement(reimbursementId) {
   const response = await httpClient.post("/reimburse/detail", {
     ReimbursesId: reimbursementId,
@@ -127,9 +125,7 @@ export async function getReimbursement(reimbursementId) {
   return mapReimbursement(response.data);
 }
 
-// Kirim reimbursement baru. items berisi {typeId, amount, note, photo, existingPath}, satu foto nota per item.
-// copyFromId = pengajuan ditolak yang disalin (Copy to new request); item dengan existingPath memakai foto lamanya,
-// Service menyalin berkasnya (POC-24). Hasilnya pesan dari Service.
+// Kirim reimbursement baru.
 export async function createReimbursement(items, copyFromId) {
   const details = [];
   for (const item of items) {
@@ -145,7 +141,7 @@ export async function createReimbursement(items, copyFromId) {
   if (copyFromId) {
     body.append("CopyFromId", copyFromId);
   }
-  // Foto baru dikirim berurutan untuk item yang tidak memakai foto lama.
+  // Kirim foto baru berurutan.
   for (const item of items) {
     if (!item.existingPath) {
       body.append("reimbursementFiles", toUploadFile(item.photo));
@@ -158,8 +154,7 @@ export async function createReimbursement(items, copyFromId) {
   return response.message;
 }
 
-// Ubah reimbursement yang belum diputuskan. Item boleh memakai foto lama (existingPath) atau foto baru (photo).
-// Service memasangkan foto baru berurutan ke item yang tidak punya foto lama.
+// Ubah reimbursement.
 export async function updateReimbursement(reimbursementId, items) {
   const details = [];
   for (const item of items) {
@@ -193,7 +188,7 @@ export async function deleteReimbursement(reimbursementId) {
   return response.message;
 }
 
-// Tarik reimbursement yang sudah disetujui Lead dan menunggu HR. Alasan wajib. Hasilnya pesan dari Service.
+// Tarik reimbursement yang menunggu HR.
 export async function cancelReimbursement(reimbursementId, notes) {
   const response = await httpClient.post("/reimburse/cancel", {
     ReimbursesId: reimbursementId,
@@ -204,8 +199,7 @@ export async function cancelReimbursement(reimbursementId, notes) {
 
 // ===== Lead =====
 
-// Ambil reimbursement Team yang menunggu Lead ini atau pernah ia putuskan, yang menunggu di atas.
-// Service mengirim semuanya sekaligus, tanpa halaman.
+// Reimbursement Team untuk Lead.
 export async function getTeamReimbursements() {
   const response = await httpClient.post(
     "/reimburse/pending-lead-approval",
@@ -214,8 +208,7 @@ export async function getTeamReimbursements() {
   return mapReimbursementList(response);
 }
 
-// Setujui atau tolak reimbursement. updatedAt = versi yang dilihat Lead; kalau Talent sudah mengubahnya, Service menolak.
-// action "approve" atau "reject". Hasilnya pesan dari Service.
+// Setujui atau tolak reimbursement.
 export async function decideReimbursement(
   reimbursementId,
   action,

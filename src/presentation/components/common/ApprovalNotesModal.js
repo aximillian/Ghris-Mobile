@@ -20,37 +20,31 @@ import {
   buildApprovalNotes,
 } from "../../../shared/constants/ApprovalConstants";
 
-/**
- * ApprovalNotesModal — dialog konfirmasi approve/reject oleh Lead, dengan
- * alasan. Tampilan kartu mengikuti ConfirmModal.
- *
- * Reject: wajib pilih alasan baku (REJECTION_REASONS); 'Other' wajib catatan.
- * Approve: hanya catatan opsional.
- * Cancel: Talent membatalkan cutinya sendiri; alasan bebas, wajib diisi.
- *
- * Props:
- *   visible   boolean
- *   action    'approve' | 'reject' | 'cancel'
- *   title     string
- *   message   string
- *   onSubmit  fn(notes: string)
- *   onCancel  fn
- */
-const ApprovalNotesModal = ({
-  visible = false,
-  action = "approve",
-  title,
-  message,
-  onSubmit,
-  onCancel,
-}) => {
+// Cari alasan penolakan.
+function findReason(reasonKey) {
+  for (const reason of REJECTION_REASONS) {
+    if (reason.key === reasonKey) {
+      return reason;
+    }
+  }
+  return null;
+}
+
+// Modal alasan keputusan.
+function ApprovalNotesModal(props) {
+  const {title, message, onSubmit, onCancel} = props;
+  const visible = props.visible === true;
+  let action = "approve";
+  if (props.action) {
+    action = props.action;
+  }
   const theme = useAppTheme();
-  const s = styles(theme);
+  const styles = createStyles(theme);
 
   const [reasonKey, setReasonKey] = useState(null);
   const [note, setNote] = useState("");
 
-  // Reset tiap kali dialog dibuka supaya alasan item sebelumnya tidak terbawa.
+  // Kosongkan isian tiap dibuka.
   useEffect(() => {
     if (visible) {
       setReasonKey(null);
@@ -61,31 +55,56 @@ const ApprovalNotesModal = ({
   const isReject = action === "reject";
   const isCancel = action === "cancel";
   const isDanger = isReject || isCancel;
-  const reason = REJECTION_REASONS.find(r => r.key === reasonKey) || null;
-  let canSubmit =
-    !isReject || (reason && (!reason.requiresNote || note.trim().length > 0));
-  if (isCancel) {
-    canSubmit = note.trim().length > 0;
+  const reason = findReason(reasonKey);
+  const hasNote = note.trim().length > 0;
+
+  // Cek alasan wajib.
+  let canSubmit = true;
+  if (isReject) {
+    canSubmit = reason !== null && (!reason.requiresNote || hasNote);
   }
+  if (isCancel) {
+    canSubmit = hasNote;
+  }
+  const isNoteRequired = isReject && reason !== null && reason.requiresNote;
 
   let submitLabel = "Approve";
+  let notesLabel = "Notes";
+  let placeholder = "Add a note for the Talent";
   if (isReject) {
     submitLabel = "Reject";
+    notesLabel = "Additional notes";
+    placeholder = "Tell the Talent why";
   }
   if (isCancel) {
     submitLabel = "Cancel leave";
+    placeholder = "Why are you cancelling this leave?";
   }
 
-  const handleSubmit = () => {
-    if (!canSubmit) {
+  let iconName = "help-circle-outline";
+  let iconColor = theme.primaryBlue;
+  let iconBackground = theme.primaryBlueLight;
+  if (isDanger) {
+    iconName = "alert-outline";
+    iconColor = theme.error;
+    iconBackground = theme.errorLight;
+  }
+
+  // Kirim catatan. Reject menggabungkan alasan dengan catatan.
+  function handleSubmit() {
+    if (!canSubmit || !onSubmit) {
       return;
     }
     if (isCancel) {
-      onSubmit && onSubmit(note.trim());
+      onSubmit(note.trim());
       return;
     }
-    onSubmit && onSubmit(buildApprovalNotes(isReject ? reason : null, note));
-  };
+    let selectedReason = null;
+    if (isReject) {
+      selectedReason = reason;
+    }
+    onSubmit(buildApprovalNotes(selectedReason, note));
+  }
 
   return (
     <AppModal
@@ -95,55 +114,48 @@ const ApprovalNotesModal = ({
       statusBarTranslucent
       onRequestClose={onCancel}>
       <KeyboardAvoidingView
-        style={s.flex}
+        style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <Pressable style={s.overlay} onPress={onCancel}>
-          <Pressable style={s.card}>
+        <Pressable style={styles.overlay} onPress={onCancel}>
+          <Pressable style={styles.card}>
             <ScrollView
-              style={s.scroll}
-              contentContainerStyle={s.scrollContent}
+              style={styles.scroll}
+              contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled">
               <View
-                style={[
-                  s.iconCircle,
-                  {
-                    backgroundColor: isDanger
-                      ? theme.errorLight
-                      : theme.primaryBlueLight,
-                  },
-                ]}>
-                <Icon
-                  name={isDanger ? "alert-outline" : "help-circle-outline"}
-                  size={28}
-                  color={isDanger ? theme.error : theme.primaryBlue}
-                />
+                style={[styles.iconCircle, {backgroundColor: iconBackground}]}>
+                <Icon name={iconName} size={28} color={iconColor} />
               </View>
 
-              {title ? <Text style={s.title}>{title}</Text> : null}
-              {message ? <Text style={s.message}>{message}</Text> : null}
+              {title ? <Text style={styles.title}>{title}</Text> : null}
+              {message ? <Text style={styles.message}>{message}</Text> : null}
 
-              <View style={s.divider} />
+              <View style={styles.divider} />
 
+              {/* Pilihan alasan penolakan */}
               {isReject && (
                 <>
-                  <Text style={s.label}>
-                    Reason <Text style={s.required}>*</Text>
+                  <Text style={styles.label}>
+                    Reason <Text style={styles.required}>*</Text>
                   </Text>
-                  <View style={s.chipWrap}>
-                    {REJECTION_REASONS.map(r => {
-                      const selected = r.key === reasonKey;
+                  <View style={styles.chipWrap}>
+                    {REJECTION_REASONS.map(item => {
+                      const isSelected = item.key === reasonKey;
                       return (
                         <TouchableOpacity
-                          key={r.key}
-                          style={[s.chip, selected && s.chipSelected]}
+                          key={item.key}
+                          style={[
+                            styles.chip,
+                            isSelected && styles.chipSelected,
+                          ]}
                           activeOpacity={0.7}
-                          onPress={() => setReasonKey(r.key)}>
+                          onPress={() => setReasonKey(item.key)}>
                           <Text
                             style={[
-                              s.chipText,
-                              selected && s.chipTextSelected,
+                              styles.chipText,
+                              isSelected && styles.chipTextSelected,
                             ]}>
-                            {r.label}
+                            {item.label}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -153,28 +165,22 @@ const ApprovalNotesModal = ({
               )}
 
               {isCancel ? (
-                <Text style={s.label}>
-                  Reason <Text style={s.required}>*</Text>
+                <Text style={styles.label}>
+                  Reason <Text style={styles.required}>*</Text>
                 </Text>
               ) : (
-                <Text style={s.label}>
-                  {isReject ? "Additional notes" : "Notes"}
-                  {isReject && reason?.requiresNote ? (
-                    <Text style={s.required}> *</Text>
+                <Text style={styles.label}>
+                  {notesLabel}
+                  {isNoteRequired ? (
+                    <Text style={styles.required}> *</Text>
                   ) : (
-                    <Text style={s.optional}> (optional)</Text>
+                    <Text style={styles.optional}> (optional)</Text>
                   )}
                 </Text>
               )}
               <TextInput
-                style={s.textArea}
-                placeholder={
-                  isCancel
-                    ? "Why are you cancelling this leave?"
-                    : isReject
-                    ? "Tell the Talent why"
-                    : "Add a note for the Talent"
-                }
+                style={styles.textArea}
+                placeholder={placeholder}
                 placeholderTextColor={theme.textMuted}
                 value={note}
                 onChangeText={setNote}
@@ -185,26 +191,26 @@ const ApprovalNotesModal = ({
               />
             </ScrollView>
 
-            <View style={s.btnRow}>
+            <View style={styles.btnRow}>
               <TouchableOpacity
-                style={[s.btn, s.btnRowItem, s.btnCancel]}
+                style={[styles.btn, styles.btnRowItem, styles.btnCancel]}
                 activeOpacity={0.7}
                 onPress={onCancel}>
-                <Text style={[s.btnText, s.btnCancelText]}>
+                <Text style={[styles.btnText, styles.btnCancelText]}>
                   {isCancel ? "Back" : "Cancel"}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[
-                  s.btn,
-                  s.btnRowItem,
-                  isDanger ? s.btnReject : s.btnApprove,
-                  !canSubmit && s.btnDisabled,
+                  styles.btn,
+                  styles.btnRowItem,
+                  isDanger ? styles.btnReject : styles.btnApprove,
+                  !canSubmit && styles.btnDisabled,
                 ]}
                 activeOpacity={0.8}
                 disabled={!canSubmit}
                 onPress={handleSubmit}>
-                <Text style={s.btnText}>{submitLabel}</Text>
+                <Text style={styles.btnText}>{submitLabel}</Text>
               </TouchableOpacity>
             </View>
           </Pressable>
@@ -212,9 +218,9 @@ const ApprovalNotesModal = ({
       </KeyboardAvoidingView>
     </AppModal>
   );
-};
+}
 
-const styles = theme =>
+const createStyles = theme =>
   StyleSheet.create({
     flex: {
       flex: 1,

@@ -18,25 +18,35 @@ import {isTokenExpired} from "./src/shared/utils/jwt";
 import {ResponsiveProvider} from "./src/presentation/theme/responsive";
 import RootStack from "./src/presentation/navigation/RootStack";
 
-// Khusus dev: terbuang dari bundle release (lihat RANCANGAN-SISTEM §5).
+// Khusus dev: terbuang dari bundle release.
 const DevMultiPreview = __DEV__
   ? require("./src/presentation/dev/DevMultiPreview").default
   : null;
 
-// Hormati font scale OS (A §5) tetapi batasi agar layout tidak pecah di
-// pengaturan teks terbesar.
+// Ikuti ukuran huruf HP, dengan batas atas.
 Text.defaultProps = {...(Text.defaultProps || {}), maxFontSizeMultiplier: 1.3};
 TextInput.defaultProps = {
   ...(TextInput.defaultProps || {}),
   maxFontSizeMultiplier: 1.3,
 };
 
+// Baca token tersimpan. Hasilnya null kalau gagal dibaca.
+async function readSavedToken() {
+  try {
+    return await SecureStorage.getToken();
+  } catch (err) {
+    return null;
+  }
+}
+
+// Kosong selama pengecekan awal, lalu navigasi app.
 export default function App() {
   Logger.info("🚀 APP STARTING...");
   const [isOnboarded, setIsOnboarded] = useState(null);
-  // Layar awal setelah onboarding: 'Login' atau 'Home' (session restore).
+  // Layar awal setelah onboarding.
   const [initialAuthRoute, setInitialAuthRoute] = useState(null);
 
+  // Cek onboarding lalu sesi tersimpan.
   useEffect(() => {
     async function bootstrap() {
       Logger.info("📱 Checking onboarding status...");
@@ -56,13 +66,8 @@ export default function App() {
         return;
       }
 
-      // Onboarding sudah selesai: cek apakah ada sesi tersimpan yang masih
-      // valid (cek expiry JWT lokal saja, sama seperti CMS — lihat
-      // GhrisCms/src/stores/UserStore.js) supaya user tidak perlu login
-      // ulang tiap buka app. Kalau akun ternyata sudah dinonaktifkan di
-      // backend, itu akan ketahuan & di-force-logout otomatis saat request
-      // API pertama gagal 401 (lihat HttpClient.js).
-      const token = await SecureStorage.getToken().catch(() => null);
+      // Cek masa berlaku token di HP.
+      const token = await readSavedToken();
       if (token && !isTokenExpired(token)) {
         Logger.info("✅ Sesi tersimpan masih valid, langsung ke Home");
         setInitialAuthRoute("Home");
@@ -85,6 +90,18 @@ export default function App() {
     "initialAuthRoute:",
     initialAuthRoute,
   );
+  // Navigasi sendiri untuk tiap frame Preview.
+  function renderPreviewFrame() {
+    return (
+      <NavigationContainer independent>
+        <RootStack
+          isOnboarded={isOnboarded}
+          initialAuthRoute={initialAuthRoute}
+        />
+      </NavigationContainer>
+    );
+  }
+
   const app = (
     <ResponsiveProvider>
       <NavigationContainer ref={navigationRef}>
@@ -101,23 +118,13 @@ export default function App() {
       <ThemeProvider>
         <ErrorBoundary>
           {DevMultiPreview ? (
-            <DevMultiPreview
-              renderFrame={() => (
-                // Container independen tanpa navigationRef global; RootStack
-                // saja (tanpa efek FCM) agar tiap frame bernavigasi sendiri.
-                <NavigationContainer independent>
-                  <RootStack
-                    isOnboarded={isOnboarded}
-                    initialAuthRoute={initialAuthRoute}
-                  />
-                </NavigationContainer>
-              )}>
+            <DevMultiPreview renderFrame={renderPreviewFrame}>
               {app}
             </DevMultiPreview>
           ) : (
             app
           )}
-          {/* Di luar overlay supaya toast dari frame mana pun tetap terlihat. */}
+          {/* Toast tetap terlihat dari frame mana pun. */}
           <Toast />
         </ErrorBoundary>
       </ThemeProvider>

@@ -1,153 +1,216 @@
-import React, {useCallback, useEffect, useMemo, useState} from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-} from "react-native";
+import React, {useEffect, useState} from "react";
+import {View, Text, TouchableOpacity, StyleSheet} from "react-native";
 import AppModal from "./AppModal";
+import DatePickerColumn from "./DatePickerColumn";
 import {useAppTheme} from "../../theme/useAppTheme";
 import {SPACING, RADIUS} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 
-const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
-export const CustomDatePicker = ({
-  visible,
-  date,
-  mode,
-  maximumDate,
-  minimumDate,
-  onConfirm,
-  onCancel,
-}) => {
+// Tanggal yang sama tapi jamnya 00:00.
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+// Jumlah hari dalam satu bulan.
+function daysInMonth(year, month) {
+  return new Date(year, month + 1, 0).getDate();
+}
+
+// Tambah nol di depan angka satu digit, contoh 7 jadi "07".
+function twoDigits(number) {
+  return number.toString().padStart(2, "0");
+}
+
+// Pemilih tanggal atau jam.
+function CustomDatePicker(props) {
+  const {visible, date, mode, maximumDate, minimumDate, onConfirm, onCancel} =
+    props;
   const theme = useAppTheme();
   const [selectedDate, setSelectedDate] = useState(date);
 
-  // Sync selectedDate when date prop changes or picker becomes visible
+  // Mulai dari tanggal yang dikirim setiap dialog dibuka.
   useEffect(() => {
     if (visible) {
       setSelectedDate(date);
     }
   }, [visible, date]);
 
-  const years = useMemo(() => {
-    const currentYear = new Date().getFullYear();
-    const minYear = minimumDate ? minimumDate.getFullYear() : currentYear - 5;
-    const maxYear = maximumDate ? maximumDate.getFullYear() : currentYear + 5;
+  // Bandingkan batas per hari.
+  let minDay = null;
+  if (minimumDate) {
+    minDay = startOfDay(minimumDate);
+  }
+  let maxDay = null;
+  if (maximumDate) {
+    maxDay = startOfDay(maximumDate);
+  }
 
-    return Array.from({length: maxYear - minYear + 1}, (_, i) => minYear + i);
-  }, [maximumDate, minimumDate]);
+  // Cek satu tanggal ada di luar batas.
+  function isDateDisabled(year, month, day) {
+    const checkDate = new Date(year, month, day);
+    if (maxDay !== null && checkDate > maxDay) {
+      return true;
+    }
+    if (minDay !== null && checkDate < minDay) {
+      return true;
+    }
+    return false;
+  }
 
-  const months = useMemo(
-    () => [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ],
-    [],
-  );
+  // Cek satu bulan tidak punya satu pun hari yang boleh dipilih.
+  function isMonthDisabled(year, month) {
+    if (maxDay !== null && new Date(year, month, 1) > maxDay) {
+      return true;
+    }
+    if (minDay !== null && new Date(year, month + 1, 0) < minDay) {
+      return true;
+    }
+    return false;
+  }
 
-  const days = useMemo(() => {
-    const daysInMonth = new Date(
-      selectedDate.getFullYear(),
-      selectedDate.getMonth() + 1,
-      0,
-    ).getDate();
+  // Ganti jam atau menit. Diabaikan kalau hasilnya keluar batas.
+  function changeTime(type, value) {
+    const newDate = new Date(selectedDate);
+    if (type === "hour") {
+      newDate.setHours(value);
+    } else {
+      newDate.setMinutes(value);
+    }
+    if (maximumDate && newDate > maximumDate) {
+      return;
+    }
+    if (minimumDate && newDate < minimumDate) {
+      return;
+    }
+    setSelectedDate(newDate);
+  }
 
-    return Array.from({length: daysInMonth}, (_, i) => i + 1);
-  }, [selectedDate]);
+  // Ganti hari, bulan, atau tahun.
+  function changeDate(type, value) {
+    const newDate = new Date(selectedDate);
+    let year = newDate.getFullYear();
+    let month = newDate.getMonth();
+    let wantedDay = newDate.getDate();
+    if (type === "year") {
+      year = value;
+    } else if (type === "month") {
+      month = value;
+    } else {
+      wantedDay = value;
+    }
+    // Hari tidak boleh lewat panjang bulan.
+    const day = Math.min(wantedDay, daysInMonth(year, month));
+    newDate.setFullYear(year, month, day);
 
-  const hours = useMemo(() => Array.from({length: 24}, (_, i) => i), []);
-  const minutes = useMemo(() => Array.from({length: 60}, (_, i) => i), []);
-
-  // Batas tanggal dibandingkan per HARI, bukan jam: minimumDate yang membawa jam
-  // (mis. "3 hari lalu, jam sekarang") tidak boleh mematikan hari itu sendiri.
-  const minDay = minimumDate ? startOfDay(minimumDate) : null;
-  const maxDay = maximumDate ? startOfDay(maximumDate) : null;
-
-  const isDateDisabled = useCallback(
-    (year, month, day) => {
-      const checkDate = new Date(year, month, day);
-      return (
-        (maxDay !== null && checkDate > maxDay) ||
-        (minDay !== null && checkDate < minDay)
+    let bound = null;
+    if (minDay !== null && startOfDay(newDate) < minDay) {
+      bound = minDay;
+    } else if (maxDay !== null && startOfDay(newDate) > maxDay) {
+      bound = maxDay;
+    }
+    if (bound) {
+      newDate.setFullYear(
+        bound.getFullYear(),
+        bound.getMonth(),
+        bound.getDate(),
       );
-    },
-    [maxDay, minDay],
-  );
+    }
+    setSelectedDate(newDate);
+  }
 
-  // Bulan tanpa satu pun hari yang boleh dipilih.
-  const isMonthDisabled = useCallback(
-    (year, month) =>
-      (maxDay !== null && new Date(year, month, 1) > maxDay) ||
-      (minDay !== null && new Date(year, month + 1, 0) < minDay),
-    [maxDay, minDay],
-  );
-
-  const handleDateChange = useCallback(
-    (type, value) => {
-      const newDate = new Date(selectedDate);
-
-      if (type === "hour" || type === "minute") {
-        if (type === "hour") {
-          newDate.setHours(value);
-        } else {
-          newDate.setMinutes(value);
-        }
-        if (
-          (maximumDate && newDate > maximumDate) ||
-          (minimumDate && newDate < minimumDate)
-        ) {
-          return;
-        }
-        setSelectedDate(newDate);
-        return;
-      }
-
-      // Tanggal: hari dijepit ke panjang bulan (31 Okt → Sep = 30 Sep, bukan
-      // 1 Okt), lalu ke rentang min–max. Pindah bulan/tahun tidak pernah
-      // "terkunci" walau rentangnya hanya beberapa hari melintasi batas bulan.
-      const year = type === "year" ? value : newDate.getFullYear();
-      const month = type === "month" ? value : newDate.getMonth();
-      const wantedDay = type === "day" ? value : newDate.getDate();
-      const day = Math.min(wantedDay, new Date(year, month + 1, 0).getDate());
-      newDate.setFullYear(year, month, day);
-
-      const bound =
-        minDay !== null && startOfDay(newDate) < minDay
-          ? minDay
-          : maxDay !== null && startOfDay(newDate) > maxDay
-          ? maxDay
-          : null;
-      if (bound) {
-        newDate.setFullYear(
-          bound.getFullYear(),
-          bound.getMonth(),
-          bound.getDate(),
-        );
-      }
-      setSelectedDate(newDate);
-    },
-    [maximumDate, minimumDate, maxDay, minDay, selectedDate],
-  );
-
-  const handleConfirm = useCallback(() => {
+  // Kirim tanggal terpilih ke pemanggil.
+  function handleConfirm() {
     onConfirm(selectedDate);
-  }, [onConfirm, selectedDate]);
+  }
 
   if (!visible) {
     return null;
+  }
+
+  const selectedYear = selectedDate.getFullYear();
+  const selectedMonth = selectedDate.getMonth();
+
+  // Isi kolom Day sesuai panjang bulan terpilih.
+  const dayItems = [];
+  const dayCount = daysInMonth(selectedYear, selectedMonth);
+  for (let day = 1; day <= dayCount; day++) {
+    dayItems.push({
+      value: day,
+      text: day,
+      isSelected: selectedDate.getDate() === day,
+      isDisabled: isDateDisabled(selectedYear, selectedMonth, day),
+    });
+  }
+
+  // Isi kolom Month.
+  const monthItems = [];
+  for (let index = 0; index < MONTH_NAMES.length; index++) {
+    monthItems.push({
+      value: index,
+      text: MONTH_NAMES[index],
+      isSelected: selectedMonth === index,
+      isDisabled: isMonthDisabled(selectedYear, index),
+    });
+  }
+
+  // Isi kolom Year.
+  const currentYear = new Date().getFullYear();
+  let minYear = currentYear - 5;
+  if (minimumDate) {
+    minYear = minimumDate.getFullYear();
+  }
+  let maxYear = currentYear + 5;
+  if (maximumDate) {
+    maxYear = maximumDate.getFullYear();
+  }
+  const yearItems = [];
+  for (let year = minYear; year <= maxYear; year++) {
+    yearItems.push({
+      value: year,
+      text: year,
+      isSelected: selectedYear === year,
+      isDisabled: false,
+    });
+  }
+
+  // Isi kolom Hour dan Minute.
+  const hourItems = [];
+  for (let hour = 0; hour < 24; hour++) {
+    hourItems.push({
+      value: hour,
+      text: twoDigits(hour),
+      isSelected: selectedDate.getHours() === hour,
+      isDisabled: false,
+    });
+  }
+  const minuteItems = [];
+  for (let minute = 0; minute < 60; minute++) {
+    minuteItems.push({
+      value: minute,
+      text: twoDigits(minute),
+      isSelected: selectedDate.getMinutes() === minute,
+      isDisabled: false,
+    });
+  }
+
+  let title = "Pick a time";
+  if (mode === "date") {
+    title = "Pick a date";
   }
 
   return (
@@ -159,190 +222,39 @@ export const CustomDatePicker = ({
       <View style={[styles.overlay, {backgroundColor: theme.overlay}]}>
         <View
           style={[styles.container, {backgroundColor: theme.backgroundCard}]}>
-          <Text style={[styles.title, {color: theme.textMain}]}>
-            {mode === "date" ? "Pick a date" : "Pick a time"}
-          </Text>
+          <Text style={[styles.title, {color: theme.textMain}]}>{title}</Text>
 
           <View style={styles.pickerContainer}>
             {mode === "date" ? (
               <>
-                <View style={styles.pickerColumn}>
-                  <Text style={[styles.label, {color: theme.textSecondary}]}>
-                    Day
-                  </Text>
-                  <ScrollView style={styles.scrollView}>
-                    {days.map(day => {
-                      const disabled = isDateDisabled(
-                        selectedDate.getFullYear(),
-                        selectedDate.getMonth(),
-                        day,
-                      );
-                      return (
-                        <TouchableOpacity
-                          key={day}
-                          style={[
-                            styles.pickerItem,
-                            selectedDate.getDate() === day && {
-                              backgroundColor: theme.primaryBlueLight,
-                            },
-                            disabled && styles.disabledItem,
-                          ]}
-                          onPress={() =>
-                            !disabled && handleDateChange("day", day)
-                          }
-                          disabled={disabled}>
-                          <Text
-                            style={[
-                              styles.pickerText,
-                              {color: theme.textMain},
-                              selectedDate.getDate() === day && {
-                                color: theme.primaryHover,
-                                fontWeight: TYPOGRAPHY.fontWeight.bold,
-                              },
-                              disabled && {color: theme.textSecondary},
-                            ]}>
-                            {day}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-
-                <View style={styles.pickerColumn}>
-                  <Text style={[styles.label, {color: theme.textSecondary}]}>
-                    Month
-                  </Text>
-                  <ScrollView style={styles.scrollView}>
-                    {months.map((month, index) => {
-                      const disabled = isMonthDisabled(
-                        selectedDate.getFullYear(),
-                        index,
-                      );
-                      return (
-                        <TouchableOpacity
-                          key={index}
-                          style={[
-                            styles.pickerItem,
-                            selectedDate.getMonth() === index && {
-                              backgroundColor: theme.primaryBlueLight,
-                            },
-                            disabled && styles.disabledItem,
-                          ]}
-                          onPress={() => handleDateChange("month", index)}
-                          disabled={disabled}>
-                          <Text
-                            style={[
-                              styles.pickerText,
-                              {color: theme.textMain},
-                              selectedDate.getMonth() === index && {
-                                color: theme.primaryHover,
-                                fontWeight: TYPOGRAPHY.fontWeight.bold,
-                              },
-                              disabled && {color: theme.textSecondary},
-                            ]}>
-                            {month}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-
-                <View style={styles.pickerColumn}>
-                  <Text style={[styles.label, {color: theme.textSecondary}]}>
-                    Year
-                  </Text>
-                  <ScrollView style={styles.scrollView}>
-                    {years.map(year => (
-                      <TouchableOpacity
-                        key={year}
-                        style={[
-                          styles.pickerItem,
-                          selectedDate.getFullYear() === year && {
-                            backgroundColor: theme.primaryBlueLight,
-                          },
-                        ]}
-                        onPress={() => handleDateChange("year", year)}>
-                        <Text
-                          style={[
-                            styles.pickerText,
-                            {color: theme.textMain},
-                            selectedDate.getFullYear() === year && {
-                              color: theme.primaryHover,
-                              fontWeight: TYPOGRAPHY.fontWeight.bold,
-                            },
-                          ]}>
-                          {year}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
+                <DatePickerColumn
+                  label="Day"
+                  items={dayItems}
+                  onSelect={value => changeDate("day", value)}
+                />
+                <DatePickerColumn
+                  label="Month"
+                  items={monthItems}
+                  onSelect={value => changeDate("month", value)}
+                />
+                <DatePickerColumn
+                  label="Year"
+                  items={yearItems}
+                  onSelect={value => changeDate("year", value)}
+                />
               </>
             ) : (
               <>
-                <View style={styles.pickerColumn}>
-                  <Text style={[styles.label, {color: theme.textSecondary}]}>
-                    Hour
-                  </Text>
-                  <ScrollView style={styles.scrollView}>
-                    {hours.map(hour => (
-                      <TouchableOpacity
-                        key={hour}
-                        style={[
-                          styles.pickerItem,
-                          selectedDate.getHours() === hour && {
-                            backgroundColor: theme.primaryBlueLight,
-                          },
-                        ]}
-                        onPress={() => handleDateChange("hour", hour)}>
-                        <Text
-                          style={[
-                            styles.pickerText,
-                            {color: theme.textMain},
-                            selectedDate.getHours() === hour && {
-                              color: theme.primaryHover,
-                              fontWeight: TYPOGRAPHY.fontWeight.bold,
-                            },
-                          ]}>
-                          {hour.toString().padStart(2, "0")}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
-
-                <View style={styles.pickerColumn}>
-                  <Text style={[styles.label, {color: theme.textSecondary}]}>
-                    Minute
-                  </Text>
-                  <ScrollView style={styles.scrollView}>
-                    {minutes.map(minute => (
-                      <TouchableOpacity
-                        key={minute}
-                        style={[
-                          styles.pickerItem,
-                          selectedDate.getMinutes() === minute && {
-                            backgroundColor: theme.primaryBlueLight,
-                          },
-                        ]}
-                        onPress={() => handleDateChange("minute", minute)}>
-                        <Text
-                          style={[
-                            styles.pickerText,
-                            {color: theme.textMain},
-                            selectedDate.getMinutes() === minute && {
-                              color: theme.primaryHover,
-                              fontWeight: TYPOGRAPHY.fontWeight.bold,
-                            },
-                          ]}>
-                          {minute.toString().padStart(2, "0")}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
+                <DatePickerColumn
+                  label="Hour"
+                  items={hourItems}
+                  onSelect={value => changeTime("hour", value)}
+                />
+                <DatePickerColumn
+                  label="Minute"
+                  items={minuteItems}
+                  onSelect={value => changeTime("minute", value)}
+                />
               </>
             )}
           </View>
@@ -378,7 +290,7 @@ export const CustomDatePicker = ({
       </View>
     </AppModal>
   );
-};
+}
 
 const styles = StyleSheet.create({
   overlay: {
@@ -403,29 +315,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-around",
     marginBottom: SPACING.lg,
-  },
-  pickerColumn: {
-    flex: 1,
-    marginHorizontal: SPACING.xs,
-  },
-  label: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontWeight: TYPOGRAPHY.fontWeight.semibold,
-    textAlign: "center",
-    marginBottom: SPACING.sm,
-  },
-  scrollView: {
-    maxHeight: 200,
-  },
-  pickerItem: {
-    minHeight: 40,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: RADIUS.md,
-    marginVertical: 2,
-  },
-  disabledItem: {
-    opacity: 0.3,
   },
   buttonContainer: {
     flexDirection: "row",
@@ -455,3 +344,5 @@ const styles = StyleSheet.create({
     fontWeight: TYPOGRAPHY.fontWeight.semibold,
   },
 });
+
+export default CustomDatePicker;

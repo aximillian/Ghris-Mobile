@@ -1,4 +1,3 @@
-// Layar login: email dan password, lalu langsung ke Home. Pesan salah login berasal dari Service.
 import React, {useState, useMemo} from "react";
 import {View, Text, TouchableOpacity, StyleSheet, Image} from "react-native";
 import {useNavigation, useRoute} from "@react-navigation/native";
@@ -17,13 +16,14 @@ import {useResponsive} from "../../presentation/theme/responsive";
 import AuthLayout, {authSheet} from "./AuthLayout";
 import {login} from "./authApi";
 
-const LoginScreen = () => {
+// Halaman login.
+function LoginScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const route = useRoute();
   const layout = useResponsive();
-  // Pesan saat sesi berakhir, misalnya setelah ganti password atau login dari tempat lain.
+  // Pesan saat sesi berakhir.
   let notice = null;
   if (route.params && route.params.notice) {
     notice = route.params.notice;
@@ -40,19 +40,21 @@ const LoginScreen = () => {
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  // Ketikan baru menghapus pesan salah yang lama.
   function handleEmailChange(text) {
     setEmail(text);
     setFieldErrors({});
     setErrorMessage("");
   }
 
+  // Ketikan baru menghapus pesan salah yang lama.
   function handlePasswordChange(text) {
     setPassword(text);
     setFieldErrors({});
     setErrorMessage("");
   }
 
-  // Kirim ke Service. Isian kosong ditandai per kolom, salah login tampil di atas tombol.
+  // Kirim login ke Service.
   async function handleLogin() {
     setIsLoading(true);
     setFieldErrors({});
@@ -70,33 +72,38 @@ const LoginScreen = () => {
     }
   }
 
+  let passwordIcon = "eye-outline";
+  if (showPassword) {
+    passwordIcon = "eye-off-outline";
+  }
+
   return (
     <AuthLayout>
-      <View style={[s.header, layout.isShort && s.headerShort]}>
-        <View style={[s.logoTile, {width: logoSize, height: logoSize}]}>
+      <View style={[styles.header, layout.isShort && styles.headerShort]}>
+        <View style={[styles.logoTile, {width: logoSize, height: logoSize}]}>
           <Image
             source={require("../../assets/ghris_mark.png")}
-            style={s.logo}
+            style={styles.logo}
             resizeMode="contain"
           />
         </View>
-        <Text style={s.appName}>GHRIS</Text>
+        <Text style={styles.appName}>GHRIS</Text>
       </View>
 
-      <View style={s.content}>
-        <View style={s.welcomeSection}>
-          <Text style={s.title}>Welcome back</Text>
-          <Text style={s.subtitle}>Log in with your work email.</Text>
+      <View style={styles.content}>
+        <View style={styles.welcomeSection}>
+          <Text style={styles.title}>Welcome back</Text>
+          <Text style={styles.subtitle}>Log in with your work email.</Text>
         </View>
 
         {notice ? (
-          <View style={s.noticeBox}>
+          <View style={styles.noticeBox}>
             <Icon
               name="information-outline"
               size={20}
               color={theme.primaryBlue}
             />
-            <Text style={s.noticeText}>{notice}</Text>
+            <Text style={styles.noticeText}>{notice}</Text>
           </View>
         ) : null}
 
@@ -119,7 +126,7 @@ const LoginScreen = () => {
           value={password}
           onChangeText={handlePasswordChange}
           leftIcon="lock-outline"
-          rightIcon={showPassword ? "eye-off-outline" : "eye-outline"}
+          rightIcon={passwordIcon}
           onRightIconPress={() => setShowPassword(!showPassword)}
           error={fieldErrors.UserPassword}
           secureTextEntry={!showPassword}
@@ -127,22 +134,22 @@ const LoginScreen = () => {
           editable={!isLoading}
         />
 
-        <View style={s.forgotRow}>
+        <View style={styles.forgotRow}>
           <TouchableOpacity
             hitSlop={CONTROL.hitSlop}
             onPress={() => navigation.navigate("ForgotPassword")}>
-            <Text style={s.linkText}>Forgot password?</Text>
+            <Text style={styles.linkText}>Forgot password?</Text>
           </TouchableOpacity>
         </View>
 
         {errorMessage ? (
-          <View style={s.errorBox}>
+          <View style={styles.errorBox}>
             <Icon
               name="alert-circle-outline"
               size={20}
               color={theme.errorColor}
             />
-            <Text style={s.errorText}>{errorMessage}</Text>
+            <Text style={styles.errorText}>{errorMessage}</Text>
           </View>
         ) : null}
 
@@ -160,12 +167,12 @@ const LoginScreen = () => {
           size="large"
           onPress={() => navigation.navigate("Register")}
           fullWidth
-          style={s.secondaryAction}
+          style={styles.secondaryAction}
         />
       </View>
     </AuthLayout>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

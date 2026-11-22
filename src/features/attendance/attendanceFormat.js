@@ -1,9 +1,10 @@
-// Teks tanggal, jam, dan durasi untuk layar Attendance, serta batas 3 hari ke belakang.
-
-// Laporan kerja boleh dikirim sampai 3 hari ke belakang. Service tetap mengecek ulang.
+// Batas mundur 3 hari.
 export const DAYS_BACK = 3;
 
-const pad = n => String(n).padStart(2, "0");
+// Tambah nol di depan angka satu digit, contoh 8 jadi "08".
+function pad(number) {
+  return String(number).padStart(2, "0");
+}
 
 // Ubah Date jadi "YYYY-MM-DD" menurut tanggal di HP.
 export function toDateKey(date) {
@@ -22,7 +23,7 @@ export function toTimeKey(date) {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-// Ubah "HH:MM" jadi Date hari ini di jam itu, untuk pemilih jam.
+// Ubah "HH:MM" jadi Date.
 export function fromTimeKey(key) {
   const parts = String(key).split(":");
   const date = new Date();
@@ -30,7 +31,7 @@ export function fromTimeKey(key) {
   return date;
 }
 
-// Tanggal paling awal yang boleh dipilih, dihitung dari hari ini.
+// Tanggal paling awal yang boleh dipilih.
 export function earliestWorkDay(today) {
   const day = new Date(today);
   day.setHours(0, 0, 0, 0);
@@ -38,7 +39,7 @@ export function earliestWorkDay(today) {
   return day;
 }
 
-// Cek tanggal kerja "YYYY-MM-DD" masih dalam batas 3 hari dari hari ini.
+// Cek tanggal masih dalam batas.
 export function isWithinWindow(workDateKey, today) {
   return workDateKey >= toDateKey(earliestWorkDay(today));
 }
@@ -68,7 +69,7 @@ export function formatSentDate(value) {
   });
 }
 
-// Lama kerja dalam menit dari "HH:MM" ke "HH:MM". Hasilnya 0 kalau jam selesai tidak setelah jam mulai.
+// Lama kerja dalam menit.
 export function minutesBetween(start, end) {
   const startParts = String(start).split(":");
   const endParts = String(end).split(":");
@@ -80,7 +81,7 @@ export function minutesBetween(start, end) {
   return endMinutes - startMinutes;
 }
 
-// Ubah menit jadi teks durasi, contoh 510 jadi "8h 30m" dan 480 jadi "8h".
+// Ubah menit jadi "8h 30m".
 export function formatDuration(minutes) {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
@@ -88,6 +89,32 @@ export function formatDuration(minutes) {
     return `${hours}h`;
   }
   return `${hours}h ${rest}m`;
+}
+
+// Isian awal form.
+export function buildStartForm(source, missedDay) {
+  const todayKey = toDateKey(new Date());
+  const startForm = {
+    workDate: todayKey,
+    taskReceived: todayKey,
+    taskDue: todayKey,
+    startTime: "08:00",
+    endTime: "17:00",
+    activity: "",
+  };
+  if (source) {
+    startForm.workDate = source.workDate;
+    startForm.taskReceived = source.attendanceDateTaskReceived;
+    startForm.taskDue = source.attendanceTaskDueDate;
+    startForm.startTime = source.attendanceStartTime;
+    startForm.endTime = source.attendanceEndTime;
+    startForm.activity = source.attendanceActivity;
+  } else if (missedDay) {
+    startForm.workDate = missedDay;
+    startForm.taskReceived = missedDay;
+    startForm.taskDue = missedDay;
+  }
+  return startForm;
 }
 
 // Teks jam kerja satu laporan, contoh "08:00–17:30 · 9h 30m".

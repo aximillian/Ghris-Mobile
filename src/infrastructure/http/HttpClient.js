@@ -1,4 +1,3 @@
-// Penghubung ke Service: memasang token login, mencatat log API, dan mengubah balasan gagal jadi AppError.
 import axios from "axios";
 import {API_CONFIG} from "../../shared/constants/ApiConstants";
 import {Logger} from "../logger/Logger";
@@ -6,7 +5,7 @@ import {ApiLogger} from "../logger/ApiLogger";
 import {AppError, NETWORK_MESSAGE, SERVER_MESSAGE} from "../error/AppError";
 import {SecureStorage} from "../storage/SecureStorage";
 
-// Isian yang tidak boleh muncul di log, contoh password dan token.
+// Isian yang tidak boleh masuk log.
 const SENSITIVE_KEYS = [
   "password",
   "oldpassword",
@@ -66,7 +65,7 @@ function hasAuthHeader(config) {
   return Boolean(config.headers.Authorization);
 }
 
-// Endpoint auth tanpa login. Di sini 401 berarti salah email/password, bukan sesi habis.
+// Endpoint auth tanpa login.
 function isPublicAuthUrl(url) {
   if (!url) {
     return false;
@@ -74,9 +73,9 @@ function isPublicAuthUrl(url) {
   return /\/auth\/(?!logout)/.test(url);
 }
 
-// Ubah balasan gagal dari axios jadi AppError dengan teks yang tepat.
+// Ubah balasan gagal jadi AppError.
 function toAppError(error) {
-  // Tidak ada balasan sama sekali: internet putus atau batas waktu habis.
+  // Tidak ada balasan sama sekali.
   if (!error.response) {
     return AppError.network(NETWORK_MESSAGE);
   }
@@ -84,7 +83,7 @@ function toAppError(error) {
   const status = error.response.status;
   const data = error.response.data;
 
-  // Balasan bukan JSON dari Service, contoh halaman error Cloudflare saat tunnel mati.
+  // Balasan bukan JSON.
   if (!data || typeof data !== "object") {
     if (status >= 500) {
       return AppError.network(NETWORK_MESSAGE);
@@ -103,7 +102,9 @@ function toAppError(error) {
   return AppError.fromHttpStatus(message, status, fieldErrors);
 }
 
+// Pembungkus axios yang dipakai semua berkas <fitur>Api.js.
 export class HttpClient {
+  // Siapkan axios.
   constructor() {
     this.client = axios.create({
       baseURL: API_CONFIG.baseUrl,
@@ -112,9 +113,9 @@ export class HttpClient {
         "Content-Type": "application/json",
       },
     });
-    // Fungsi yang dijalankan saat sesi habis. Didaftarkan dari luar lewat setOnSessionExpired.
+    // Fungsi saat sesi habis.
     this.onSessionExpired = null;
-    // Penanda supaya beberapa request 401 yang datang bersamaan hanya memicu sekali.
+    // Penanda supaya sesi habis dipicu sekali.
     this.sessionEnding = false;
 
     this.setupInterceptors();
@@ -135,7 +136,7 @@ export class HttpClient {
     }
   }
 
-  // Daftarkan fungsi untuk sesi habis, contoh: lepas push, hapus data user, lalu ke Login.
+  // Daftarkan fungsi sesi habis.
   setOnSessionExpired(handler) {
     this.onSessionExpired = handler;
   }
@@ -162,6 +163,7 @@ export class HttpClient {
     }
   }
 
+  // Pasang interceptor.
   setupInterceptors() {
     // Sebelum request: pasang token terbaru dan catat log.
     this.client.interceptors.request.use(
@@ -178,7 +180,7 @@ export class HttpClient {
           Logger.error("❌ Failed to get token:", error);
         }
 
-        // Log API tampil di terminal `npm run log:android`, bukan di Metro.
+        // Log API tampil di terminal log.
         config.metadata = {startedAt: Date.now()};
         ApiLogger.request({
           method: methodOf(config),
@@ -194,7 +196,7 @@ export class HttpClient {
       },
     );
 
-    // Setelah balasan: kembalikan isi balasan, atau ubah kegagalan jadi AppError.
+    // Tangani balasan.
     this.client.interceptors.response.use(
       async response => {
         ApiLogger.response({
@@ -229,7 +231,7 @@ export class HttpClient {
 
         const appError = toAppError(error);
 
-        // 401 di endpoint yang butuh login berarti sesi sudah tidak berlaku.
+        // 401 berarti sesi tidak berlaku.
         if (status === 401 && hasAuthHeader(config) && !isPublicAuthUrl(url)) {
           await this.endSession(appError.message);
         }
@@ -239,38 +241,44 @@ export class HttpClient {
     );
   }
 
+  // Kirim GET dan kembalikan isi balasan.
   async get(url, config) {
     return this.client.get(url, config);
   }
 
+  // Kirim POST dan kembalikan isi balasan.
   async post(url, data, config) {
     return this.client.post(url, data, config);
   }
 
+  // Kirim PUT dan kembalikan isi balasan.
   async put(url, data, config) {
     return this.client.put(url, data, config);
   }
 
+  // Kirim PATCH dan kembalikan isi balasan.
   async patch(url, data, config) {
     return this.client.patch(url, data, config);
   }
 
+  // Kirim DELETE dan kembalikan isi balasan.
   async delete(url, config) {
     return this.client.delete(url, config);
   }
 
-  // Pasang token setelah login. Sesi baru dimulai, jadi penanda sesi habis dibuka lagi.
+  // Pasang token setelah login.
   setAuthToken(token) {
     this.client.defaults.headers.common.Authorization = `Bearer ${token}`;
     this.sessionEnding = false;
     ApiLogger.info("Token sesi dipasang");
   }
 
+  // Lepas token dari request berikutnya.
   removeAuthToken() {
     delete this.client.defaults.headers.common.Authorization;
     ApiLogger.info("Token sesi dilepas");
   }
 }
 
-// Satu HttpClient untuk seluruh aplikasi. Berkas <fitur>Api.js meng-import ini langsung.
+// Satu HttpClient untuk seluruh aplikasi.
 export const httpClient = new HttpClient();

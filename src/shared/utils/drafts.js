@@ -1,4 +1,3 @@
-// Draf pengajuan baru yang gagal terkirim karena tidak tersambung. Satu draf per jenis per user, foto disalin ke folder aplikasi.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import RNFS from "react-native-fs";
 import {Logger} from "../../infrastructure/logger/Logger";
@@ -11,10 +10,10 @@ const DRAFT_TYPES = ["attendance", "leave", "reimbursement"];
 export const DRAFT_SAVED_MESSAGE =
   "Saved as draft. Send it again when you're back online.";
 
-// Folder foto draf. Folder cache kamera bisa dibersihkan HP, folder dokumen aplikasi tidak.
+// Folder foto draf.
 const DRAFT_FOLDER = `${RNFS.DocumentDirectoryPath}/drafts`;
 
-// Gagal karena tidak tersambung (internet putus, batas waktu habis, atau Service tidak bisa dihubungi).
+// Gagal karena tidak tersambung.
 export function isOfflineError(error) {
   return Boolean(error) && error.statusCode === 0;
 }
@@ -28,7 +27,7 @@ async function draftKey(type) {
   return `@draft_${type}_${user.id}`;
 }
 
-// Alamat berkas tanpa awalan "file://", karena react-native-fs memakai alamat biasa.
+// Alamat berkas tanpa file://.
 function toPath(uri) {
   if (uri.startsWith("file://")) {
     return uri.substring(7);
@@ -36,7 +35,7 @@ function toPath(uri) {
   return uri;
 }
 
-// Salin satu foto ke folder draf. Hasilnya foto dengan uri baru, jenis dan nama tetap.
+// Salin foto ke folder draf.
 async function copyPhoto(photo, fileName) {
   const target = `${DRAFT_FOLDER}/${fileName}`;
   await RNFS.copyFile(toPath(photo.uri), target);
@@ -54,7 +53,7 @@ async function copyPhoto(photo, fileName) {
   return {uri: `file://${target}`, type: type, fileName: name, name: name};
 }
 
-// Hapus berkas foto draf. Berkas yang sudah tidak ada dilewati saja.
+// Hapus berkas foto draf.
 async function removePhotos(photos) {
   for (const photo of photos) {
     if (!photo) {
@@ -71,7 +70,7 @@ async function removePhotos(photos) {
   }
 }
 
-// Baca draf satu jenis. Hasilnya {data, photos, savedAt} atau null kalau tidak ada.
+// Baca draf satu jenis.
 export async function readDraft(type) {
   try {
     const key = await draftKey(type);
@@ -89,8 +88,7 @@ export async function readDraft(type) {
   }
 }
 
-// Simpan draf baru. data berisi isian form, photos berisi foto (boleh null untuk item tanpa foto).
-// Hasilnya true kalau tersimpan. Draf lama tidak ditimpa, karena hanya boleh ada satu per jenis.
+// Simpan draf baru.
 export async function saveDraft(type, data, photos) {
   try {
     const key = await draftKey(type);
@@ -143,7 +141,7 @@ export async function deleteDraft(type) {
   }
 }
 
-// Hapus semua draf user yang sedang login. Dipanggil saat logout.
+// Hapus semua draf user.
 export async function deleteAllDrafts() {
   for (const type of DRAFT_TYPES) {
     await deleteDraft(type);

@@ -1,18 +1,16 @@
-// Primitive style bersama (UI-GUIDELINES A §5, B §8). Dipakai dengan spread
-// di createStyles(theme) screen: `card: {...surface.card(theme), padding: 20}`.
-// Sengaja kecil — komponen jadi tetap di components/common.
 import {SPACING, RADIUS, SHADOWS} from "./spacing";
 import {TYPOGRAPHY} from "./typography";
 import {CONTENT_MAX_WIDTH} from "./responsive";
 
-// Lebar hairline yang tetap terlihat di semua densitas Android.
+// Lebar hairline.
 const HAIRLINE = 1;
 
+// Style permukaan.
 export const surface = {
-  // Container layar (pattern dipertahankan).
+  // Latar layar.
   screen: theme => ({flex: 1, backgroundColor: theme.background}),
 
-  // Header tipe A (list/detail): bar putih + hairline, tanpa bayangan.
+  // Header list dan detail.
   header: theme => ({
     flexDirection: "row",
     alignItems: "center",
@@ -51,7 +49,7 @@ export const surface = {
     justifyContent: "center",
   }),
 
-  // Tombol ikon 44×44 (A P7).
+  // Tombol ikon 44×44.
   iconButton: () => ({
     width: 44,
     height: 44,
@@ -73,7 +71,7 @@ export const surface = {
     ...SHADOWS.md,
   }),
 
-  // Konten dikunci lebar maksimal + center di tablet (A P5).
+  // Isi di tengah pada tablet.
   content: (maxWidth = CONTENT_MAX_WIDTH) => ({
     width: "100%",
     maxWidth,

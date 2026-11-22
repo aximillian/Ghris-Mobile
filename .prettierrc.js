@@ -1,4 +1,3 @@
-// Format kode Mob: kutip ganda, CRLF, indentasi 2 spasi.
 module.exports = {
   arrowParens: "avoid",
   bracketSameLine: true,

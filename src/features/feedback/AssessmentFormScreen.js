@@ -1,5 +1,4 @@
-// Form penilaian layar penuh: sembilan skor, rekomendasi, kekuatan, dan area perbaikan untuk satu Talent.
-import React, {useState, useEffect, useRef, useMemo} from "react";
+import React, {useState, useMemo} from "react";
 import {
   View,
   Text,
@@ -19,6 +18,7 @@ import Button from "../../presentation/components/common/Button";
 import Input from "../../presentation/components/common/Input";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import {useDialog} from "../../presentation/hooks/useDialog";
+import {useDiscardGuard} from "../../presentation/hooks/useDiscardGuard";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
 import {SPACING, RADIUS} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
@@ -27,11 +27,9 @@ import {createAssessment} from "./feedbackApi";
 import {
   SCORE_GROUPS,
   SCORE_ITEMS,
-  SCORE_LABELS,
   RECOMMENDATION_OPTIONS,
 } from "./assessmentRubric";
-
-const SCORE_VALUES = [1, 2, 3, 4, 5];
+import ScoreItemCard from "./ScoreItemCard";
 
 // Ubah tanggal "2025-08-06" jadi "6 Aug 2025".
 function formatDate(value) {
@@ -45,9 +43,10 @@ function formatDate(value) {
   });
 }
 
-const AssessmentFormScreen = () => {
+// Form penilaian.
+function AssessmentFormScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const route = useRoute();
   const {dialogProps, show} = useDialog();
@@ -60,9 +59,7 @@ const AssessmentFormScreen = () => {
   const [mainStrengths, setMainStrengths] = useState("");
   const [improvementAreas, setImprovementAreas] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
-  const [sending, setSending] = useState(false);
-  // Setelah terkirim, layar boleh ditutup tanpa pertanyaan "Discard changes?".
-  const sentRef = useRef(false);
+  const [isSending, setIsSending] = useState(false);
 
   const hasInput =
     Object.keys(scores).length > 0 ||
@@ -70,32 +67,19 @@ const AssessmentFormScreen = () => {
     mainStrengths !== "" ||
     improvementAreas !== "";
 
-  // Tanya dulu sebelum keluar kalau form sudah diisi, termasuk lewat tombol back Android.
-  useEffect(() => {
-    const unsubscribe = navigation.addListener("beforeRemove", event => {
-      if (!hasInput || sentRef.current) {
-        return;
-      }
-      event.preventDefault();
-      show({
-        type: "confirm",
-        variant: "warning",
-        title: "Discard changes?",
-        message: "Your review won't be saved.",
-        confirmText: "Discard",
-        cancelText: "Keep editing",
-        confirmVariant: "destructive",
-        onConfirm: () => navigation.dispatch(event.data.action),
-      });
-    });
-    return unsubscribe;
-  }, [navigation, hasInput, show]);
+  // Tanya dulu sebelum keluar.
+  const allowLeave = useDiscardGuard(
+    hasInput,
+    show,
+    "Your review won't be saved.",
+  );
 
+  // Simpan skor satu kriteria.
   function setScore(key, value) {
     setScores(previous => ({...previous, [key]: value}));
   }
 
-  // Cek semua skor dan rekomendasi sudah dipilih, lalu minta konfirmasi sebelum kirim.
+  // Cek isian lalu konfirmasi.
   function handleSendPress() {
     let allScored = true;
     for (const item of SCORE_ITEMS) {
@@ -121,9 +105,9 @@ const AssessmentFormScreen = () => {
     });
   }
 
-  // Kirim penilaian. Berhasil: kembali ke tab Feedback dengan pesan dari Service.
+  // Kirim penilaian.
   async function sendReview() {
-    setSending(true);
+    setIsSending(true);
     setFieldErrors({});
     try {
       const message = await createAssessment({
@@ -134,13 +118,13 @@ const AssessmentFormScreen = () => {
         mainStrengths: mainStrengths,
         improvementAreas: improvementAreas,
       });
-      sentRef.current = true;
+      allowLeave();
       navigation.navigate("Home", {
         screen: "Feedback",
         params: {sentMessage: message},
       });
     } catch (error) {
-      // Kolom yang salah ditandai dari balasan 422. Pesan lain tampil di dialog.
+      // Tandai kolom dari balasan 422.
       if (error.fieldErrors) {
         setFieldErrors(error.fieldErrors);
       } else {
@@ -152,48 +136,24 @@ const AssessmentFormScreen = () => {
         });
       }
     } finally {
-      setSending(false);
+      setIsSending(false);
     }
   }
 
-  function renderScoreItem(item) {
-    return (
-      <View key={item.key} style={s.scoreItem}>
-        <Text style={s.scoreTitle}>{item.title}</Text>
-        <Text style={s.scoreDesc}>{item.desc}</Text>
-        <View style={s.scoreRow}>
-          {SCORE_VALUES.map(value => {
-            const selected = scores[item.key] === value;
-            return (
-              <Pressable
-                key={value}
-                style={[s.scoreButton, selected && s.scoreButtonSelected]}
-                onPress={() => setScore(item.key, value)}
-                disabled={sending}
-                accessibilityRole="button"
-                accessibilityState={{selected: selected}}
-                accessibilityLabel={`${value}, ${SCORE_LABELS[value - 1]}`}>
-                <Text style={[s.scoreNumber, selected && s.scoreTextSelected]}>
-                  {value}
-                </Text>
-                <Text
-                  style={[s.scoreLabel, selected && s.scoreTextSelected]}
-                  numberOfLines={1}>
-                  {SCORE_LABELS[value - 1]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-    );
-  }
-
+  // Satu kelompok kriteria, contoh Work quality.
   function renderGroup(group) {
     return (
-      <View key={group.title} style={s.section}>
-        <Text style={s.sectionTitle}>{group.title}</Text>
-        {group.items.map(renderScoreItem)}
+      <View key={group.title} style={styles.section}>
+        <Text style={styles.sectionTitle}>{group.title}</Text>
+        {group.items.map(item => (
+          <ScoreItemCard
+            key={item.key}
+            item={item}
+            value={scores[item.key]}
+            onSelect={value => setScore(item.key, value)}
+            disabled={isSending}
+          />
+        ))}
       </View>
     );
   }
@@ -208,30 +168,30 @@ const AssessmentFormScreen = () => {
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
 
-      <View style={s.header}>
+      <View style={styles.header}>
         <TouchableOpacity
-          style={s.iconButton}
+          style={styles.iconButton}
           onPress={() => navigation.goBack()}
           accessibilityLabel="Back">
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>New review</Text>
-        <View style={s.iconButton} />
+        <Text style={styles.headerTitle}>New review</Text>
+        <View style={styles.iconButton} />
       </View>
 
-      <KeyboardAvoidingView style={s.flex} behavior={keyboardBehavior}>
+      <KeyboardAvoidingView style={styles.flex} behavior={keyboardBehavior}>
         <ScrollView
-          contentContainerStyle={s.content}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled">
-          <View style={s.memberCard}>
+          <View style={styles.memberCard}>
             <Avatar name={member.UserName} size={44} />
-            <View style={s.memberText}>
-              <Text style={s.memberName}>{member.UserName}</Text>
-              <Text style={s.memberMeta}>{projectName}</Text>
-              <Text style={s.memberMeta}>
+            <View style={styles.memberText}>
+              <Text style={styles.memberName}>{member.UserName}</Text>
+              <Text style={styles.memberMeta}>{projectName}</Text>
+              <Text style={styles.memberMeta}>
                 From {formatDate(member.NextPeriodStart)} to today
               </Text>
             </View>
@@ -239,21 +199,28 @@ const AssessmentFormScreen = () => {
 
           {SCORE_GROUPS.map(renderGroup)}
 
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>Extend their contract?</Text>
-            <View style={s.optionRow}>
+          {/* Pilihan rekomendasi kontrak */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Extend their contract?</Text>
+            <View style={styles.optionRow}>
               {RECOMMENDATION_OPTIONS.map(option => {
-                const selected = recommendation === option.value;
+                const isSelected = recommendation === option.value;
                 return (
                   <Pressable
                     key={option.value}
-                    style={[s.optionButton, selected && s.scoreButtonSelected]}
+                    style={[
+                      styles.optionButton,
+                      isSelected && styles.scoreButtonSelected,
+                    ]}
                     onPress={() => setRecommendation(option.value)}
-                    disabled={sending}
+                    disabled={isSending}
                     accessibilityRole="button"
-                    accessibilityState={{selected: selected}}>
+                    accessibilityState={{selected: isSelected}}>
                     <Text
-                      style={[s.optionText, selected && s.scoreTextSelected]}>
+                      style={[
+                        styles.optionText,
+                        isSelected && styles.scoreTextSelected,
+                      ]}>
                       {option.label}
                     </Text>
                   </Pressable>
@@ -262,18 +229,18 @@ const AssessmentFormScreen = () => {
             </View>
           </View>
 
-          <View style={s.section}>
+          <View style={styles.section}>
             <Input
               label="Strengths"
               placeholder="What did they do really well?"
               value={mainStrengths}
               onChangeText={setMainStrengths}
               error={fieldErrors.MainStrengths}
-              style={s.textArea}
+              style={styles.textArea}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
-              editable={!sending}
+              editable={!isSending}
             />
             <Input
               label="What to improve"
@@ -281,21 +248,21 @@ const AssessmentFormScreen = () => {
               value={improvementAreas}
               onChangeText={setImprovementAreas}
               error={fieldErrors.ImprovementAreas}
-              style={s.textArea}
+              style={styles.textArea}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
-              editable={!sending}
+              editable={!isSending}
             />
           </View>
         </ScrollView>
 
-        <View style={s.footer}>
+        <View style={styles.footer}>
           <Button
             title="Send"
             size="large"
             fullWidth
-            loading={sending}
+            loading={isSending}
             onPress={handleSendPress}
           />
         </View>
@@ -304,7 +271,7 @@ const AssessmentFormScreen = () => {
       <ConfirmModal {...dialogProps} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({
@@ -355,47 +322,9 @@ const createStyles = theme =>
       color: theme.text,
       marginBottom: SPACING.sm,
     },
-    scoreItem: {
-      ...surface.card(theme),
-      padding: SPACING.md,
-      marginBottom: SPACING.sm,
-    },
-    scoreTitle: {
-      ...TYPOGRAPHY.headline,
-      color: theme.text,
-    },
-    scoreDesc: {
-      ...TYPOGRAPHY.footnote,
-      color: theme.textSecondary,
-      marginTop: 2,
-      marginBottom: SPACING.sm,
-    },
-    scoreRow: {
-      flexDirection: "row",
-      gap: SPACING.xs,
-    },
-    scoreButton: {
-      flex: 1,
-      minHeight: 52,
-      alignItems: "center",
-      justifyContent: "center",
-      borderRadius: RADIUS.md,
-      borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.white,
-      paddingHorizontal: 2,
-    },
     scoreButtonSelected: {
       backgroundColor: theme.primaryBlue,
       borderColor: theme.primaryBlue,
-    },
-    scoreNumber: {
-      ...TYPOGRAPHY.headline,
-      color: theme.text,
-    },
-    scoreLabel: {
-      fontSize: TYPOGRAPHY.fontSize.caption2,
-      color: theme.textSecondary,
     },
     scoreTextSelected: {
       color: theme.onPrimary,

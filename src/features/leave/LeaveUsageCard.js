@@ -1,4 +1,3 @@
-// Kartu "Leave used in <tahun>": hari cuti final, hari yang masih menunggu ditampilkan terpisah.
 import React, {useMemo} from "react";
 import {View, Text, StyleSheet} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
@@ -8,35 +7,37 @@ import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {formatDayCount} from "./leaveFormat";
 
-const LeaveUsageCard = ({summary}) => {
+// summary dari getLeaveUsage. Tidak tampil selama belum ada.
+function LeaveUsageCard(props) {
+  const summary = props.summary;
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   if (!summary) {
     return null;
   }
 
   return (
-    <View style={s.card}>
-      <View style={s.headerRow}>
+    <View style={styles.card}>
+      <View style={styles.headerRow}>
         <Icon name="calendar-check" size={20} color={theme.primaryBlue} />
-        <Text style={s.title}>Leave used in {summary.year}</Text>
+        <Text style={styles.title}>Leave used in {summary.year}</Text>
       </View>
 
-      <Text style={s.total}>{formatDayCount(summary.totalDays)}</Text>
+      <Text style={styles.total}>{formatDayCount(summary.totalDays)}</Text>
       {summary.pendingDays > 0 && (
-        <Text style={s.pending}>
+        <Text style={styles.pending}>
           {formatDayCount(summary.pendingDays)} waiting
         </Text>
       )}
 
-      {summary.perType.length > 0 && <View style={s.divider} />}
+      {summary.perType.length > 0 && <View style={styles.divider} />}
       {summary.perType.map(type => (
-        <View key={type.leaveTypeId} style={s.typeRow}>
-          <Text style={s.typeName} numberOfLines={1}>
+        <View key={type.leaveTypeId} style={styles.typeRow}>
+          <Text style={styles.typeName} numberOfLines={1}>
             {type.leaveTypeName}
           </Text>
-          <Text style={s.typeValue}>
+          <Text style={styles.typeValue}>
             {formatDayCount(type.usedDays)}
             {type.pendingDays > 0 ? ` · ${type.pendingDays} waiting` : ""}
           </Text>
@@ -44,7 +45,7 @@ const LeaveUsageCard = ({summary}) => {
       ))}
     </View>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

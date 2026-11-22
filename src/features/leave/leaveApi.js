@@ -1,13 +1,11 @@
-// Panggilan API fitur Leave: daftar, ringkasan pemakaian, detail, kirim, ubah, hapus, batal, dan keputusan Lead.
 import {httpClient} from "../../infrastructure/http/HttpClient";
 import {API_CONFIG} from "../../shared/constants/ApiConstants";
 import {buildFileUrl} from "../../shared/utils/fileUrl";
 import {readApprovalState} from "../../shared/utils/approvalState";
 
-// Rapikan satu pengajuan cuti dari Service jadi objek untuk layar.
-// Nama field ini juga dipakai layar Approval dan Home Lead, jadi jangan diganti.
+// Rapikan satu pengajuan cuti.
 function mapLeave(item) {
-  // Tanggal cuti "YYYY-MM-DD", urut dari yang paling awal. Bisa tidak berurutan.
+  // Tanggal cuti, urut dari yang awal.
   const days = [];
   if (item.days) {
     for (const day of item.days) {
@@ -30,7 +28,7 @@ function mapLeave(item) {
   if (item.user) {
     userName = item.user.UserName;
     userEmail = item.user.UserEmail;
-    // Talent nonaktif: pengajuannya ditahan dan belum bisa diputuskan.
+    // Talent nonaktif, pengajuannya ditahan.
     isOnHold = item.user.IsActive === false;
   }
   const approval = readApprovalState(item);
@@ -53,11 +51,11 @@ function mapLeave(item) {
     userName: userName,
     userEmail: userEmail,
     isOnHold: isOnHold,
-    // Hanya terisi di detail milik sendiri: seluruh cuti bisa dibatalkan (menunggu HR atau final, dan belum dimulai).
+    // Cuti bisa dibatalkan seluruhnya.
     canCancel: item.CanCancel === true,
-    // Cuti final yang sudah dimulai: hari mulai hari ini bisa dibatalkan (POC-23).
+    // Sisa hari cuti bisa dibatalkan.
     canCancelRemaining: item.CanCancelRemaining === true,
-    // Hari yang sudah dibatalkan lewat "Cancel remaining days", contoh ["2025-08-13"].
+    // Hari yang sudah dibatalkan.
     cancelledDays: item.CancelledDays || [],
     projectName: projectName,
     createdAt: item.createdAt,
@@ -105,7 +103,7 @@ export async function getMyLeaves(page, limit) {
   return mapLeaveList(response);
 }
 
-// Ringkasan pemakaian cuti tahun ini: hari final dan hari yang masih menunggu, per jenis.
+// Ringkasan pemakaian cuti tahun ini.
 export async function getLeaveUsage() {
   const response = await httpClient.post("/leave-request/usage-summary", {});
   const data = response.data;
@@ -126,7 +124,7 @@ export async function getLeaveUsage() {
   };
 }
 
-// Ambil satu pengajuan cuti. Dipakai Talent pemilik dan Lead yang memutuskannya.
+// Ambil satu pengajuan cuti.
 export async function getLeave(leaveRequestId) {
   const response = await httpClient.post("/leave-request/detail", {
     LeaveRequestId: leaveRequestId,
@@ -134,11 +132,11 @@ export async function getLeave(leaveRequestId) {
   return mapLeave(response.data);
 }
 
-// Kirim pengajuan cuti baru. photo berisi {uri, type, name} atau null. Hasilnya pesan dari Service.
+// Kirim pengajuan cuti baru.
 export async function createLeave(leaveTypeId, days, reason, photo) {
   const body = new FormData();
   body.append("LeaveTypeId", leaveTypeId);
-  // Service menerima daftar tanggal sebagai teks JSON, contoh ["2025-08-11","2025-08-13"].
+  // Daftar tanggal dikirim sebagai teks JSON.
   body.append("days", JSON.stringify(days));
   body.append("LeaveRequestReason", reason);
   let timeout = API_CONFIG.timeout;
@@ -153,7 +151,7 @@ export async function createLeave(leaveTypeId, days, reason, photo) {
   return response.message;
 }
 
-// Ubah pengajuan yang belum diputuskan. Lampiran tidak bisa diganti saat ubah.
+// Ubah pengajuan yang belum diputuskan.
 export async function updateLeave(leaveRequestId, leaveTypeId, days, reason) {
   const response = await httpClient.post("/leave-request/update", {
     LeaveRequestId: leaveRequestId,
@@ -172,7 +170,7 @@ export async function deleteLeave(leaveRequestId) {
   return response.message;
 }
 
-// Batalkan seluruh cuti yang menunggu HR atau final, sebelum hari pertamanya. Alasan wajib.
+// Batalkan seluruh cuti.
 export async function cancelLeave(leaveRequestId, notes) {
   const response = await httpClient.post("/leave-request/cancel", {
     LeaveRequestId: leaveRequestId,
@@ -181,7 +179,7 @@ export async function cancelLeave(leaveRequestId, notes) {
   return response.message;
 }
 
-// Batalkan hari cuti mulai hari ini dari cuti final yang sudah dimulai. Hari yang lewat tetap. Alasan wajib.
+// Batalkan sisa hari cuti.
 export async function cancelRemainingLeave(leaveRequestId, notes) {
   const response = await httpClient.post("/leave-request/cancel-remaining", {
     LeaveRequestId: leaveRequestId,
@@ -192,8 +190,7 @@ export async function cancelRemainingLeave(leaveRequestId, notes) {
 
 // ===== Lead =====
 
-// Ambil cuti Team yang menunggu Lead ini atau pernah ia putuskan, yang menunggu di atas.
-// Service mengirim semuanya sekaligus, tanpa halaman.
+// Cuti Team untuk Lead.
 export async function getTeamLeaves() {
   const response = await httpClient.post(
     "/leave-request/pending-lead-approval",
@@ -202,8 +199,7 @@ export async function getTeamLeaves() {
   return mapLeaveList(response);
 }
 
-// Setujui atau tolak cuti. updatedAt = versi yang dilihat Lead; kalau Talent sudah mengubahnya, Service menolak.
-// action "approve" atau "reject". Hasilnya pesan dari Service.
+// Setujui atau tolak cuti.
 export async function decideLeave(leaveRequestId, action, notes, updatedAt) {
   const response = await httpClient.post("/leave-request/approve-lead", {
     LeaveRequestId: leaveRequestId,

@@ -23,17 +23,7 @@ import {
   createModalHost,
 } from "../components/common/AppModal";
 
-/**
- * DevMultiPreview — KHUSUS DEV. Menampilkan aplikasi di beberapa ukuran layar
- * sekaligus; tiap frame punya navigasi, ukuran, safe area, dan dialog sendiri.
- * Store/storage (token, profil) tetap dipakai bersama semua frame.
- *
- * Wajib diimpor dengan `__DEV__ ? require(...).default : null` dan tidak
- * diekspor dari barrel, supaya terbuang dari bundle release.
- * Overlay sengaja View absolute, bukan Modal: Modal native adalah window
- * terpisah sehingga navigator & dialog di dalamnya tidak bisa diskala.
- */
-
+// Hanya dimuat saat __DEV__.
 const NO_INSETS = {top: 0, right: 0, bottom: 0, left: 0};
 
 export const DEFAULT_PRESETS = [
@@ -46,21 +36,21 @@ export const DEFAULT_PRESETS = [
   },
   {
     key: "android-small",
-    name: "Android kecil",
+    name: "Small Android",
     width: 360,
     height: 800,
     insets: {...NO_INSETS, top: 24, bottom: 16},
   },
   {
     key: "standard",
-    name: "Standar",
+    name: "Standard",
     width: 393,
     height: 852,
     insets: {...NO_INSETS, top: 59, bottom: 34},
   },
   {
     key: "large",
-    name: "Besar",
+    name: "Large",
     width: 430,
     height: 932,
     insets: {...NO_INSETS, top: 59, bottom: 34},
@@ -83,19 +73,28 @@ export const DEFAULT_PRESETS = [
 
 const PAD = 12;
 const GAP = 16;
-const TOOLBAR_H = 48;
-const LABEL_H = 22;
+const TOOLBAR_HEIGHT = 48;
+const LABEL_HEIGHT = 22;
 
-const breakpointOf = layout =>
-  layout.isWide
-    ? "wide ≥768"
-    : layout.isTablet
-    ? "tablet ≥600"
-    : layout.isCompact
-    ? "compact <360"
-    : "phone";
+// Nama breakpoint untuk label frame.
+function breakpointOf(layout) {
+  if (layout.isWide) {
+    return "wide ≥768";
+  }
+  if (layout.isTablet) {
+    return "tablet ≥600";
+  }
+  if (layout.isCompact) {
+    return "compact <360";
+  }
+  return "phone";
+}
 
-const PreviewFrame = ({preset, scale, renderFrame, theme}) => {
+// Satu frame preview.
+function PreviewFrame(props) {
+  const preset = props.preset;
+  const scale = props.scale;
+  const theme = props.theme;
   const host = useMemo(createModalHost, []);
   const frame = useMemo(
     () => ({x: 0, y: 0, width: preset.width, height: preset.height}),
@@ -127,7 +126,7 @@ const PreviewFrame = ({preset, scale, renderFrame, theme}) => {
             <SafeAreaInsetsContext.Provider value={preset.insets}>
               <ResponsiveProvider width={preset.width} height={preset.height}>
                 <ModalHostContext.Provider value={host}>
-                  {renderFrame(preset)}
+                  {props.renderFrame(preset)}
                   <ModalHost host={host} />
                 </ModalHostContext.Provider>
               </ResponsiveProvider>
@@ -137,66 +136,88 @@ const PreviewFrame = ({preset, scale, renderFrame, theme}) => {
       </View>
     </View>
   );
-};
+}
 
-const DevMultiPreview = ({
-  children,
-  renderFrame,
-  presets = DEFAULT_PRESETS,
-}) => {
+// Tombol pembuka preview.
+function DevMultiPreview(props) {
+  let presets = DEFAULT_PRESETS;
+  if (props.presets) {
+    presets = props.presets;
+  }
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
-  const [open, setOpen] = useState(false);
-  // 'height' = pas tinggi (frame berjajar, geser horizontal),
-  // 'width' = pas lebar (grid, geser vertikal).
+  const [isOpen, setIsOpen] = useState(false);
+  // Mode tampilan preview.
   const [fit, setFit] = useState("height");
 
-  // Tombol back menutup overlay. Didaftarkan setelah NavigationContainer tiap
-  // frame (efek induk jalan setelah efek anak) sehingga dipanggil lebih dulu.
+  // Tombol back menutup preview.
   useEffect(() => {
-    if (!open) {
+    if (!isOpen) {
       return;
     }
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      setOpen(false);
-      return true;
-    });
-    return () => sub.remove();
-  }, [open]);
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        setIsOpen(false);
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [isOpen]);
 
+  // Skala frame supaya muat.
   const scale = useMemo(() => {
-    if (fit === "width") {
-      const maxW = Math.max(...presets.map(p => p.width));
-      return Math.min(1, (window.width - PAD * 2) / maxW);
+    let maxWidth = 0;
+    let maxHeight = 0;
+    for (const preset of presets) {
+      maxWidth = Math.max(maxWidth, preset.width);
+      maxHeight = Math.max(maxHeight, preset.height);
     }
-    const maxH = Math.max(...presets.map(p => p.height));
-    const availH =
+    if (fit === "width") {
+      return Math.min(1, (window.width - PAD * 2) / maxWidth);
+    }
+    const availableHeight =
       window.height -
       insets.top -
       insets.bottom -
-      TOOLBAR_H -
-      LABEL_H -
+      TOOLBAR_HEIGHT -
+      LABEL_HEIGHT -
       PAD * 2;
-    // Tidak diperbesar melebihi ukuran asli (mis. emulator tablet).
-    return Math.min(1, availH / maxH);
+    return Math.min(1, availableHeight / maxHeight);
   }, [fit, presets, window.width, window.height, insets.top, insets.bottom]);
+
+  // Ganti mode pas tinggi dan pas lebar.
+  function toggleFit() {
+    if (fit === "height") {
+      setFit("width");
+    } else {
+      setFit("height");
+    }
+  }
 
   const frames = presets.map(preset => (
     <PreviewFrame
       key={preset.key}
       preset={preset}
       scale={scale}
-      renderFrame={renderFrame}
+      renderFrame={props.renderFrame}
       theme={theme}
     />
   ));
 
+  let fitLabel = "Fit width";
+  let frameLayout = [styles.grid, {width: window.width}];
+  if (fit === "height") {
+    fitLabel = "Fit height";
+    frameLayout = styles.row;
+  }
+
   return (
     <View style={styles.root}>
-      {children}
+      {props.children}
 
-      {open ? (
+      {isOpen ? (
         <View
           style={[
             styles.overlay,
@@ -212,45 +233,35 @@ const DevMultiPreview = ({
               Multi Preview
             </Text>
             <Pressable
-              onPress={() => setFit(f => (f === "height" ? "width" : "height"))}
+              onPress={toggleFit}
               style={[
                 styles.toolBtn,
                 {backgroundColor: theme.primaryBlueLight},
               ]}>
               <Text style={[styles.toolText, {color: theme.primaryBlue}]}>
-                {fit === "height" ? "Pas tinggi" : "Pas lebar"}
+                {fitLabel}
               </Text>
             </Pressable>
             <Pressable
-              onPress={() => setOpen(false)}
+              onPress={() => setIsOpen(false)}
               style={[styles.toolBtn, {backgroundColor: theme.primaryBlue}]}>
               <Text style={[styles.toolText, {color: theme.onPrimary}]}>
-                Tutup
+                Close
               </Text>
             </Pressable>
           </View>
 
-          {/* Pohon yang sama untuk kedua mode: ganti mode hanya mengubah
-              style/scrollEnabled. Me-remount frame di tengah animasi native
-              (transisi stack, Snackbar) membuat RN crash
-              "connectAnimatedNodes". */}
+          {/* Susunan tetap supaya tidak di-remount. */}
           <ScrollView scrollEnabled={fit === "width"}>
             <ScrollView horizontal scrollEnabled={fit === "height"}>
-              <View
-                style={
-                  fit === "height"
-                    ? styles.row
-                    : [styles.grid, {width: window.width}]
-                }>
-                {frames}
-              </View>
+              <View style={frameLayout}>{frames}</View>
             </ScrollView>
           </ScrollView>
         </View>
       ) : (
         <Pressable
-          onPress={() => setOpen(true)}
-          accessibilityLabel="Buka Multi Preview"
+          onPress={() => setIsOpen(true)}
+          accessibilityLabel="Open multi preview"
           style={[
             styles.fab,
             {backgroundColor: theme.primaryBlue, bottom: insets.bottom + 96},
@@ -260,7 +271,7 @@ const DevMultiPreview = ({
       )}
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   root: {flex: 1},
@@ -274,7 +285,7 @@ const styles = StyleSheet.create({
     elevation: 9999,
   },
   toolbar: {
-    height: TOOLBAR_H,
+    height: TOOLBAR_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: PAD,
@@ -297,7 +308,7 @@ const styles = StyleSheet.create({
   },
   frameCol: {gap: 4},
   label: {
-    height: LABEL_H - 4,
+    height: LABEL_HEIGHT - 4,
     fontSize: 11,
     color: "#FFFFFF",
     opacity: 0.85,

@@ -1,4 +1,4 @@
-// Grid 4pt (UI-GUIDELINES B §6).
+// Jarak kelipatan 4.
 export const SPACING = {
   xs: 4,
   sm: 8,
@@ -11,8 +11,7 @@ export const SPACING = {
   xxxl: 64,
 };
 
-// Radius continuous corner (B §4). Satu komponen = satu radius; kartu di
-// dalam kartu memakai satu tingkat lebih kecil.
+// Kelengkungan sudut.
 export const RADIUS = {
   xs: 6, // badge, chip, checkbox
   sm: 8, // tombol ikon kecil, tooltip, thumbnail
@@ -22,9 +21,7 @@ export const RADIUS = {
   full: 9999, // avatar, pill, FAB
 };
 
-// Elevation berbasis ink, tanpa warna (B §5, D4).
-// none = e0 (kartu default cukup border hairline), sm = e1, md = e2,
-// lg = e3, xl = e4.
+// Tingkat bayangan.
 const ink = "#060606";
 
 export const SHADOWS = {
@@ -65,7 +62,7 @@ export const SHADOWS = {
   },
 };
 
-// Tinggi kontrol (B §6, A P7): minimal 44dp.
+// Tinggi tombol dan isian, minimal 44dp supaya mudah diketuk.
 export const CONTROL = {
   heightSm: 40,
   height: 48,

@@ -1,4 +1,12 @@
-// Teks tanggal untuk layar Leave.
+// Batas mundur 7 hari.
+const DAYS_BACK = 7;
+
+// Tanggal paling awal yang boleh dipilih.
+export function earliestDay(today) {
+  const day = new Date(today);
+  day.setDate(day.getDate() - DAYS_BACK);
+  return day;
+}
 
 // Ubah tanggal "2025-08-11" jadi "11 Aug 2025".
 export function formatDay(value) {
@@ -12,7 +20,7 @@ export function formatDay(value) {
   });
 }
 
-// Ubah tanggal "2025-08-11" jadi "Mon, 11 Aug" untuk chip tanggal.
+// Ubah tanggal jadi "Mon, 11 Aug".
 export function formatDayChip(value) {
   return new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", {
     weekday: "short",
@@ -29,7 +37,7 @@ export function formatDayCount(count) {
   return `${count} days`;
 }
 
-// Ringkasan tanggal cuti untuk kartu, contoh "11 Aug 2025 · 1 day" atau "11 Aug – 15 Aug 2025 · 3 days".
+// Ringkasan tanggal cuti untuk kartu.
 export function formatLeaveDays(days) {
   if (days.length === 0) {
     return "-";

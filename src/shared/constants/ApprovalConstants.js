@@ -1,7 +1,3 @@
-// Daftar alasan baku penolakan oleh Lead (presensi, cuti, reimbursement).
-// Sengaja konstanta di kode — tidak ada endpoint/tabel master untuk ini.
-// Teks yang dikirim ke backend (`notes`) = label alasan, ditambah catatan
-// tambahan bila ada; lihat buildApprovalNotes.
 export const REJECTION_REASONS = [
   {key: "incomplete_data", label: "Some details are missing or wrong"},
   {key: "invalid_attachment", label: "The photo or file is missing or unclear"},
@@ -11,16 +7,21 @@ export const REJECTION_REASONS = [
   {key: "other", label: "Other", requiresNote: true},
 ];
 
-// Satu string `notes` untuk backend. Approve: catatan saja (opsional).
-// Reject: "<label alasan>" atau "<label alasan>: <catatan>"; untuk 'Other'
-// cukup catatannya.
-export const buildApprovalNotes = (reason, note) => {
-  const trimmed = (note || "").trim();
+// Susun catatan alasan.
+export function buildApprovalNotes(reason, note) {
+  let trimmed = "";
+  if (note) {
+    trimmed = note.trim();
+  }
+  // Cukup catatannya.
   if (!reason) {
     return trimmed;
   }
   if (reason.requiresNote) {
     return trimmed;
   }
-  return trimmed ? `${reason.label}: ${trimmed}` : reason.label;
-};
+  if (trimmed) {
+    return `${reason.label}: ${trimmed}`;
+  }
+  return reason.label;
+}

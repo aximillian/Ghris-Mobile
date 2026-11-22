@@ -1,4 +1,3 @@
-// Layar sambutan yang tampil sekali: tiga fitur utama GHRIS, lalu ke Login.
 import React, {useMemo} from "react";
 import {
   View,
@@ -21,7 +20,7 @@ import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {Logger} from "../../infrastructure/logger/Logger";
 import {STORAGE_KEYS, APP_CONSTANTS} from "../../shared/constants/AppConstants";
 
-// Tiga fitur yang dikenalkan. Teksnya santai dan sesuai fungsi nyata aplikasi.
+// Tiga fitur yang dikenalkan.
 const FEATURES = [
   {
     icon: "camera-account",
@@ -40,18 +39,19 @@ const FEATURES = [
   },
 ];
 
-const OnboardingScreen = () => {
+// Logo, sambutan, tiga fitur, dan tombol Continue.
+function OnboardingScreen() {
   const theme = useAppTheme();
   const {mode} = useThemeMode();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
 
-  // Tandai onboarding sudah dilihat, lalu ke Login tanpa bisa kembali ke sini.
+  // Tandai onboarding sudah dilihat.
   async function handleContinue() {
     try {
       await AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING_DONE, "true");
     } catch (error) {
-      // Kalau gagal disimpan, onboarding tampil lagi saat app dibuka berikutnya.
+      // Gagal simpan, onboarding tampil lagi.
       Logger.error("Failed to save onboarding status:", error);
     }
     navigation.replace("Login");
@@ -63,38 +63,38 @@ const OnboardingScreen = () => {
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.background} />
 
       <ScrollView
-        contentContainerStyle={s.scrollContent}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        <View style={s.logoTile}>
+        <View style={styles.logoTile}>
           <Image
             source={require("../../assets/ghris_mark.png")}
-            style={s.logo}
+            style={styles.logo}
             resizeMode="contain"
           />
         </View>
 
-        <Text style={s.title}>Welcome to {APP_CONSTANTS.APP_NAME}</Text>
+        <Text style={styles.title}>Welcome to {APP_CONSTANTS.APP_NAME}</Text>
 
-        <View style={s.features}>
+        <View style={styles.features}>
           {FEATURES.map(item => (
-            <View key={item.title} style={s.featureRow}>
+            <View key={item.title} style={styles.featureRow}>
               <View style={surface.iconTile(theme.primaryBlueLight)}>
                 <Icon name={item.icon} size={22} color={theme.primaryBlue} />
               </View>
-              <View style={s.featureText}>
-                <Text style={s.featureTitle}>{item.title}</Text>
-                <Text style={s.featureBody}>{item.body}</Text>
+              <View style={styles.featureText}>
+                <Text style={styles.featureTitle}>{item.title}</Text>
+                <Text style={styles.featureBody}>{item.body}</Text>
               </View>
             </View>
           ))}
         </View>
       </ScrollView>
 
-      <View style={s.footer}>
+      <View style={styles.footer}>
         <Button
           title="Continue"
           size="large"
@@ -104,7 +104,7 @@ const OnboardingScreen = () => {
       </View>
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

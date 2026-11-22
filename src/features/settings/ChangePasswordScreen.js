@@ -1,4 +1,3 @@
-// Ganti password sendiri. Setelah berhasil semua perangkat keluar, termasuk HP ini, lalu kembali ke Login.
 import React, {useState, useMemo} from "react";
 import {
   View,
@@ -25,7 +24,7 @@ import {surface} from "../../presentation/theme/commonStyles";
 import {httpClient} from "../../infrastructure/http/HttpClient";
 import {changeMyPassword} from "./settingsApi";
 
-// Ikon mata untuk kolom password: "eye" saat tersembunyi, "eye-off" saat terlihat.
+// Ikon mata kolom password.
 function eyeIcon(visible) {
   if (visible) {
     return "eye-off";
@@ -33,9 +32,10 @@ function eyeIcon(visible) {
   return "eye";
 }
 
-const ChangePasswordScreen = () => {
+// Tiga kolom password dan tombol Update password.
+function ChangePasswordScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
 
@@ -48,7 +48,7 @@ const ChangePasswordScreen = () => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
 
-  // Tanya dulu sebelum keluar kalau salah satu kolom sudah diisi.
+  // Tanya dulu sebelum keluar.
   const hasChanges =
     oldPassword !== "" || newPassword !== "" || confirmPassword !== "";
   const allowLeave = useDiscardGuard(
@@ -57,7 +57,7 @@ const ChangePasswordScreen = () => {
     "Your password won't be changed.",
   );
 
-  // Kirim ke Service. Semua aturan password dicek Service dan kolom yang salah ditandai.
+  // Kirim password baru.
   async function handleSave() {
     setIsSaving(true);
     setFieldErrors({});
@@ -67,7 +67,7 @@ const ChangePasswordScreen = () => {
         newPassword,
         confirmPassword,
       );
-      // Sesi di HP ini sudah tidak berlaku, jadi keluar ke Login setelah pesan dibaca.
+      // Keluar ke Login setelah ganti password.
       allowLeave();
       show({
         type: "info",
@@ -103,25 +103,25 @@ const ChangePasswordScreen = () => {
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
 
-      <View style={s.header}>
+      <View style={styles.header}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
-          style={s.iconButton}
+          style={styles.iconButton}
           accessibilityLabel="Back">
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>Change password</Text>
-        <View style={s.iconButton} />
+        <Text style={styles.headerTitle}>Change password</Text>
+        <View style={styles.iconButton} />
       </View>
 
-      <KeyboardAvoidingView style={s.flex} behavior={keyboardBehavior}>
+      <KeyboardAvoidingView style={styles.flex} behavior={keyboardBehavior}>
         <ScrollView
-          contentContainerStyle={s.content}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled">
-          <Text style={s.infoText}>
+          <Text style={styles.infoText}>
             You'll be logged out on all your devices, including this one.
           </Text>
 
@@ -160,7 +160,7 @@ const ChangePasswordScreen = () => {
           />
         </ScrollView>
 
-        <View style={s.footer}>
+        <View style={styles.footer}>
           <Button
             title="Update password"
             size="large"
@@ -174,7 +174,7 @@ const ChangePasswordScreen = () => {
       <ConfirmModal {...dialogProps} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

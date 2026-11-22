@@ -1,21 +1,19 @@
-// Izin kamera untuk semua layar yang mengambil foto. show berasal dari useDialog layar pemanggil.
 import {useCallback} from "react";
 import {
   openAppSettings,
   requestCameraPermission,
 } from "../../infrastructure/permissions/permissions";
 
-// Hasilnya fungsi async (reason) yang menjawab true kalau kamera boleh dipakai.
-// reason melengkapi kalimat "GHRIS needs the camera to ...", contoh "take a photo of your work".
-export const useCameraPermission = show =>
-  useCallback(
+// Cek izin kamera.
+export function useCameraPermission(show) {
+  return useCallback(
     async reason => {
       const status = await requestCameraPermission();
       if (status === "granted") {
         return true;
       }
 
-      // Ditolak permanen: dialog sistem tidak muncul lagi, jadi arahkan ke Settings HP.
+      // Ditolak permanen, arahkan ke Settings.
       if (status === "blocked") {
         show({
           type: "confirm",
@@ -38,3 +36,4 @@ export const useCameraPermission = show =>
     },
     [show],
   );
+}

@@ -1,7 +1,6 @@
-// Panggilan API fitur Home: ringkasan pengajuan yang masih menunggu, untuk Home Talent dan Home Lead.
 import {httpClient} from "../../infrastructure/http/HttpClient";
 
-// Ambil daftar pengajuan dari /dashboard/mobile. Talent: miliknya yang belum final. Lead: yang pernah atau sedang ia putuskan.
+// Ambil pengajuan untuk Home.
 async function getDashboard() {
   const response = await httpClient.post("/dashboard/mobile", {});
   return response.data;
@@ -18,10 +17,17 @@ function countPending(rows) {
   return count;
 }
 
+// Tanpa Team langsung menunggu HR.
+function waitingForOf(row) {
+  if (row.ApprovalStatus === "pending" && !row.ProjectId) {
+    return "HR";
+  }
+  return "Lead";
+}
+
 // ===== Talent =====
 
-// Ringkasan Home Talent: jumlah yang menunggu per jenis dan paling banyak 5 pengajuan terbaru yang menunggu.
-// Item: {type, id, title, detail, approvalStatus, createdAt}.
+// Ringkasan Home Talent.
 export async function getTalentHome() {
   const data = await getDashboard();
 
@@ -52,6 +58,7 @@ export async function getTalentHome() {
         month: "short",
       })}`,
       approvalStatus: row.ApprovalStatus,
+      waitingFor: waitingForOf(row),
       createdAt: row.createdAt,
     });
   }
@@ -64,6 +71,7 @@ export async function getTalentHome() {
         Number(row.TotalReimbursesAmount),
       ).toLocaleString("id-ID")}`,
       approvalStatus: row.ApprovalStatus,
+      waitingFor: waitingForOf(row),
       createdAt: row.createdAt,
     });
   }
@@ -83,7 +91,7 @@ export async function getTalentHome() {
 
 // ===== Lead =====
 
-// Status Home Lead (POC-26): Team yang dipimpin {id, name, talentCount}, dan pesan dari Service bila belum memimpin Team.
+// Status Home Lead.
 export async function getLeadStatus() {
   const response = await httpClient.post("/master/users/me", {});
   const data = response.data;
@@ -100,7 +108,7 @@ export async function getLeadStatus() {
   return {teams: teams, message: data.LeadStatusMessage};
 }
 
-// Jumlah pengajuan Team yang menunggu keputusan Lead, per jenis.
+// Jumlah pengajuan yang menunggu Lead.
 export async function getLeadPendingCounts() {
   const data = await getDashboard();
   return {

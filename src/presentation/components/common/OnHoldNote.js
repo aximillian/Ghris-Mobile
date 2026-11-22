@@ -4,12 +4,9 @@ import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {useAppTheme} from "../../theme/useAppTheme";
 import {SPACING, RADIUS} from "../../theme/spacing";
 
-/**
- * Pengajuan TK nonaktif ditahan: tetap tampil di antrean, tetapi tidak bisa
- * disetujui/ditolak sampai TK diaktifkan lagi oleh HR-nya. Menggantikan tombol
- * Approve/Reject.
- */
-const OnHoldNote = ({style}) => {
+// Catatan pengajuan ditahan.
+function OnHoldNote(props) {
+  const style = props.style;
   const theme = useAppTheme();
   return (
     <View
@@ -25,7 +22,7 @@ const OnHoldNote = ({style}) => {
       </Text>
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   box: {

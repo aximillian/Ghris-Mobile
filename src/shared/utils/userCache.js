@@ -1,9 +1,8 @@
-// Simpan dan baca profil user yang login di HP, supaya layar bisa tampil sebelum data dari Service datang.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {STORAGE_KEYS} from "../constants/AppConstants";
 import {Logger} from "../../infrastructure/logger/Logger";
 
-// Baca profil tersimpan. Hasilnya null kalau belum ada atau gagal dibaca.
+// Baca profil tersimpan.
 export async function readCachedUser() {
   try {
     const text = await AsyncStorage.getItem(STORAGE_KEYS.USER_DATA);
@@ -26,7 +25,7 @@ export async function clearCachedUser() {
   }
 }
 
-// Simpan profil. Layar lain (Home, Settings, penentu tab Lead/Talent) membaca dari sini.
+// Simpan profil.
 export async function saveCachedUser(user) {
   try {
     await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(user));

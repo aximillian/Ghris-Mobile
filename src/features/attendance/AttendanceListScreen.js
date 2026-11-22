@@ -1,4 +1,3 @@
-// Tab Attendance untuk Talent: kartu Today, ringkasan bulan ini, dan riwayat laporan kerja.
 import React, {useState, useEffect, useCallback, useMemo} from "react";
 import {
   View,
@@ -19,10 +18,8 @@ import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
 import SkeletonCards from "../../presentation/components/common/SkeletonCards";
 import Button from "../../presentation/components/common/Button";
-import MetaLine from "../../presentation/components/common/MetaLine";
 import Snackbar from "../../presentation/components/common/Snackbar";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
-import DraftCard from "../../presentation/components/common/DraftCard";
 import {useSnackbar} from "../../presentation/hooks/useSnackbar";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useDraft} from "../../presentation/hooks/useDraft";
@@ -31,26 +28,19 @@ import {SPACING} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {
-  getAttendanceStatusBadgeConfig,
-  getStatusBadgeStyles,
-} from "../../shared/utils/StatusBadgeHelper";
-import {
   getAttendanceSummary,
   getMyAttendance,
   createAttendance,
 } from "./attendanceApi";
-import {
-  formatWorkDate,
-  formatWorkHours,
-  formatDuration,
-} from "./attendanceFormat";
-import TodayCard from "../../presentation/components/common/TodayCard";
+import AttendanceLogCard from "./AttendanceLogCard";
+import AttendanceListHeader from "./AttendanceListHeader";
 
 const PAGE_SIZE = 10;
 
-const AttendanceListScreen = () => {
+// Halaman daftar laporan kerja.
+function AttendanceListScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const route = useRoute();
   const snackbar = useSnackbar();
@@ -60,12 +50,12 @@ const AttendanceListScreen = () => {
   const [logs, setLogs] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState(null);
 
-  // Muat ringkasan dan halaman pertama riwayat. Isi lama tetap tampil kalau gagal. Hasilnya pesan gagal, atau null.
+  // Muat ringkasan dan riwayat.
   const loadFirstPage = useCallback(async () => {
     let failMessage = null;
     try {
@@ -85,12 +75,12 @@ const AttendanceListScreen = () => {
       }
     }
     setLoadError(failMessage);
-    setLoading(false);
-    setRefreshing(false);
+    setIsLoading(false);
+    setIsRefreshing(false);
     return failMessage;
   }, []);
 
-  // Draf laporan yang belum terkirim. Dikirim ulang dengan fungsi kirim yang sama dengan form.
+  // Draf laporan yang belum terkirim.
   const drafts = useDraft({
     type: "attendance",
     send: draft => createAttendance(draft.data.form, draft.photos[0]),
@@ -100,7 +90,7 @@ const AttendanceListScreen = () => {
   });
   const loadDraft = drafts.loadDraft;
 
-  // Muat ulang setiap kali tab dibuka, supaya laporan baru dan draf langsung terlihat.
+  // Muat ulang setiap tab dibuka.
   useFocusEffect(
     useCallback(() => {
       loadFirstPage();
@@ -108,8 +98,11 @@ const AttendanceListScreen = () => {
     }, [loadFirstPage, loadDraft]),
   );
 
-  // Form mengirim pesan berhasil lewat parameter. Tampilkan sekali lalu hapus.
-  const sentMessage = route.params ? route.params.sentMessage : undefined;
+  // Tampilkan pesan berhasil sekali.
+  let sentMessage;
+  if (route.params) {
+    sentMessage = route.params.sentMessage;
+  }
   const showSuccess = snackbar.showSuccess;
   useEffect(() => {
     if (sentMessage) {
@@ -118,35 +111,41 @@ const AttendanceListScreen = () => {
     }
   }, [sentMessage, showSuccess, navigation]);
 
-  // Tarik untuk refresh. Kalau gagal dan daftar sudah berisi, pesannya tampil di snackbar.
+  // Tarik untuk refresh.
   async function handleRefresh() {
-    setRefreshing(true);
+    setIsRefreshing(true);
     const failMessage = await loadFirstPage();
     if (failMessage && logs.length > 0) {
       snackbar.showError(failMessage);
     }
   }
 
+  // Tombol Try again setelah gagal memuat.
+  function handleRetry() {
+    setIsLoading(true);
+    loadFirstPage();
+  }
+
   // Muat halaman berikutnya saat daftar digulir sampai bawah.
   async function handleLoadMore() {
-    if (loading || loadingMore || !hasMore) {
+    if (isLoading || isLoadingMore || !hasMore) {
       return;
     }
-    setLoadingMore(true);
+    setIsLoadingMore(true);
     try {
       const nextPage = page + 1;
-      const more = await getMyAttendance(nextPage, PAGE_SIZE);
-      setLogs(logs.concat(more));
+      const moreLogs = await getMyAttendance(nextPage, PAGE_SIZE);
+      setLogs(logs.concat(moreLogs));
       setPage(nextPage);
-      setHasMore(more.length >= PAGE_SIZE);
+      setHasMore(moreLogs.length >= PAGE_SIZE);
     } catch (error) {
       snackbar.showError(error.message);
     } finally {
-      setLoadingMore(false);
+      setIsLoadingMore(false);
     }
   }
 
-  // Buka form. workDateKey diisi saat melapor hari terlewat. Selama ada draf, draf dikirim dulu.
+  // Buka form, draf dikirim dulu.
   function openForm(workDateKey) {
     drafts.guardNew(() => {
       if (workDateKey) {
@@ -157,126 +156,42 @@ const AttendanceListScreen = () => {
     });
   }
 
+  // Buka detail satu laporan.
   function openLog(attendanceId) {
     navigation.navigate("AttendanceDetail", {attendanceId: attendanceId});
   }
 
-  function renderMonth() {
-    if (!summary) {
-      return null;
-    }
-    const month = summary.month;
-    let text = `${month.approvedDays} days · ${formatDuration(
-      month.approvedMinutes,
-    )}`;
-    if (month.waiting > 0) {
-      text = `${text} · ${month.waiting} waiting`;
-    }
-    return (
-      <View style={s.monthCard}>
-        <Text style={s.sectionLabel}>This month</Text>
-        <Text style={s.monthText}>{text}</Text>
-      </View>
-    );
-  }
-
-  function renderDraft() {
-    const draft = drafts.draft;
-    if (!draft) {
-      return null;
-    }
-    const form = draft.data.form;
-    return (
-      <DraftCard
-        title={formatWorkDate(form.workDate)}
-        lines={[
-          {
-            icon: "clock-outline",
-            text: formatWorkHours(form.startTime, form.endTime),
-          },
-          {icon: "text-short", text: form.activity},
-        ]}
-        savedAt={draft.savedAt}
-        sending={drafts.sending}
-        onResend={drafts.resend}
-        onDiscard={drafts.confirmDiscard}
-      />
-    );
-  }
-
-  function renderHeader() {
-    return (
-      <View style={s.headerBlock}>
-        <TodayCard summary={summary} onLogWork={openForm} onOpenLog={openLog} />
-        {renderDraft()}
-        {renderMonth()}
-        {logs.length > 0 && <Text style={s.sectionLabel}>History</Text>}
-      </View>
-    );
-  }
-
+  // Satu kartu riwayat.
   function renderLog({item}) {
-    const badge = getAttendanceStatusBadgeConfig(
-      item.approvalStatus,
-      s,
-      item.rejectionLevel,
-    );
-    let meta = formatWorkHours(
-      item.attendanceStartTime,
-      item.attendanceEndTime,
-    );
-    if (item.projectName) {
-      meta = `${meta} · ${item.projectName}`;
-    }
-    return (
-      <TouchableOpacity
-        style={s.card}
-        activeOpacity={0.7}
-        onPress={() => openLog(item.id)}>
-        <View style={s.cardTop}>
-          <Text style={s.cardTitle} numberOfLines={1}>
-            {formatWorkDate(item.workDate)}
-          </Text>
-          <View style={[s.statusBadge, badge.style]}>
-            <Text style={badge.textStyle}>{badge.text}</Text>
-          </View>
-        </View>
-        <MetaLine icon="clock-outline" text={meta} />
-      </TouchableOpacity>
-    );
+    return <AttendanceLogCard item={item} onPress={() => openLog(item.id)} />;
   }
 
+  // Pesan gagal dengan Try again, atau pesan riwayat kosong.
   function renderEmpty() {
     if (loadError) {
       return (
-        <View style={s.emptyContainer}>
+        <View style={styles.emptyContainer}>
           <Icon name="cloud-alert" size={48} color={theme.textMuted} />
-          <Text style={s.emptyText}>{loadError}</Text>
-          <Button
-            title="Try again"
-            variant="tonal"
-            onPress={() => {
-              setLoading(true);
-              loadFirstPage();
-            }}
-          />
+          <Text style={styles.emptyText}>{loadError}</Text>
+          <Button title="Try again" variant="tonal" onPress={handleRetry} />
         </View>
       );
     }
     return (
-      <View style={s.emptyContainer}>
+      <View style={styles.emptyContainer}>
         <Icon name="clipboard-text-outline" size={48} color={theme.textMuted} />
-        <Text style={s.emptyText}>No work logged yet</Text>
+        <Text style={styles.emptyText}>No work logged yet</Text>
       </View>
     );
   }
 
+  // Putaran kecil saat halaman berikutnya dimuat.
   function renderFooter() {
-    if (!loadingMore) {
+    if (!isLoadingMore) {
       return null;
     }
     return (
-      <View style={s.footerLoader}>
+      <View style={styles.footerLoader}>
         <ActivityIndicator size="small" color={theme.primaryBlue} />
       </View>
     );
@@ -293,49 +208,57 @@ const AttendanceListScreen = () => {
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
 
-      <View style={s.header}>
+      <View style={styles.header}>
         {navigation.canGoBack() ? (
           <TouchableOpacity
-            style={s.iconButton}
+            style={styles.iconButton}
             onPress={() => navigation.goBack()}
             accessibilityLabel="Back">
             <Icon name="arrow-left" size={24} color={theme.textMain} />
           </TouchableOpacity>
         ) : (
-          <View style={s.iconButton} />
+          <View style={styles.iconButton} />
         )}
-        <Text style={s.headerTitle}>Attendance</Text>
+        <Text style={styles.headerTitle}>Attendance</Text>
         {canLog ? (
           <TouchableOpacity
-            style={s.iconButton}
+            style={styles.iconButton}
             onPress={() => openForm(null)}
             accessibilityLabel="Log work">
             <Icon name="plus" size={26} color={theme.primaryBlue} />
           </TouchableOpacity>
         ) : (
-          <View style={s.iconButton} />
+          <View style={styles.iconButton} />
         )}
       </View>
 
-      {loading ? (
+      {isLoading ? (
         <SkeletonCards count={4} lines={1} />
       ) : (
         <FlatList
           data={logs}
           renderItem={renderLog}
           keyExtractor={item => item.id}
-          contentContainerStyle={s.listContent}
-          ListHeaderComponent={renderHeader()}
+          contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            <AttendanceListHeader
+              summary={summary}
+              drafts={drafts}
+              hasLogs={logs.length > 0}
+              onLogWork={openForm}
+              onOpenLog={openLog}
+            />
+          }
           ListEmptyComponent={renderEmpty}
           ListFooterComponent={renderFooter}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.5}
           refreshControl={
             <RefreshControl
-              refreshing={refreshing}
+              refreshing={isRefreshing}
               onRefresh={handleRefresh}
               colors={[theme.primaryBlue]}
               tintColor={theme.primaryBlue}
@@ -348,7 +271,7 @@ const AttendanceListScreen = () => {
       <Snackbar {...snackbar} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({
@@ -375,40 +298,6 @@ const createStyles = theme =>
       padding: SPACING.md,
       flexGrow: 1,
     },
-    headerBlock: {
-      gap: SPACING.smd,
-      marginBottom: SPACING.smd,
-    },
-    sectionLabel: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.textSecondary,
-    },
-    monthCard: {
-      ...surface.card(theme),
-      padding: SPACING.md,
-      gap: SPACING.xs,
-    },
-    monthText: {
-      ...TYPOGRAPHY.headline,
-      color: theme.textMain,
-    },
-    card: {
-      ...surface.card(theme),
-      padding: SPACING.md,
-      marginBottom: SPACING.smd,
-      gap: SPACING.sm,
-    },
-    cardTop: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-    },
-    cardTitle: {
-      ...TYPOGRAPHY.headline,
-      color: theme.text,
-      flex: 1,
-    },
-    ...getStatusBadgeStyles(theme),
     emptyContainer: {
       flex: 1,
       justifyContent: "center",

@@ -1,20 +1,19 @@
 ﻿import Config from "react-native-config";
 
-// Base URL dibaca dari .env (react-native-config) - TIDAK di-hardcode/di-commit.
-// Development menggunakan SERVER_URL_API_DEV, production menggunakan
-// SERVER_URL_API_PRODUCTION.
-const baseUrl = __DEV__
-  ? Config.SERVER_URL_API_DEV
-  : Config.SERVER_URL_API_PROD;
+// Alamat Service dari .env.
+let baseUrl = Config.SERVER_URL_API_PROD;
+if (__DEV__) {
+  baseUrl = Config.SERVER_URL_API_DEV;
+}
 
 export const API_CONFIG = {
-  baseUrl,
+  baseUrl: baseUrl,
   timeout: 10000,
   uploadTimeout: 60000,
   reportTimeout: 30000,
 };
 
-// Endpoint push. Fitur lain menulis alamatnya langsung di <fitur>Api.js.
+// Endpoint push.
 export const API_ENDPOINTS = {
   NOTIFICATION: {
     REGISTER_TOKEN: "/notification/register-token",

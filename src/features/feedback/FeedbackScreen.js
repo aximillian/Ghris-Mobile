@@ -1,4 +1,3 @@
-// Tab Feedback untuk Lead: anggota Team yang dipegang, dikelompokkan per Team, dengan tombol Assess.
 import React, {useState, useEffect, useCallback, useMemo} from "react";
 import {
   View,
@@ -39,19 +38,20 @@ function formatDate(value) {
   });
 }
 
-const FeedbackScreen = () => {
+// Daftar anggota per Team.
+function FeedbackScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const route = useRoute();
   const snackbar = useSnackbar();
 
   const [teams, setTeams] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(null);
 
-  // Muat anggota Team. Isi lama tetap tampil kalau gagal. Hasilnya pesan gagal, atau null.
+  // Muat anggota Team.
   const loadTeams = useCallback(async () => {
     let failMessage = null;
     try {
@@ -61,20 +61,23 @@ const FeedbackScreen = () => {
       failMessage = error.message;
     }
     setLoadError(failMessage);
-    setLoading(false);
-    setRefreshing(false);
+    setIsLoading(false);
+    setIsRefreshing(false);
     return failMessage;
   }, []);
 
-  // Muat ulang setiap kali tab ini dibuka, supaya penilaian yang baru dikirim langsung terlihat.
+  // Muat ulang setiap tab dibuka.
   useFocusEffect(
     useCallback(() => {
       loadTeams();
     }, [loadTeams]),
   );
 
-  // Form penilaian mengirim pesan berhasil lewat parameter. Tampilkan sekali lalu hapus.
-  const sentMessage = route.params ? route.params.sentMessage : undefined;
+  // Tampilkan pesan berhasil sekali.
+  let sentMessage;
+  if (route.params) {
+    sentMessage = route.params.sentMessage;
+  }
   const showSuccess = snackbar.showSuccess;
   useEffect(() => {
     if (sentMessage) {
@@ -83,13 +86,19 @@ const FeedbackScreen = () => {
     }
   }, [sentMessage, showSuccess, navigation]);
 
-  // Tarik untuk refresh. Kalau gagal dan daftar sudah berisi, pesannya tampil di snackbar.
+  // Tarik untuk refresh.
   async function handleRefresh() {
-    setRefreshing(true);
+    setIsRefreshing(true);
     const failMessage = await loadTeams();
     if (failMessage && teams.length > 0) {
       snackbar.showError(failMessage);
     }
+  }
+
+  // Muat ulang dari awal setelah gagal.
+  function handleRetry() {
+    setIsLoading(true);
+    loadTeams();
   }
 
   // Buka form penilaian layar penuh untuk satu anggota.
@@ -101,25 +110,26 @@ const FeedbackScreen = () => {
     });
   }
 
+  // Satu baris anggota.
   function renderMember(member, team) {
     return (
-      <View key={member.UserId} style={s.memberRow}>
+      <View key={member.UserId} style={styles.memberRow}>
         <Avatar name={member.UserName} size={40} />
-        <View style={s.memberText}>
-          <Text style={s.memberName} numberOfLines={1}>
+        <View style={styles.memberText}>
+          <Text style={styles.memberName} numberOfLines={1}>
             {member.UserName}
           </Text>
-          <Text style={s.memberMeta} numberOfLines={1}>
+          <Text style={styles.memberMeta} numberOfLines={1}>
             Since {formatDate(member.NextPeriodStart)}
           </Text>
           {member.AssessmentRequested ? (
-            <View style={s.reviewBadge}>
+            <View style={styles.reviewBadge}>
               <Icon
                 name="clock-alert-outline"
                 size={14}
                 color={theme.warning}
               />
-              <Text style={s.reviewBadgeText}>
+              <Text style={styles.reviewBadgeText}>
                 Review needed · contract ends {formatDate(member.ContractEnd)}
               </Text>
             </View>
@@ -136,36 +146,31 @@ const FeedbackScreen = () => {
     );
   }
 
+  // Satu kartu Team berisi anggotanya.
   function renderTeam({item}) {
     return (
-      <View style={s.teamCard}>
-        <Text style={s.teamName}>{item.projectName}</Text>
+      <View style={styles.teamCard}>
+        <Text style={styles.teamName}>{item.projectName}</Text>
         {item.members.map(member => renderMember(member, item))}
       </View>
     );
   }
 
+  // Isi saat daftar kosong.
   function renderEmpty() {
     if (loadError) {
       return (
-        <View style={s.emptyContainer}>
+        <View style={styles.emptyContainer}>
           <Icon name="cloud-alert" size={48} color={theme.textMuted} />
-          <Text style={s.emptyText}>{loadError}</Text>
-          <Button
-            title="Try again"
-            variant="tonal"
-            onPress={() => {
-              setLoading(true);
-              loadTeams();
-            }}
-          />
+          <Text style={styles.emptyText}>{loadError}</Text>
+          <Button title="Try again" variant="tonal" onPress={handleRetry} />
         </View>
       );
     }
     return (
-      <View style={s.emptyContainer}>
+      <View style={styles.emptyContainer}>
         <Icon name="account-group-outline" size={48} color={theme.textMuted} />
-        <Text style={s.emptyText}>No one in your Team yet</Text>
+        <Text style={styles.emptyText}>No one in your Team yet</Text>
       </View>
     );
   }
@@ -176,32 +181,32 @@ const FeedbackScreen = () => {
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
 
-      <View style={s.header}>
-        <View style={s.iconButton} />
-        <Text style={s.headerTitle}>Feedback</Text>
+      <View style={styles.header}>
+        <View style={styles.iconButton} />
+        <Text style={styles.headerTitle}>Feedback</Text>
         <TouchableOpacity
-          style={s.iconButton}
+          style={styles.iconButton}
           onPress={() => navigation.navigate("MyAssessments")}
           accessibilityLabel="My assessments">
           <Icon name="history" size={24} color={theme.textMain} />
         </TouchableOpacity>
       </View>
 
-      {loading ? (
+      {isLoading ? (
         <SkeletonCards count={4} lines={1} />
       ) : (
         <FlatList
           data={teams}
           renderItem={renderTeam}
           keyExtractor={item => item.projectId}
-          contentContainerStyle={s.listContent}
+          contentContainerStyle={styles.listContent}
           ListEmptyComponent={renderEmpty}
           refreshControl={
             <RefreshControl
-              refreshing={refreshing}
+              refreshing={isRefreshing}
               onRefresh={handleRefresh}
               colors={[theme.primaryBlue]}
               tintColor={theme.primaryBlue}
@@ -213,7 +218,7 @@ const FeedbackScreen = () => {
       <Snackbar {...snackbar} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

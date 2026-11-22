@@ -3,21 +3,26 @@ import {View, Text, StyleSheet} from "react-native";
 import {COLORS} from "../../theme/colors";
 import {TYPOGRAPHY} from "../../theme/typography";
 
+// React hanya bisa menangkap error layar lewat komponen class.
 class ErrorBoundary extends React.Component {
+  // Awalnya belum ada error.
   constructor(props) {
     super(props);
     this.state = {hasError: false, error: null};
   }
 
+  // Tandai ada error supaya layar pengganti tampil.
   static getDerivedStateFromError(error) {
     console.error("❌ ERROR BOUNDARY CAUGHT:", error);
-    return {hasError: true, error};
+    return {hasError: true, error: error};
   }
 
+  // Catat detail error di log.
   componentDidCatch(error, errorInfo) {
     console.error("❌ ERROR BOUNDARY DETAIL:", error, errorInfo);
   }
 
+  // Tampilkan layar pengganti saat error.
   render() {
     if (this.state.hasError) {
       return (

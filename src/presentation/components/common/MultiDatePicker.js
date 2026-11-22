@@ -22,42 +22,44 @@ const MONTH_NAMES = [
   "December",
 ];
 
+// Kunci tanggal "2025-08-06".
 function toDateKey(year, month, day) {
-  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(
-    2,
-    "0",
-  )}`;
+  const monthText = String(month + 1).padStart(2, "0");
+  const dayText = String(day).padStart(2, "0");
+  return `${year}-${monthText}-${dayText}`;
 }
 
+// Tanggal yang sama tapi jamnya 00:00.
 function startOfDay(date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  return result;
 }
 
-// Kalender bulan dengan toggle-select multi tanggal (non-contiguous), untuk
-// backend yang menyimpan cuti per-hari (bukan single date range).
-export const MultiDatePicker = ({
-  visible,
-  selectedDates = [], // array 'YYYY-MM-DD'
-  minimumDate,
-  onConfirm,
-  onCancel,
-}) => {
+// Pemilih beberapa tanggal.
+function MultiDatePicker(props) {
+  const {visible, minimumDate, onConfirm, onCancel} = props;
+  let selectedDates = props.selectedDates;
+  if (!selectedDates) {
+    selectedDates = [];
+  }
   const theme = useAppTheme();
-  const s = useMemo(() => styles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [viewDate, setViewDate] = useState(new Date());
   const [selected, setSelected] = useState(new Set(selectedDates));
 
+  // Isi pilihan awal saat dibuka.
   useEffect(() => {
     if (!visible) {
       return;
     }
     setSelected(new Set(selectedDates));
     if (selectedDates.length > 0) {
-      const [y, m] = selectedDates[0].split("-").map(Number);
-      setViewDate(new Date(y, m - 1, 1));
+      const parts = selectedDates[0].split("-");
+      const firstYear = Number(parts[0]);
+      const firstMonth = Number(parts[1]);
+      setViewDate(new Date(firstYear, firstMonth - 1, 1));
     } else {
       setViewDate(new Date());
     }
@@ -71,8 +73,12 @@ export const MultiDatePicker = ({
   const month = viewDate.getMonth();
   const firstDayOfWeek = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const minDay = minimumDate ? startOfDay(minimumDate) : null;
+  let minDay = null;
+  if (minimumDate) {
+    minDay = startOfDay(minimumDate);
+  }
 
+  // Kotak kalender satu bulan.
   const cells = [];
   for (let i = 0; i < firstDayOfWeek; i++) {
     cells.push(null);
@@ -81,15 +87,22 @@ export const MultiDatePicker = ({
     cells.push(day);
   }
 
-  const toggleDay = day => {
-    const cellDate = new Date(year, month, day);
-    if (minDay && cellDate < minDay) {
+  // Cek tanggal ini sebelum batas awal.
+  function isBeforeMinimum(day) {
+    if (!minDay) {
+      return false;
+    }
+    return new Date(year, month, day) < minDay;
+  }
+
+  // Pilih atau batalkan pilihan satu tanggal.
+  function toggleDay(day) {
+    if (isBeforeMinimum(day)) {
       return;
     }
-
     const key = toDateKey(year, month, day);
-    setSelected(prev => {
-      const next = new Set(prev);
+    setSelected(previous => {
+      const next = new Set(previous);
       if (next.has(key)) {
         next.delete(key);
       } else {
@@ -97,11 +110,17 @@ export const MultiDatePicker = ({
       }
       return next;
     });
-  };
+  }
 
-  const changeMonth = delta => setViewDate(new Date(year, month + delta, 1));
+  // Pindah bulan.
+  function changeMonth(delta) {
+    setViewDate(new Date(year, month + delta, 1));
+  }
 
-  const handleConfirm = () => onConfirm(Array.from(selected).sort());
+  // Kirim tanggal terpilih yang sudah urut.
+  function handleConfirm() {
+    onConfirm(Array.from(selected).sort());
+  }
 
   return (
     <AppModal
@@ -109,59 +128,58 @@ export const MultiDatePicker = ({
       visible={visible}
       animationType="fade"
       onRequestClose={onCancel}>
-      <View style={s.overlay}>
-        <View style={s.container}>
-          <Text style={s.title}>Pick your leave days</Text>
+      <View style={styles.overlay}>
+        <View style={styles.container}>
+          <Text style={styles.title}>Pick your leave days</Text>
 
-          <View style={s.monthHeader}>
+          <View style={styles.monthHeader}>
             <TouchableOpacity
               onPress={() => changeMonth(-1)}
-              style={s.navButton}>
+              style={styles.navButton}>
               <Icon name="chevron-left" size={24} color={theme.primaryBlue} />
             </TouchableOpacity>
-            <Text style={s.monthText}>
+            <Text style={styles.monthText}>
               {MONTH_NAMES[month]} {year}
             </Text>
             <TouchableOpacity
               onPress={() => changeMonth(1)}
-              style={s.navButton}>
+              style={styles.navButton}>
               <Icon name="chevron-right" size={24} color={theme.primaryBlue} />
             </TouchableOpacity>
           </View>
 
-          <View style={s.weekdayRow}>
-            {WEEKDAYS.map(w => (
-              <Text key={w} style={s.weekdayText}>
-                {w}
+          <View style={styles.weekdayRow}>
+            {WEEKDAYS.map(weekday => (
+              <Text key={weekday} style={styles.weekdayText}>
+                {weekday}
               </Text>
             ))}
           </View>
 
-          <View style={s.grid}>
+          <View style={styles.grid}>
             {cells.map((day, index) => {
               if (day === null) {
-                return <View key={`empty-${index}`} style={s.cell} />;
+                return <View key={`empty-${index}`} style={styles.cell} />;
               }
               const key = toDateKey(year, month, day);
-              const cellDate = new Date(year, month, day);
-              const disabled = !!(minDay && cellDate < minDay);
+              const isDisabled = isBeforeMinimum(day);
               const isSelected = selected.has(key);
 
               return (
                 <TouchableOpacity
                   key={key}
                   style={[
-                    s.cell,
-                    isSelected && s.cellSelected,
-                    disabled && s.cellDisabled,
+                    styles.cell,
+                    isSelected && styles.cellSelected,
+                    isDisabled && styles.cellDisabled,
                   ]}
-                  disabled={disabled}
+                  disabled={isDisabled}
                   onPress={() => toggleDay(day)}>
                   <Text
                     style={[
-                      s.cellText,
-                      isSelected && s.cellTextSelected,
-                      disabled && s.cellTextDisabled,
+                      styles.cellText,
+                      isSelected && styles.cellTextSelected,
+                      isDisabled && styles.cellTextDisabled,
                     ]}>
                     {day}
                   </Text>
@@ -170,23 +188,33 @@ export const MultiDatePicker = ({
             })}
           </View>
 
-          <Text style={s.summaryText}>{selected.size} day(s) selected</Text>
+          <Text style={styles.summaryText}>
+            {selected.size} day(s) selected
+          </Text>
 
-          <View style={s.buttonContainer}>
+          <View style={styles.buttonContainer}>
             <TouchableOpacity
               style={[
-                s.cancelButton,
+                styles.cancelButton,
                 {backgroundColor: theme.backgroundSecondary},
               ]}
               onPress={onCancel}>
-              <Text style={[s.cancelButtonText, {color: theme.primaryBlue}]}>
+              <Text
+                style={[styles.cancelButtonText, {color: theme.primaryBlue}]}>
                 Cancel
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[s.confirmButton, {backgroundColor: theme.primaryBlue}]}
+              style={[
+                styles.confirmButton,
+                {backgroundColor: theme.primaryBlue},
+              ]}
               onPress={handleConfirm}>
-              <Text style={[s.confirmButtonText, {color: theme.iconOnPrimary}]}>
+              <Text
+                style={[
+                  styles.confirmButtonText,
+                  {color: theme.iconOnPrimary},
+                ]}>
                 Confirm
               </Text>
             </TouchableOpacity>
@@ -195,9 +223,9 @@ export const MultiDatePicker = ({
       </View>
     </AppModal>
   );
-};
+}
 
-const styles = theme =>
+const createStyles = theme =>
   StyleSheet.create({
     overlay: {
       flex: 1,

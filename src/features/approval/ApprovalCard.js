@@ -1,4 +1,3 @@
-// Kartu satu pengajuan di layar Approval. Ketuk untuk membuka detail; Leave yang menunggu punya tombol Reject/Approve kecil.
 import React, {useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
 import Button from "../../presentation/components/common/Button";
@@ -9,59 +8,60 @@ import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {
   getStatusBadgeConfig,
-  getAttendanceStatusBadgeConfig,
   getStatusBadgeStyles,
 } from "../../shared/utils/StatusBadgeHelper";
 import {summaryOf, waitingText, isWaitingLong} from "./approvalFormat";
 
-// type: "attendance", "leave", atau "reimbursement". busy: keputusan untuk kartu ini sedang dikirim.
-const ApprovalCard = ({type, item, busy, onOpen, onApprove, onReject}) => {
+// Kartu satu pengajuan di Approval.
+function ApprovalCard(props) {
+  const type = props.type;
+  const item = props.item;
+  const busy = props.busy;
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const isPending = item.approvalStatus === "pending";
 
-  // Bagian kanan bawah: lama menunggu untuk yang menunggu, badge status untuk riwayat.
+  // Lama menunggu atau badge status.
   function renderStatus() {
     if (isPending) {
       if (item.isOnHold) {
-        return <Text style={s.onHold}>On hold · Talent inactive</Text>;
+        return <Text style={styles.onHold}>On hold · Talent inactive</Text>;
       }
-      let waitingStyle = s.waiting;
+      let waitingStyle = styles.waiting;
       if (isWaitingLong(item.createdAt)) {
-        waitingStyle = s.waitingLong;
+        waitingStyle = styles.waitingLong;
       }
       return <Text style={waitingStyle}>{waitingText(item.createdAt)}</Text>;
     }
-    let badge;
-    if (type === "attendance") {
-      badge = getAttendanceStatusBadgeConfig(
-        item.approvalStatus,
-        s,
-        item.rejectionLevel,
-      );
-    } else {
-      badge = getStatusBadgeConfig(item.approvalStatus, s, item.rejectionLevel);
-    }
+    const badge = getStatusBadgeConfig(
+      item.approvalStatus,
+      styles,
+      item.waitingFor,
+      type === "attendance",
+    );
     return (
-      <View style={[s.statusBadge, badge.style]}>
+      <View style={[styles.statusBadge, badge.style]}>
         <Text style={badge.textStyle}>{badge.text}</Text>
       </View>
     );
   }
 
-  // Leave boleh diputuskan dari kartu. Attendance dan Reimbursement harus dari detail (foto dan nota dilihat dulu).
+  // Hanya Leave yang diputuskan dari kartu.
   const showButtons = type === "leave" && isPending && !item.isOnHold;
 
   return (
-    <TouchableOpacity style={s.card} activeOpacity={0.7} onPress={onOpen}>
-      <Text style={s.title} numberOfLines={1}>
+    <TouchableOpacity
+      style={styles.card}
+      activeOpacity={0.7}
+      onPress={props.onOpen}>
+      <Text style={styles.title} numberOfLines={1}>
         {item.userName}
       </Text>
-      <Text style={s.summary} numberOfLines={1}>
+      <Text style={styles.summary} numberOfLines={1}>
         {summaryOf(type, item)}
       </Text>
-      <View style={s.bottomRow}>
-        <View style={s.flex}>
+      <View style={styles.bottomRow}>
+        <View style={styles.flex}>
           {item.projectName && (
             <MetaLine icon="account-group-outline" text={item.projectName} />
           )}
@@ -69,14 +69,14 @@ const ApprovalCard = ({type, item, busy, onOpen, onApprove, onReject}) => {
         {renderStatus()}
       </View>
       {showButtons && (
-        <View style={s.buttonRow}>
+        <View style={styles.buttonRow}>
           <Button
             title="Reject"
             variant="dangerTonal"
             size="small"
             disabled={busy}
-            onPress={onReject}
-            style={s.flex}
+            onPress={props.onReject}
+            style={styles.flex}
           />
           <Button
             title="Approve"
@@ -84,14 +84,14 @@ const ApprovalCard = ({type, item, busy, onOpen, onApprove, onReject}) => {
             size="small"
             loading={busy}
             disabled={busy}
-            onPress={onApprove}
-            style={s.flex}
+            onPress={props.onApprove}
+            style={styles.flex}
           />
         </View>
       )}
     </TouchableOpacity>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

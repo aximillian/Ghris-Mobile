@@ -1,4 +1,3 @@
-// Kartu "Today": laporan kerja hari ini, hari terlewat yang masih bisa dilaporkan, atau pesan bila belum bisa melapor.
 import React, {useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
@@ -8,7 +7,7 @@ import {SPACING, RADIUS} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 import {surface} from "../../theme/commonStyles";
 import {
-  getAttendanceStatusBadgeConfig,
+  getStatusBadgeConfig,
   getStatusBadgeStyles,
 } from "../../../shared/utils/StatusBadgeHelper";
 
@@ -41,72 +40,74 @@ function formatWorkHours(start, end) {
   return `${start}–${end} · ${duration}`;
 }
 
-// Dipakai tab Attendance dan Home Talent. summary dari attendanceApi.getAttendanceSummary().
-// onLogWork(workDateKey) membuka form; workDateKey null berarti hari ini. onOpenLog(id) membuka detail.
-const TodayCard = ({summary, onLogWork, onOpenLog}) => {
+// Kartu Today.
+function TodayCard(props) {
+  const {summary, onLogWork, onOpenLog} = props;
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   if (!summary) {
     return null;
   }
 
-  // Laporan hari ini yang ditolak dianggap belum ada, jadi Talent bisa melapor lagi.
+  // Laporan ditolak dianggap belum ada.
   let todayLog = summary.todayLog;
   if (todayLog && todayLog.approvalStatus === "rejected") {
     todayLog = null;
   }
 
+  // Isi kartu Today.
   function renderToday() {
     if (summary.onLeaveToday) {
       return (
-        <View style={s.row}>
+        <View style={styles.row}>
           <Icon name="beach" size={22} color={theme.primaryBlue} />
-          <Text style={s.mainText}>You're on leave today</Text>
+          <Text style={styles.mainText}>You're on leave today</Text>
         </View>
       );
     }
     if (todayLog) {
-      const badge = getAttendanceStatusBadgeConfig(
+      const badge = getStatusBadgeConfig(
         todayLog.approvalStatus,
-        s,
-        todayLog.rejectionLevel,
+        styles,
+        null,
+        true,
       );
       return (
         <TouchableOpacity
-          style={s.logRow}
+          style={styles.logRow}
           activeOpacity={0.7}
           onPress={() => onOpenLog(todayLog.id)}>
-          <View style={s.flex}>
-            <Text style={s.mainText}>
+          <View style={styles.flex}>
+            <Text style={styles.mainText}>
               {formatWorkHours(
                 todayLog.attendanceStartTime,
                 todayLog.attendanceEndTime,
               )}
             </Text>
           </View>
-          <View style={[s.statusBadge, badge.style]}>
+          <View style={[styles.statusBadge, badge.style]}>
             <Text style={badge.textStyle}>{badge.text}</Text>
           </View>
         </TouchableOpacity>
       );
     }
-    // Talent Available: info tonal tanpa tombol, karena belum bekerja (POC-16).
+    // Talent Available hanya melihat info.
     if (summary.teamMessage) {
       return (
-        <View style={s.infoBox}>
+        <View style={styles.infoBox}>
           <Icon
             name="information-outline"
             size={22}
             color={theme.primaryBlue}
           />
-          <Text style={s.infoText}>{summary.teamMessage}</Text>
+          <Text style={styles.infoText}>{summary.teamMessage}</Text>
         </View>
       );
     }
     return (
-      <View style={s.emptyToday}>
-        <Text style={s.mainText}>You haven't logged today's work</Text>
+      <View style={styles.emptyToday}>
+        <Text style={styles.mainText}>You haven't logged today's work</Text>
         <Button
           title="Log work"
           leftIcon="camera"
@@ -117,20 +118,23 @@ const TodayCard = ({summary, onLogWork, onOpenLog}) => {
   }
 
   return (
-    <View style={s.card}>
-      <Text style={s.title}>Today</Text>
+    <View style={styles.card}>
+      <Text style={styles.title}>Today</Text>
       {renderToday()}
 
+      {/* Hari terlewat yang masih bisa dilaporkan */}
       {summary.missedDays.length > 0 && (
-        <View style={s.missedBox}>
+        <View style={styles.missedBox}>
           {summary.missedDays.map(day => (
             <TouchableOpacity
               key={day}
-              style={s.missedRow}
+              style={styles.missedRow}
               onPress={() => onLogWork(day)}
               accessibilityLabel={`Log work for ${formatShortDay(day)}`}>
               <Icon name="calendar-alert" size={18} color={theme.warning} />
-              <Text style={s.missedText}>Missed: {formatShortDay(day)}</Text>
+              <Text style={styles.missedText}>
+                Missed: {formatShortDay(day)}
+              </Text>
               <Icon
                 name="chevron-right"
                 size={20}
@@ -142,7 +146,7 @@ const TodayCard = ({summary, onLogWork, onOpenLog}) => {
       )}
     </View>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

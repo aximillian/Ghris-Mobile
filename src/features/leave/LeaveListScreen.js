@@ -1,4 +1,3 @@
-// Tab Leave untuk Talent: kartu pemakaian cuti tahun ini dan daftar pengajuan cuti sendiri.
 import React, {useState, useEffect, useCallback, useMemo} from "react";
 import {
   View,
@@ -19,7 +18,6 @@ import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
 import SkeletonCards from "../../presentation/components/common/SkeletonCards";
 import Button from "../../presentation/components/common/Button";
-import MetaLine from "../../presentation/components/common/MetaLine";
 import Snackbar from "../../presentation/components/common/Snackbar";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import DraftCard from "../../presentation/components/common/DraftCard";
@@ -30,19 +28,17 @@ import {useAppTheme} from "../../presentation/theme/useAppTheme";
 import {SPACING} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
-import {
-  getStatusBadgeConfig,
-  getStatusBadgeStyles,
-} from "../../shared/utils/StatusBadgeHelper";
 import {getMyLeaves, getLeaveUsage, createLeave} from "./leaveApi";
 import {formatLeaveDays} from "./leaveFormat";
 import LeaveUsageCard from "./LeaveUsageCard";
+import LeaveCard from "./LeaveCard";
 
 const PAGE_SIZE = 10;
 
-const LeaveListScreen = () => {
+// Halaman daftar cuti.
+function LeaveListScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const route = useRoute();
   const snackbar = useSnackbar();
@@ -52,13 +48,12 @@ const LeaveListScreen = () => {
   const [usage, setUsage] = useState(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState(null);
 
-  // Muat halaman pertama daftar cuti dan kartu pemakaian. Isi lama tetap tampil kalau gagal.
-  // Hasilnya pesan gagal, atau null kalau berhasil.
+  // Muat daftar dan kartu pemakaian.
   const loadFirstPage = useCallback(async () => {
     let failMessage = null;
     try {
@@ -79,12 +74,12 @@ const LeaveListScreen = () => {
       setUsage(null);
     }
 
-    setLoading(false);
-    setRefreshing(false);
+    setIsLoading(false);
+    setIsRefreshing(false);
     return failMessage;
   }, []);
 
-  // Draf pengajuan yang belum terkirim. Dikirim ulang dengan fungsi kirim yang sama dengan form.
+  // Draf pengajuan yang belum terkirim.
   const drafts = useDraft({
     type: "leave",
     send: draft =>
@@ -100,7 +95,7 @@ const LeaveListScreen = () => {
   });
   const loadDraft = drafts.loadDraft;
 
-  // Muat ulang setiap kali tab dibuka, supaya pengajuan baru dan draf langsung terlihat di atas.
+  // Muat ulang setiap tab dibuka.
   useFocusEffect(
     useCallback(() => {
       loadFirstPage();
@@ -108,8 +103,11 @@ const LeaveListScreen = () => {
     }, [loadFirstPage, loadDraft]),
   );
 
-  // Form mengirim pesan berhasil lewat parameter. Tampilkan sekali lalu hapus.
-  const sentMessage = route.params ? route.params.sentMessage : undefined;
+  // Tampilkan pesan berhasil sekali.
+  let sentMessage;
+  if (route.params) {
+    sentMessage = route.params.sentMessage;
+  }
   const showSuccess = snackbar.showSuccess;
   useEffect(() => {
     if (sentMessage) {
@@ -118,31 +116,37 @@ const LeaveListScreen = () => {
     }
   }, [sentMessage, showSuccess, navigation]);
 
-  // Tarik untuk refresh. Kalau gagal dan daftar sudah berisi, pesannya tampil di snackbar.
+  // Tarik untuk refresh.
   async function handleRefresh() {
-    setRefreshing(true);
+    setIsRefreshing(true);
     const failMessage = await loadFirstPage();
     if (failMessage && leaves.length > 0) {
       snackbar.showError(failMessage);
     }
   }
 
+  // Tombol Try again setelah gagal memuat.
+  function handleRetry() {
+    setIsLoading(true);
+    loadFirstPage();
+  }
+
   // Muat halaman berikutnya saat daftar digulir sampai bawah.
   async function handleLoadMore() {
-    if (loading || loadingMore || !hasMore) {
+    if (isLoading || isLoadingMore || !hasMore) {
       return;
     }
-    setLoadingMore(true);
+    setIsLoadingMore(true);
     try {
       const nextPage = page + 1;
-      const more = await getMyLeaves(nextPage, PAGE_SIZE);
-      setLeaves(leaves.concat(more));
+      const moreLeaves = await getMyLeaves(nextPage, PAGE_SIZE);
+      setLeaves(leaves.concat(moreLeaves));
       setPage(nextPage);
-      setHasMore(more.length >= PAGE_SIZE);
+      setHasMore(moreLeaves.length >= PAGE_SIZE);
     } catch (error) {
       snackbar.showError(error.message);
     } finally {
-      setLoadingMore(false);
+      setIsLoadingMore(false);
     }
   }
 
@@ -151,13 +155,14 @@ const LeaveListScreen = () => {
     drafts.guardNew(() => navigation.navigate("NewLeaveRequest"));
   }
 
+  // Bagian atas daftar: kartu pemakaian dan kartu draf.
   function renderHeader() {
     const draft = drafts.draft;
     return (
       <View>
         <LeaveUsageCard summary={usage} />
         {draft ? (
-          <View style={s.draftBlock}>
+          <View style={styles.draftBlock}>
             <DraftCard
               title={draft.data.typeName}
               lines={[
@@ -178,64 +183,45 @@ const LeaveListScreen = () => {
     );
   }
 
+  // Satu kartu cuti.
   function renderLeave({item}) {
-    const badge = getStatusBadgeConfig(
-      item.approvalStatus,
-      s,
-      item.rejectionLevel,
-    );
     return (
-      <TouchableOpacity
-        style={s.card}
-        activeOpacity={0.7}
+      <LeaveCard
+        item={item}
         onPress={() =>
           navigation.navigate("LeaveDetail", {leaveRequestId: item.id})
-        }>
-        <View style={s.cardTop}>
-          <Text style={s.cardTitle} numberOfLines={1}>
-            {item.leaveTypeName}
-          </Text>
-          <View style={[s.statusBadge, badge.style]}>
-            <Text style={badge.textStyle}>{badge.text}</Text>
-          </View>
-        </View>
-        <MetaLine icon="calendar-blank" text={formatLeaveDays(item.days)} />
-      </TouchableOpacity>
+        }
+      />
     );
   }
 
+  // Isi saat daftar kosong atau gagal.
   function renderEmpty() {
     if (loadError) {
       return (
-        <View style={s.emptyContainer}>
+        <View style={styles.emptyContainer}>
           <Icon name="cloud-alert" size={48} color={theme.textMuted} />
-          <Text style={s.emptyText}>{loadError}</Text>
-          <Button
-            title="Try again"
-            variant="tonal"
-            onPress={() => {
-              setLoading(true);
-              loadFirstPage();
-            }}
-          />
+          <Text style={styles.emptyText}>{loadError}</Text>
+          <Button title="Try again" variant="tonal" onPress={handleRetry} />
         </View>
       );
     }
     return (
-      <View style={s.emptyContainer}>
+      <View style={styles.emptyContainer}>
         <Icon name="calendar-blank" size={48} color={theme.textMuted} />
-        <Text style={s.emptyText}>No leave requests yet</Text>
+        <Text style={styles.emptyText}>No leave requests yet</Text>
         <Button title="New request" variant="tonal" onPress={openNewRequest} />
       </View>
     );
   }
 
+  // Putaran kecil saat halaman berikutnya dimuat.
   function renderFooter() {
-    if (!loadingMore) {
+    if (!isLoadingMore) {
       return null;
     }
     return (
-      <View style={s.footerLoader}>
+      <View style={styles.footerLoader}>
         <ActivityIndicator size="small" color={theme.primaryBlue} />
       </View>
     );
@@ -247,37 +233,37 @@ const LeaveListScreen = () => {
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
 
-      <View style={s.header}>
+      <View style={styles.header}>
         {navigation.canGoBack() ? (
           <TouchableOpacity
-            style={s.iconButton}
+            style={styles.iconButton}
             onPress={() => navigation.goBack()}
             accessibilityLabel="Back">
             <Icon name="arrow-left" size={24} color={theme.textMain} />
           </TouchableOpacity>
         ) : (
-          <View style={s.iconButton} />
+          <View style={styles.iconButton} />
         )}
-        <Text style={s.headerTitle}>Leave</Text>
+        <Text style={styles.headerTitle}>Leave</Text>
         <TouchableOpacity
-          style={s.iconButton}
+          style={styles.iconButton}
           onPress={openNewRequest}
           accessibilityLabel="New request">
           <Icon name="plus" size={26} color={theme.primaryBlue} />
         </TouchableOpacity>
       </View>
 
-      {loading ? (
+      {isLoading ? (
         <SkeletonCards count={4} lines={1} />
       ) : (
         <FlatList
           data={leaves}
           renderItem={renderLeave}
           keyExtractor={item => item.id}
-          contentContainerStyle={s.listContent}
+          contentContainerStyle={styles.listContent}
           ListHeaderComponent={renderHeader()}
           ListEmptyComponent={renderEmpty}
           ListFooterComponent={renderFooter}
@@ -285,7 +271,7 @@ const LeaveListScreen = () => {
           onEndReachedThreshold={0.5}
           refreshControl={
             <RefreshControl
-              refreshing={refreshing}
+              refreshing={isRefreshing}
               onRefresh={handleRefresh}
               colors={[theme.primaryBlue]}
               tintColor={theme.primaryBlue}
@@ -298,7 +284,7 @@ const LeaveListScreen = () => {
       <Snackbar {...snackbar} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({
@@ -325,26 +311,9 @@ const createStyles = theme =>
       padding: SPACING.md,
       flexGrow: 1,
     },
-    card: {
-      ...surface.card(theme),
-      padding: SPACING.md,
-      marginBottom: SPACING.smd,
-      gap: SPACING.sm,
-    },
-    cardTop: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-    },
-    cardTitle: {
-      ...TYPOGRAPHY.headline,
-      color: theme.text,
-      flex: 1,
-    },
     draftBlock: {
       marginBottom: SPACING.md,
     },
-    ...getStatusBadgeStyles(theme),
     emptyContainer: {
       flex: 1,
       justifyContent: "center",

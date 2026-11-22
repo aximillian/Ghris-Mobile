@@ -11,63 +11,66 @@ import {SPACING, RADIUS, CONTROL} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 import {useAppTheme} from "../../theme/useAppTheme";
 
-// Hierarki tombol (UI-GUIDELINES B §8):
-//   primary     — aksi utama (Submit, Save, Login): biru terisi
-//   tonal       — aksi sekunder: latar primary 50, teks primary 600
-//   tertiary    — tanpa latar (Cancel)
-//   dangerTertiary — destruktif ringan tanpa latar, teks merah (Discard draf)
-//   danger      — destruktif dalam konfirmasi: merah terisi
-//   dangerTonal — destruktif di luar dialog: latar merah muda, teks merah
-//   success     — Approve / Activate: hijau 700, teks putih
-// Alias lama: 'secondary' & 'outline' -> tonal, 'text' -> tertiary.
+// Nama jenis lama yang masih dipakai, diarahkan ke jenis baru.
 const ALIASES = {secondary: "tonal", outline: "tonal", text: "tertiary"};
 
-const getPalette = (variant, theme) => {
-  switch (variant) {
-    case "tonal":
-      return {
-        bg: theme.primaryBlueLight,
-        pressed: theme.primaryTonalPressed,
-        fg: theme.primaryHover,
-      };
-    case "tertiary":
-      return {
-        bg: "transparent",
-        pressed: theme.backgroundSecondary,
-        fg: theme.primaryBlue,
-      };
-    case "dangerTertiary":
-      return {
-        bg: "transparent",
-        pressed: theme.errorLight,
-        fg: theme.errorColor,
-      };
-    case "danger":
-      return {
-        bg: theme.errorColor,
-        pressed: theme.errorPressed,
-        fg: theme.onPrimary,
-      };
-    case "dangerTonal":
-      return {
-        bg: theme.errorLight,
-        pressed: theme.errorBorder,
-        fg: theme.errorColor,
-      };
-    case "success":
-      return {
-        bg: theme.success,
-        pressed: theme.successHover,
-        fg: theme.onPrimary,
-      };
-    default:
-      return {
-        bg: theme.primaryBlue,
-        pressed: theme.primaryHover,
-        fg: theme.onPrimary,
-      };
+// Warna tiap jenis tombol.
+function getPalette(variant, theme) {
+  // Aksi kedua: latar biru muda.
+  if (variant === "tonal") {
+    return {
+      background: theme.primaryBlueLight,
+      pressed: theme.primaryTonalPressed,
+      foreground: theme.primaryHover,
+    };
   }
-};
+  // Tanpa latar, contoh Cancel.
+  if (variant === "tertiary") {
+    return {
+      background: "transparent",
+      pressed: theme.backgroundSecondary,
+      foreground: theme.primaryBlue,
+    };
+  }
+  // Tanpa latar dengan teks merah, contoh Discard.
+  if (variant === "dangerTertiary") {
+    return {
+      background: "transparent",
+      pressed: theme.errorLight,
+      foreground: theme.errorColor,
+    };
+  }
+  // Merah penuh, untuk aksi berbahaya di dalam dialog.
+  if (variant === "danger") {
+    return {
+      background: theme.errorColor,
+      pressed: theme.errorPressed,
+      foreground: theme.onPrimary,
+    };
+  }
+  // Merah muda, untuk aksi berbahaya di luar dialog.
+  if (variant === "dangerTonal") {
+    return {
+      background: theme.errorLight,
+      pressed: theme.errorBorder,
+      foreground: theme.errorColor,
+    };
+  }
+  // Hijau, contoh Approve.
+  if (variant === "success") {
+    return {
+      background: theme.success,
+      pressed: theme.successHover,
+      foreground: theme.onPrimary,
+    };
+  }
+  // Aksi utama: biru penuh.
+  return {
+    background: theme.primaryBlue,
+    pressed: theme.primaryHover,
+    foreground: theme.onPrimary,
+  };
+}
 
 const SIZES = {
   small: {
@@ -90,27 +93,58 @@ const SIZES = {
   },
 };
 
-const Button = ({
-  title,
-  onPress,
-  variant = "primary",
-  size = "medium",
-  disabled = false,
-  loading = false,
-  leftIcon,
-  rightIcon,
-  fullWidth = false,
-  style,
-  textStyle,
-}) => {
+// Tombol.
+function Button(props) {
+  const {title, onPress, leftIcon, rightIcon, style, textStyle} = props;
+  const disabled = props.disabled === true;
+  const loading = props.loading === true;
+  const fullWidth = props.fullWidth === true;
   const theme = useAppTheme();
-  const v = ALIASES[variant] || variant;
-  const palette = getPalette(v, theme);
-  const sz = SIZES[size] || SIZES.medium;
+
+  let variant = "primary";
+  if (props.variant) {
+    variant = props.variant;
+  }
+  if (ALIASES[variant]) {
+    variant = ALIASES[variant];
+  }
+  const palette = getPalette(variant, theme);
+
+  let sizeStyle = SIZES.medium;
+  if (props.size && SIZES[props.size]) {
+    sizeStyle = SIZES[props.size];
+  }
+
   const isDisabled = disabled || loading;
-  // Tombol teks tanpa latar tetap tanpa latar saat nonaktif.
-  const isTextButton = v === "tertiary" || v === "dangerTertiary";
-  const fg = isDisabled && !isTextButton ? theme.textTertiary : palette.fg;
+  // Tombol tanpa latar tetap tanpa latar saat nonaktif.
+  const isTextButton = variant === "tertiary" || variant === "dangerTertiary";
+  const isDisabledFilled = isDisabled && !isTextButton;
+  const isDisabledText = isDisabled && isTextButton;
+
+  let foreground = palette.foreground;
+  if (isDisabledFilled) {
+    foreground = theme.textTertiary;
+  }
+
+  // Susun style tombol. Warna latar berubah saat ditekan.
+  function getButtonStyle(state) {
+    let backgroundColor = palette.background;
+    if (state.pressed) {
+      backgroundColor = palette.pressed;
+    }
+    return [
+      styles.button,
+      {
+        minHeight: sizeStyle.height,
+        paddingHorizontal: sizeStyle.paddingHorizontal,
+        backgroundColor: backgroundColor,
+      },
+      isDisabledFilled && {backgroundColor: theme.fill},
+      isDisabledText && styles.disabledText,
+      fullWidth && styles.fullWidth,
+      style,
+    ];
+  }
 
   return (
     <Pressable
@@ -118,27 +152,16 @@ const Button = ({
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityState={{disabled: isDisabled, busy: loading}}
-      style={({pressed}) => [
-        styles.button,
-        {
-          minHeight: sz.height,
-          paddingHorizontal: sz.paddingHorizontal,
-          backgroundColor: pressed ? palette.pressed : palette.bg,
-        },
-        isDisabled && !isTextButton && {backgroundColor: theme.fill},
-        isDisabled && isTextButton && styles.disabledText,
-        fullWidth && styles.fullWidth,
-        style,
-      ]}>
+      style={getButtonStyle}>
       {loading ? (
-        <ActivityIndicator color={palette.fg} />
+        <ActivityIndicator color={palette.foreground} />
       ) : (
         <View style={styles.row}>
           {leftIcon && (
             <Icon
               name={leftIcon}
-              size={sz.icon}
-              color={fg}
+              size={sizeStyle.icon}
+              color={foreground}
               style={styles.leftIcon}
             />
           )}
@@ -146,7 +169,7 @@ const Button = ({
             numberOfLines={1}
             style={[
               styles.text,
-              {fontSize: sz.text.fontSize, color: fg},
+              {fontSize: sizeStyle.text.fontSize, color: foreground},
               textStyle,
             ]}>
             {title}
@@ -154,8 +177,8 @@ const Button = ({
           {rightIcon && (
             <Icon
               name={rightIcon}
-              size={sz.icon}
-              color={fg}
+              size={sizeStyle.icon}
+              color={foreground}
               style={styles.rightIcon}
             />
           )}
@@ -163,7 +186,7 @@ const Button = ({
       )}
     </Pressable>
   );
-};
+}
 
 const styles = StyleSheet.create({
   button: {

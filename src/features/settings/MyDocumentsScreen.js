@@ -1,4 +1,3 @@
-// Dokumen Talent: kontrak yang berlaku dan yang akan mulai, serta berkas pribadi. Hanya untuk dilihat, HR yang mengunggah.
 import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
@@ -43,9 +42,10 @@ function formatDate(key) {
   });
 }
 
-const MyDocumentsScreen = () => {
+// Daftar kontrak dan berkas pribadi yang bisa dibuka.
+function MyDocumentsScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
 
@@ -92,7 +92,7 @@ const MyDocumentsScreen = () => {
     }
   }
 
-  // Berkas pribadi: alamatnya diminta dulu ke Service, yang mencatat pembukaannya.
+  // Buka berkas pribadi lewat Service.
   async function openPersonalFile(file) {
     try {
       const url = await getPersonalFileUrl(file.id);
@@ -107,20 +107,21 @@ const MyDocumentsScreen = () => {
     }
   }
 
+  // Satu baris berkas yang bisa diketuk untuk dibuka.
   function renderFileRow(key, icon, title, subtitle, onPress) {
     return (
       <TouchableOpacity
         key={key}
-        style={s.fileRow}
+        style={styles.fileRow}
         onPress={onPress}
         activeOpacity={0.7}>
         <Icon name={icon} size={20} color={theme.primaryBlue} />
-        <View style={s.fileText}>
-          <Text style={s.fileName} numberOfLines={1}>
+        <View style={styles.fileText}>
+          <Text style={styles.fileName} numberOfLines={1}>
             {title}
           </Text>
           {subtitle ? (
-            <Text style={s.fileMeta} numberOfLines={1}>
+            <Text style={styles.fileMeta} numberOfLines={1}>
               {subtitle}
             </Text>
           ) : null}
@@ -130,25 +131,28 @@ const MyDocumentsScreen = () => {
     );
   }
 
+  // Kartu kontrak, atau pesan kosong bila belum ada.
   function renderContracts() {
     if (contracts.length === 0) {
       return (
-        <Text style={s.emptyText}>You don't have an active contract yet.</Text>
+        <Text style={styles.emptyText}>
+          You don't have an active contract yet.
+        </Text>
       );
     }
     return (
-      <View style={s.card}>
+      <View style={styles.card}>
         {contracts.map(contract => (
-          <View key={contract.id} style={s.contract}>
-            <Text style={s.contractName}>{contract.name}</Text>
-            {/* Kontrak hasil Renew yang belum mulai (POC-25). */}
+          <View key={contract.id} style={styles.contract}>
+            <Text style={styles.contractName}>{contract.name}</Text>
+            {/* Kontrak baru yang belum mulai berlaku. */}
             {contract.isUpcoming ? (
-              <Text style={s.contractMeta}>
+              <Text style={styles.contractMeta}>
                 Starts {formatDate(contract.startDate)}
               </Text>
             ) : null}
             {contract.files.length === 0 ? (
-              <Text style={s.contractMeta}>File not added yet</Text>
+              <Text style={styles.contractMeta}>File not added yet</Text>
             ) : null}
             {contract.files.map(file =>
               renderFileRow(file.id, "file-pdf-box", file.name, file.type, () =>
@@ -161,14 +165,17 @@ const MyDocumentsScreen = () => {
     );
   }
 
+  // Kartu berkas pribadi, atau pesan kosong bila belum ada.
   function renderPersonalFiles() {
     if (personalFiles.length === 0) {
       return (
-        <Text style={s.emptyText}>HR hasn't added any files for you yet.</Text>
+        <Text style={styles.emptyText}>
+          HR hasn't added any files for you yet.
+        </Text>
       );
     }
     return (
-      <View style={s.card}>
+      <View style={styles.card}>
         {personalFiles.map(file => {
           let title = file.name;
           let subtitle = null;
@@ -194,28 +201,28 @@ const MyDocumentsScreen = () => {
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
 
-      <View style={s.header}>
+      <View style={styles.header}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
-          style={s.iconButton}
+          style={styles.iconButton}
           accessibilityLabel="Back">
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>My documents</Text>
-        <View style={s.iconButton} />
+        <Text style={styles.headerTitle}>My documents</Text>
+        <View style={styles.iconButton} />
       </View>
 
       {isLoading ? (
         <SkeletonCards count={3} lines={1} />
       ) : (
-        <ScrollView contentContainerStyle={s.content}>
-          <Text style={s.groupTitle}>Contracts</Text>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.groupTitle}>Contracts</Text>
           {renderContracts()}
 
-          <Text style={s.groupTitle}>Personal files</Text>
+          <Text style={styles.groupTitle}>Personal files</Text>
           {renderPersonalFiles()}
         </ScrollView>
       )}
@@ -223,7 +230,7 @@ const MyDocumentsScreen = () => {
       <ConfirmModal {...dialogProps} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

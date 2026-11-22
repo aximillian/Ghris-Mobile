@@ -1,14 +1,21 @@
-// Kerangka kartu abu-abu yang berdenyut pelan, tampil selama daftar atau detail dimuat pertama kali.
 import React, {useEffect, useMemo, useRef} from "react";
 import {View, StyleSheet, Animated} from "react-native";
 import {useAppTheme} from "../../theme/useAppTheme";
 import {SPACING} from "../../theme/spacing";
 import {surface} from "../../theme/commonStyles";
 
-// count: jumlah kartu. lines: jumlah baris pendek di bawah judul tiap kartu.
-const SkeletonCards = ({count = 4, lines = 1}) => {
+// Kerangka kartu saat memuat.
+function SkeletonCards(props) {
+  let count = props.count;
+  if (count === undefined) {
+    count = 4;
+  }
+  let lines = props.lines;
+  if (lines === undefined) {
+    lines = 1;
+  }
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const pulse = useRef(new Animated.Value(0.5)).current;
 
   // Denyut terang-redup berulang selama tampil.
@@ -31,15 +38,16 @@ const SkeletonCards = ({count = 4, lines = 1}) => {
     return () => loop.stop();
   }, [pulse]);
 
+  // Susun kartu abu-abu.
   const cards = [];
   for (let index = 0; index < count; index++) {
     const rows = [];
     for (let line = 0; line < lines; line++) {
-      rows.push(<View key={line} style={s.lineShort} />);
+      rows.push(<View key={line} style={styles.lineShort} />);
     }
     cards.push(
-      <View key={index} style={s.card}>
-        <View style={s.lineLong} />
+      <View key={index} style={styles.card}>
+        <View style={styles.lineLong} />
         {rows}
       </View>,
     );
@@ -47,13 +55,13 @@ const SkeletonCards = ({count = 4, lines = 1}) => {
 
   return (
     <Animated.View
-      style={[s.container, {opacity: pulse}]}
+      style={[styles.container, {opacity: pulse}]}
       accessibilityLabel="Loading"
       accessibilityRole="progressbar">
       {cards}
     </Animated.View>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({

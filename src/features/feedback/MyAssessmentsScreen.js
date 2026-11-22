@@ -1,4 +1,3 @@
-// Riwayat penilaian yang pernah dikirim Lead. Hanya baca: tidak bisa diubah atau dihapus.
 import React, {useState, useCallback, useMemo} from "react";
 import {
   View,
@@ -9,62 +8,32 @@ import {
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
-  ScrollView,
 } from "react-native";
 import {useFocusEffect, useNavigation} from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
-import AppModal from "../../presentation/components/common/AppModal";
 import Screen from "../../presentation/components/common/Screen";
 import Button from "../../presentation/components/common/Button";
 import SkeletonCards from "../../presentation/components/common/SkeletonCards";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {getMyAssessments} from "./feedbackApi";
 import {
-  SCORE_GROUPS,
-  SCORE_ITEMS,
-  SCORE_LABELS,
+  averageScore,
+  formatAssessmentDate,
   recommendationLabel,
 } from "./assessmentRubric";
+import AssessmentDetailModal from "./AssessmentDetailModal";
 
 const PAGE_SIZE = 10;
 
-// Ubah tanggal "2025-08-07" jadi "7 Aug 2025".
-function formatDate(value) {
-  if (!value) {
-    return "-";
-  }
-  return new Date(value).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-// Rata-rata sembilan skor, satu angka di belakang koma. Contoh "4.2".
-function averageScore(assessment) {
-  let total = 0;
-  for (const item of SCORE_ITEMS) {
-    total = total + Number(assessment.scores[item.key] || 0);
-  }
-  return (total / SCORE_ITEMS.length).toFixed(1);
-}
-
-// Teks satu skor, contoh "4 · Great".
-function scoreText(value) {
-  if (!value) {
-    return "-";
-  }
-  return `${value} · ${SCORE_LABELS[value - 1]}`;
-}
-
-const MyAssessmentsScreen = () => {
+// Daftar penilaian per halaman.
+function MyAssessmentsScreen() {
   const theme = useAppTheme();
-  const s = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const {dialogProps, show} = useDialog();
 
@@ -77,7 +46,7 @@ const MyAssessmentsScreen = () => {
   const [selected, setSelected] = useState(null);
   const [loadError, setLoadError] = useState(null);
 
-  // Muat satu halaman. Halaman 1 mengganti daftar, halaman berikutnya ditambahkan di bawah.
+  // Muat satu halaman.
   const loadPage = useCallback(
     async pageToLoad => {
       try {
@@ -91,7 +60,7 @@ const MyAssessmentsScreen = () => {
         setTotalPages(result.totalPages);
         setLoadError(null);
       } catch (error) {
-        // Halaman pertama gagal: tampil di tempat daftar. Halaman berikutnya gagal: dialog, daftar tetap.
+        // Tangani gagal muat halaman.
         if (pageToLoad === 1) {
           setLoadError(error.message);
         } else {
@@ -111,6 +80,7 @@ const MyAssessmentsScreen = () => {
     [show],
   );
 
+  // Muat ulang dari halaman 1 setiap layar dibuka.
   useFocusEffect(
     useCallback(() => {
       setIsLoading(true);
@@ -118,8 +88,15 @@ const MyAssessmentsScreen = () => {
     }, [loadPage]),
   );
 
+  // Tarik untuk refresh.
   function handleRefresh() {
     setIsRefreshing(true);
+    loadPage(1);
+  }
+
+  // Muat ulang dari awal setelah gagal.
+  function handleRetry() {
+    setIsLoading(true);
     loadPage(1);
   }
 
@@ -131,78 +108,67 @@ const MyAssessmentsScreen = () => {
     }
   }
 
+  // Tutup lembar detail.
+  function closeDetail() {
+    setSelected(null);
+  }
+
+  // Satu kartu penilaian.
   function renderItem({item}) {
     return (
       <TouchableOpacity
-        style={s.card}
+        style={styles.card}
         activeOpacity={0.7}
         onPress={() => setSelected(item)}>
-        <View style={s.cardHeader}>
-          <Text style={s.name} numberOfLines={1}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.name} numberOfLines={1}>
             {item.employeeName}
           </Text>
-          <Text style={s.average}>{averageScore(item)}</Text>
+          <Text style={styles.average}>{averageScore(item)}</Text>
         </View>
-        <Text style={s.meta} numberOfLines={1}>
-          {item.projectName} · {formatDate(item.assessmentDate)}
+        <Text style={styles.meta} numberOfLines={1}>
+          {item.projectName} · {formatAssessmentDate(item.assessmentDate)}
         </Text>
-        <Text style={s.meta}>{recommendationLabel(item.recommendation)}</Text>
+        <Text style={styles.meta}>
+          {recommendationLabel(item.recommendation)}
+        </Text>
       </TouchableOpacity>
     );
   }
 
+  // Isi saat daftar kosong.
   function renderEmpty() {
     if (isLoading) {
       return null;
     }
     if (loadError) {
       return (
-        <View style={s.emptyContainer}>
+        <View style={styles.emptyContainer}>
           <Icon name="cloud-alert" size={48} color={theme.textMuted} />
-          <Text style={s.emptyText}>{loadError}</Text>
-          <Button
-            title="Try again"
-            variant="tonal"
-            onPress={() => {
-              setIsLoading(true);
-              loadPage(1);
-            }}
-          />
+          <Text style={styles.emptyText}>{loadError}</Text>
+          <Button title="Try again" variant="tonal" onPress={handleRetry} />
         </View>
       );
     }
     return (
-      <View style={s.emptyContainer}>
+      <View style={styles.emptyContainer}>
         <Icon name="clipboard-text-outline" size={48} color={theme.textMuted} />
-        <Text style={s.emptyText}>You haven't assessed anyone yet</Text>
-        <Text style={s.emptySubText}>Reviews you send will show up here.</Text>
+        <Text style={styles.emptyText}>You haven't assessed anyone yet</Text>
+        <Text style={styles.emptySubText}>
+          Reviews you send will show up here.
+        </Text>
       </View>
     );
   }
 
+  // Putaran saat halaman berikut dimuat.
   function renderFooter() {
     if (!isLoadingMore) {
       return null;
     }
     return (
-      <View style={s.footerLoader}>
+      <View style={styles.footerLoader}>
         <ActivityIndicator size="small" color={theme.primaryBlue} />
-      </View>
-    );
-  }
-
-  function renderDetailGroup(group) {
-    return (
-      <View key={group.title} style={s.detailGroup}>
-        <Text style={s.detailGroupTitle}>{group.title}</Text>
-        {group.items.map(item => (
-          <View key={item.key} style={s.scoreRow}>
-            <Text style={s.scoreLabel}>{item.title}</Text>
-            <Text style={s.scoreValue}>
-              {scoreText(selected.scores[item.key])}
-            </Text>
-          </View>
-        ))}
       </View>
     );
   }
@@ -213,18 +179,18 @@ const MyAssessmentsScreen = () => {
   }
 
   return (
-    <Screen style={s.container}>
+    <Screen style={styles.container}>
       <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
 
-      <View style={s.header}>
+      <View style={styles.header}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
-          style={s.iconButton}
+          style={styles.iconButton}
           accessibilityLabel="Back">
           <Icon name="arrow-left" size={24} color={theme.textMain} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>My assessments</Text>
-        <View style={s.iconButton} />
+        <Text style={styles.headerTitle}>My assessments</Text>
+        <View style={styles.iconButton} />
       </View>
 
       {isLoading ? (
@@ -234,7 +200,7 @@ const MyAssessmentsScreen = () => {
           data={assessments}
           renderItem={renderItem}
           keyExtractor={item => String(item.id)}
-          contentContainerStyle={s.listContent}
+          contentContainerStyle={styles.listContent}
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
@@ -250,62 +216,12 @@ const MyAssessmentsScreen = () => {
         />
       )}
 
-      {/* Detail penilaian, hanya baca */}
-      <AppModal
-        visible={selected !== null}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setSelected(null)}>
-        <View style={s.modalOverlay}>
-          <View style={s.modalContent}>
-            <View style={s.modalHeader}>
-              <Text style={s.modalTitle} numberOfLines={1}>
-                {selected ? selected.employeeName : ""}
-              </Text>
-              <TouchableOpacity
-                onPress={() => setSelected(null)}
-                accessibilityLabel="Close">
-                <Icon name="close" size={24} color={theme.text} />
-              </TouchableOpacity>
-            </View>
-
-            {selected ? (
-              <ScrollView showsVerticalScrollIndicator={false}>
-                <Text style={s.meta}>
-                  {selected.projectName} · {formatDate(selected.periodStart)} –{" "}
-                  {formatDate(selected.periodEnd)}
-                </Text>
-                <Text style={s.meta}>
-                  Sent {formatDate(selected.assessmentDate)} · Average{" "}
-                  {averageScore(selected)}
-                </Text>
-
-                {SCORE_GROUPS.map(renderDetailGroup)}
-
-                <View style={s.detailGroup}>
-                  <Text style={s.detailGroupTitle}>Extend their contract?</Text>
-                  <Text style={s.detailText}>
-                    {recommendationLabel(selected.recommendation)}
-                  </Text>
-                </View>
-                <View style={s.detailGroup}>
-                  <Text style={s.detailGroupTitle}>Strengths</Text>
-                  <Text style={s.detailText}>{selected.mainStrengths}</Text>
-                </View>
-                <View style={s.detailGroup}>
-                  <Text style={s.detailGroupTitle}>What to improve</Text>
-                  <Text style={s.detailText}>{selected.improvementAreas}</Text>
-                </View>
-              </ScrollView>
-            ) : null}
-          </View>
-        </View>
-      </AppModal>
+      <AssessmentDetailModal assessment={selected} onClose={closeDetail} />
 
       <ConfirmModal {...dialogProps} />
     </Screen>
   );
-};
+}
 
 const createStyles = theme =>
   StyleSheet.create({
@@ -374,59 +290,6 @@ const createStyles = theme =>
     footerLoader: {
       paddingVertical: SPACING.md,
       alignItems: "center",
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: theme.overlay,
-      justifyContent: "flex-end",
-    },
-    modalContent: {
-      maxHeight: "85%",
-      backgroundColor: theme.white,
-      borderTopLeftRadius: RADIUS.xl,
-      borderTopRightRadius: RADIUS.xl,
-      padding: SPACING.md,
-    },
-    modalHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      gap: SPACING.sm,
-      marginBottom: SPACING.sm,
-    },
-    modalTitle: {
-      ...TYPOGRAPHY.title3,
-      flex: 1,
-      color: theme.text,
-    },
-    detailGroup: {
-      marginTop: SPACING.md,
-    },
-    detailGroupTitle: {
-      ...TYPOGRAPHY.headline,
-      color: theme.text,
-      marginBottom: 4,
-    },
-    scoreRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingVertical: 4,
-      gap: SPACING.sm,
-    },
-    scoreLabel: {
-      ...TYPOGRAPHY.footnote,
-      flex: 1,
-      color: theme.textSecondary,
-    },
-    scoreValue: {
-      ...TYPOGRAPHY.footnote,
-      fontWeight: "600",
-      color: theme.text,
-    },
-    detailText: {
-      ...TYPOGRAPHY.footnote,
-      color: theme.text,
     },
   });
 

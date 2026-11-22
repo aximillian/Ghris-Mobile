@@ -1,35 +1,51 @@
 import Marker, {ImageFormat, Position} from "react-native-image-marker";
 import {ServerClock} from "./ServerClock";
 
-const pad = n => String(n).padStart(2, "0");
+// Tambah nol di depan angka satu digit, contoh 5 jadi "05".
+function pad(number) {
+  return String(number).padStart(2, "0");
+}
 
-// Label zona waktu Indonesia; di luar itu pakai GMT±x.
-const zoneLabel = date => {
+// Nama zona waktu Indonesia.
+function zoneLabel(date) {
   const offsetHours = -date.getTimezoneOffset() / 60;
   const zones = {7: "WIB", 8: "WITA", 9: "WIT"};
   if (zones[offsetHours]) {
     return zones[offsetHours];
   }
-  return `GMT${offsetHours >= 0 ? "+" : ""}${offsetHours}`;
-};
+  let sign = "";
+  if (offsetHours >= 0) {
+    sign = "+";
+  }
+  return `GMT${sign}${offsetHours}`;
+}
 
-// 'DD/MM/YYYY HH:mm:ss WIB'
-export const formatStampTime = date =>
-  `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
-  `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(
-    date.getSeconds(),
-  )} ` +
-  zoneLabel(date);
+// Format waktu stempel, contoh "06/08/2025 08:30:15 WIB".
+function formatStampTime(date) {
+  const day = pad(date.getDate());
+  const month = pad(date.getMonth() + 1);
+  const hours = pad(date.getHours());
+  const minutes = pad(date.getMinutes());
+  const seconds = pad(date.getSeconds());
+  const dateText = `${day}/${month}/${date.getFullYear()}`;
+  return `${dateText} ${hours}:${minutes}:${seconds} ${zoneLabel(date)}`;
+}
 
-// Cetak tanggal & waktu (jam server) + nama Talent di kanan bawah foto kamera.
-// Menerima & mengembalikan asset react-native-image-picker ({uri, type,
-// fileName, width, height}) supaya alur upload di layar tidak berubah.
-// Melempar error bila waktu server tidak bisa dipastikan — foto tanpa stempel
-// yang valid tidak boleh lolos.
+// Pastikan awalan file://.
+function toFileUri(uri) {
+  if (/^(file|content):\/\//.test(uri)) {
+    return uri;
+  }
+  return `file://${uri}`;
+}
+
+// Cetak stempel ke foto.
 export async function stampPhoto(asset, workerName) {
-  // Sinkron ulang tepat sebelum mencetak: menutup celah jam HP diubah setelah
-  // form dibuka. Bila gagal, pakai selisih dari saat form dibuka.
-  const synced = (await ServerClock.sync()) || ServerClock.isSynced();
+  // Ambil jam Service sebelum mencetak.
+  let synced = await ServerClock.sync();
+  if (!synced) {
+    synced = ServerClock.isSynced();
+  }
   if (!synced) {
     throw new Error(
       "Couldn't get the time. Check your internet and take the photo again.",
@@ -41,14 +57,22 @@ export async function stampPhoto(asset, workerName) {
     lines.push(workerName);
   }
 
-  // Ukuran relatif terhadap sisi terpendek foto, supaya sama terbacanya di
-  // potret maupun lanskap dan di resolusi kamera apa pun.
-  const shortSide = Math.min(asset.width || 0, asset.height || 0) || 1080;
+  // Ukuran huruf stempel.
+  let width = 0;
+  if (asset.width) {
+    width = asset.width;
+  }
+  let height = 0;
+  if (asset.height) {
+    height = asset.height;
+  }
+  let shortSide = Math.min(width, height);
+  if (!shortSide) {
+    shortSide = 1080;
+  }
   const fontSize = Math.round(shortSide * 0.035);
   const margin = Math.round(fontSize * 0.8);
-  const srcUri = /^(file|content):\/\//.test(asset.uri)
-    ? asset.uri
-    : `file://${asset.uri}`;
+  const srcUri = toFileUri(asset.uri);
 
   const result = await Marker.markText({
     backgroundImage: {src: srcUri},
@@ -58,7 +82,7 @@ export async function stampPhoto(asset, workerName) {
         position: {position: Position.bottomRight, X: margin, Y: margin},
         style: {
           color: "#FFFFFF",
-          fontSize,
+          fontSize: fontSize,
           bold: true,
           textBackgroundStyle: {
             color: "#00000099",
@@ -72,12 +96,10 @@ export async function stampPhoto(asset, workerName) {
     quality: 85,
   });
 
-  const uri = /^(file|content):\/\//.test(result.uri)
-    ? result.uri
-    : `file://${result.uri}`;
+  const uri = toFileUri(result.uri);
   return {
     ...asset,
-    uri,
+    uri: uri,
     type: "image/jpeg",
     fileName: uri.split("/").pop(),
   };

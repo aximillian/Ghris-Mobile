@@ -1,31 +1,63 @@
-// Log lalu lintas API, dipisah dari log Metro: setiap entri dikirim ke server log
-// di komputer pengembang (`npm run log:android`, lihat scripts/log-android.js).
-// Hanya di build debug; release tidak mengirim apa pun. Server tidak berjalan →
-// entri dibuang diam-diam, aplikasi tidak terpengaruh.
-export const API_LOG_PORT = 8099;
+// Port ini sama dengan PORT di scripts/log-android.js.
+const API_LOG_PORT = 8099;
 const ENDPOINT = `http://localhost:${API_LOG_PORT}/log`;
 
-function send(entry) {
+// Kirim satu entri log.
+async function send(entry) {
   if (!__DEV__) {
     return;
   }
+  entry.time = Date.now();
   try {
-    fetch(ENDPOINT, {
+    await fetch(ENDPOINT, {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({time: Date.now(), ...entry}),
-    }).catch(() => {});
-  } catch (e) {
-    // Payload tidak bisa diserialisasi — abaikan, log bukan bagian fungsi aplikasi.
+      body: JSON.stringify(entry),
+    });
+  } catch (err) {
+    // Log bukan bagian fungsi aplikasi, jadi kegagalan diabaikan.
   }
 }
 
 export const ApiLogger = {
-  info: message => send({kind: "info", message}),
-  request: ({method, url, data, hasAuth}) =>
-    send({kind: "request", method, url, data, hasAuth}),
-  response: ({method, url, status, durationMs, data}) =>
-    send({kind: "response", method, url, status, durationMs, data}),
-  error: ({method, url, status, durationMs, message, data}) =>
-    send({kind: "error", method, url, status, durationMs, message, data}),
+  // Catat pesan bebas, contoh "Token sesi dipasang".
+  info(message) {
+    send({kind: "info", message: message});
+  },
+
+  // Catat request yang dikirim.
+  request(entry) {
+    send({
+      kind: "request",
+      method: entry.method,
+      url: entry.url,
+      data: entry.data,
+      hasAuth: entry.hasAuth,
+    });
+  },
+
+  // Catat balasan yang berhasil.
+  response(entry) {
+    send({
+      kind: "response",
+      method: entry.method,
+      url: entry.url,
+      status: entry.status,
+      durationMs: entry.durationMs,
+      data: entry.data,
+    });
+  },
+
+  // Catat request yang gagal.
+  error(entry) {
+    send({
+      kind: "error",
+      method: entry.method,
+      url: entry.url,
+      status: entry.status,
+      durationMs: entry.durationMs,
+      message: entry.message,
+      data: entry.data,
+    });
+  },
 };

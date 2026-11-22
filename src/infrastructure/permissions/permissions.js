@@ -3,59 +3,72 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {Logger} from "../logger/Logger";
 import {STORAGE_KEYS} from "../../shared/constants/AppConstants";
 
-const P = PermissionsAndroid.PERMISSIONS;
-const R = PermissionsAndroid.RESULTS;
+const PERMISSIONS = PermissionsAndroid.PERMISSIONS;
+const RESULTS = PermissionsAndroid.RESULTS;
 
-// Membuka halaman izin aplikasi di Pengaturan HP (untuk izin yang diblokir).
-export function openAppSettings() {
-  Linking.openSettings().catch(err =>
-    Logger.error("❌ Gagal membuka Pengaturan:", err),
-  );
+// Buka halaman izin di Pengaturan HP.
+export async function openAppSettings() {
+  try {
+    await Linking.openSettings();
+  } catch (err) {
+    Logger.error("❌ Gagal membuka Pengaturan:", err);
+  }
 }
 
-// Kamera: hasil 'granted' | 'denied' (boleh ditanya lagi) | 'blocked' (hanya lewat Pengaturan).
+// Minta izin kamera.
 export async function requestCameraPermission() {
   if (Platform.OS !== "android") {
     return "granted";
   }
   try {
-    const res = await PermissionsAndroid.request(P.CAMERA, {
+    const result = await PermissionsAndroid.request(PERMISSIONS.CAMERA, {
       title: "Camera access",
       message: "GHRIS uses the camera to take photos for your requests.",
       buttonPositive: "Continue",
     });
-    if (res === R.GRANTED) {
+    if (result === RESULTS.GRANTED) {
       return "granted";
     }
-    return res === R.NEVER_ASK_AGAIN ? "blocked" : "denied";
+    if (result === RESULTS.NEVER_ASK_AGAIN) {
+      return "blocked";
+    }
+    return "denied";
   } catch (err) {
     Logger.error("❌ requestCameraPermission error:", err);
     return "denied";
   }
 }
 
-// Notifikasi, hanya memeriksa (tanpa dialog): 'granted' | 'undetermined' | 'denied'.
-// Android < 13 tidak butuh izin runtime untuk notifikasi.
+// Cek izin notifikasi.
 export async function checkNotificationPermission() {
+  // Android di bawah 13 tidak perlu minta izin notifikasi.
   if (Platform.OS !== "android" || Platform.Version < 33) {
     return "granted";
   }
-  if (await PermissionsAndroid.check(P.POST_NOTIFICATIONS)) {
+  const isGranted = await PermissionsAndroid.check(
+    PERMISSIONS.POST_NOTIFICATIONS,
+  );
+  if (isGranted) {
     return "granted";
   }
   const asked = await AsyncStorage.getItem(STORAGE_KEYS.NOTIFICATION_ASKED);
-  return asked === "true" ? "denied" : "undetermined";
+  if (asked === "true") {
+    return "denied";
+  }
+  return "undetermined";
 }
 
-// Notifikasi, menampilkan dialog sistem; dipanggil hanya dari useNotificationPrompt.
+// Minta izin notifikasi.
 export async function requestNotificationPermission() {
   if (Platform.OS !== "android" || Platform.Version < 33) {
     return true;
   }
   try {
-    const res = await PermissionsAndroid.request(P.POST_NOTIFICATIONS);
+    const result = await PermissionsAndroid.request(
+      PERMISSIONS.POST_NOTIFICATIONS,
+    );
     await AsyncStorage.setItem(STORAGE_KEYS.NOTIFICATION_ASKED, "true");
-    return res === R.GRANTED;
+    return result === RESULTS.GRANTED;
   } catch (err) {
     Logger.error("❌ requestNotificationPermission error:", err);
     return false;

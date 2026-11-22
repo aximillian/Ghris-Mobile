@@ -1,8 +1,6 @@
-// Baca keadaan approval sebuah pengajuan (cuti atau reimbursement): siapa yang ditunggu, sejak kapan, dan siapa yang menolak.
-
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
-// Cari langkah approval dengan status tertentu, contoh "pending" atau "rejected". Hasilnya null kalau tidak ada.
+// Cari langkah approval.
 function findStep(approvals, status) {
   for (const step of approvals) {
     if (step.Status === status) {
@@ -12,8 +10,7 @@ function findStep(approvals, status) {
   return null;
 }
 
-// Baca dari data Service. Langkah 1 = Lead, langkah 2 = HR.
-// Talent hanya melihat peran penyetuju dan penolak, bukan namanya.
+// Baca keadaan approval.
 export function readApprovalState(item) {
   let approvals = item.approvals;
   if (!approvals) {
@@ -64,13 +61,23 @@ export function readApprovalState(item) {
   };
 }
 
-// Berapa hari penuh sejak waktu ISO tertentu, contoh 0 untuk hari ini.
+// Teks peran penolak.
+export function rejectedByText(rejectionLevel) {
+  if (rejectionLevel === "hr") {
+    return "Rejected by HR";
+  }
+  if (rejectionLevel === "lead") {
+    return "Rejected by Lead";
+  }
+  return "";
+}
+
+// Hari penuh sejak waktu itu.
 export function daysSince(value) {
   return Math.floor((Date.now() - new Date(value).getTime()) / ONE_DAY_MS);
 }
 
-// Teks status menunggu, contoh "Waiting for your Lead · 2 days" atau "Waiting for HR · 4 days".
-// Kalau baru masuk hari ini, angka hari tidak ditampilkan.
+// Teks lama menunggu.
 export function formatWaiting(waitingFor, waitingSince) {
   let text = "Waiting for HR";
   if (waitingFor === "Lead") {
