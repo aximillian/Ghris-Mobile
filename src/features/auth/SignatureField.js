@@ -2,11 +2,12 @@ import React, {useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity, Image} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS, CONTROL} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 
-// Kolom tanda tangan.
+// Kolom tanda tangan: kotak kosong atau pratinjau.
 function SignatureField(props) {
+  const disabled = props.disabled === true;
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -21,13 +22,19 @@ function SignatureField(props) {
         <View style={styles.signatureActions}>
           <TouchableOpacity
             style={[styles.signatureAction, styles.signatureActionDivider]}
-            onPress={props.onSign}>
+            onPress={props.onSign}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityState={{disabled: disabled}}>
             <Icon name="draw" size={16} color={theme.primaryBlue} />
             <Text style={styles.signatureActionText}>Sign again</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.signatureAction}
-            onPress={props.onRemove}>
+            onPress={props.onRemove}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityState={{disabled: disabled}}>
             <Icon name="close" size={16} color={theme.errorColor} />
             <Text style={styles.signatureRemoveText}>Remove</Text>
           </TouchableOpacity>
@@ -42,8 +49,15 @@ function SignatureField(props) {
   }
   return (
     <TouchableOpacity
-      style={[styles.signaturePlaceholder, errorStyle]}
+      style={[
+        styles.signaturePlaceholder,
+        errorStyle,
+        disabled && {backgroundColor: theme.fill},
+      ]}
       onPress={props.onSign}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{disabled: disabled}}
       activeOpacity={0.7}>
       <Icon name="draw" size={28} color={theme.primaryBlue} />
       <Text style={styles.signaturePlaceholderText}>Tap to sign</Text>
@@ -58,10 +72,10 @@ const createStyles = theme =>
       borderWidth: 1.5,
       borderColor: theme.border,
       borderStyle: "dashed",
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.control,
       alignItems: "center",
       justifyContent: "center",
-      gap: SPACING.xs,
+      gap: SPACING.sm,
     },
     signaturePlaceholderError: {
       borderColor: theme.errorColor,
@@ -74,7 +88,7 @@ const createStyles = theme =>
     signaturePreviewBox: {
       borderWidth: 1,
       borderColor: theme.border,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.control,
       overflow: "hidden",
     },
     // Latar pratinjau tetap putih.
@@ -93,8 +107,8 @@ const createStyles = theme =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: SPACING.xs,
-      minHeight: 44,
+      gap: SPACING.sm,
+      minHeight: CONTROL.field,
     },
     signatureActionDivider: {
       borderRightWidth: 1,

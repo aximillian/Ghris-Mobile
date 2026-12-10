@@ -2,7 +2,7 @@ import React, {useMemo} from "react";
 import {View, StyleSheet} from "react-native";
 import Button from "../../presentation/components/common/Button";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
+import {SPACING, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 
 // Tombol aksi cuti.
 function LeaveActions(props) {
@@ -109,7 +109,7 @@ const createStyles = theme =>
     footer: {
       flexDirection: "row",
       gap: SPACING.sm,
-      paddingHorizontal: SPACING.md,
+      paddingHorizontal: SCREEN_MARGIN,
       paddingTop: SPACING.sm,
       paddingBottom: SPACING.md,
       backgroundColor: theme.background,

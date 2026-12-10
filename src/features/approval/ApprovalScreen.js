@@ -1,38 +1,27 @@
-import React, {useState, useEffect, useCallback, useMemo} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  StatusBar,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-} from "react-native";
+import React, {useState, useEffect, useCallback, useRef} from "react";
 import {
   useNavigation,
   useRoute,
   useFocusEffect,
 } from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
-import SkeletonCards from "../../presentation/components/common/SkeletonCards";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
+import PagedList from "../../presentation/components/common/PagedList";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import ApprovalNotesModal from "../../presentation/components/common/ApprovalNotesModal";
 import Snackbar from "../../presentation/components/common/Snackbar";
+import {backHandlerFor} from "../../presentation/navigation/NavigationService";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useSnackbar} from "../../presentation/hooks/useSnackbar";
-import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
-import {surface} from "../../presentation/theme/commonStyles";
+import {usePagedList} from "../../presentation/hooks/usePagedList";
 import {getTeamAttendance} from "../attendance/attendanceApi";
 import {getTeamLeaves, decideLeave} from "../leave/leaveApi";
 import {getTeamReimbursements} from "../reimbursement/reimbursementApi";
+import {getLeadPendingCounts} from "../home/homeApi";
 import ApprovalCard from "./ApprovalCard";
 import ApprovalTabBar, {SEGMENTS} from "./ApprovalTabBar";
-import ApprovalEmptyState from "./ApprovalEmptyState";
 
-// 50 baris pertama sudah cukup.
-const ATTENDANCE_LIMIT = 50;
+const PAGE_SIZE = 10;
 
 // Cek segmen dari parameter navigasi.
 function segmentFromParam(key) {
@@ -46,12 +35,11 @@ function segmentFromParam(key) {
 
 // Halaman Approval.
 function ApprovalScreen() {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const route = useRoute();
   const {dialogProps, show} = useDialog();
   const snackbar = useSnackbar();
+  const showCountError = snackbar.showError;
 
   let paramSegment = null;
   if (route.params && route.params.initialTabKey) {
@@ -60,17 +48,30 @@ function ApprovalScreen() {
 
   const [segment, setSegment] = useState(paramSegment || "attendance");
   const [view, setView] = useState("pending");
-  const [lists, setLists] = useState({
-    attendance: [],
-    leave: [],
-    reimbursement: [],
+  const [counts, setCounts] = useState({
+    attendance: 0,
+    leave: 0,
+    reimbursement: 0,
   });
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [loadError, setLoadError] = useState(null);
   // Cuti yang keputusannya sedang dikirim dari kartu.
   const [busyId, setBusyId] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
+  const listRef = useRef(null);
+  const offsets = useRef({});
+
+  // Ambil satu halaman dari segmen dan tampilan yang aktif.
+  function readPage(page) {
+    if (segment === "attendance") {
+      return getTeamAttendance(page, PAGE_SIZE, view);
+    }
+    if (segment === "leave") {
+      return getTeamLeaves(page, PAGE_SIZE, view);
+    }
+    return getTeamReimbursements(page, PAGE_SIZE, view);
+  }
+  const listKey = `${segment}:${view}`;
+  const list = usePagedList(listKey, readPage);
+  const reload = list.reload;
 
   // Notifikasi bisa membuka layar ini lagi dengan segmen lain.
   useEffect(() => {
@@ -80,52 +81,42 @@ function ApprovalScreen() {
     }
   }, [paramSegment]);
 
-  // Muat ketiga daftar.
-  const loadLists = useCallback(async () => {
-    let failMessage = null;
-    const newLists = {};
+  // Hitungan berasal dari seluruh antrean di Service.
+  const loadCounts = useCallback(async () => {
     try {
-      newLists.attendance = await getTeamAttendance(1, ATTENDANCE_LIMIT);
+      setCounts(await getLeadPendingCounts());
     } catch (error) {
-      failMessage = error.message;
+      showCountError(error.message);
     }
-    try {
-      newLists.leave = await getTeamLeaves();
-    } catch (error) {
-      failMessage = error.message;
-    }
-    try {
-      newLists.reimbursement = await getTeamReimbursements();
-    } catch (error) {
-      failMessage = error.message;
-    }
-    setLists(previous => ({...previous, ...newLists}));
-    setLoadError(failMessage);
-    setIsLoading(false);
-    setIsRefreshing(false);
-    return failMessage;
-  }, []);
+  }, [showCountError]);
 
-  // Muat ulang setiap layar tampil.
+  // Muat ulang setiap layar tampil atau segmen berganti.
   useFocusEffect(
     useCallback(() => {
-      loadLists();
-    }, [loadLists]),
+      reload();
+      loadCounts();
+    }, [reload, loadCounts]),
   );
 
   // Tarik ke bawah untuk memuat ulang.
-  async function handleRefresh() {
-    setIsRefreshing(true);
-    const failMessage = await loadLists();
-    if (failMessage) {
-      snackbar.showError(failMessage);
-    }
+  function handleRefresh() {
+    list.refresh();
+    loadCounts();
   }
 
-  // Tombol Try again setelah gagal memuat.
-  function handleRetry() {
-    setIsLoading(true);
-    loadLists();
+  // Ingat posisi gulir tiap segmen.
+  function handleScroll(event) {
+    offsets.current[listKey] = event.nativeEvent.contentOffset.y;
+  }
+
+  // Kembalikan posisi gulir setelah isi segmen tampil.
+  function restoreScroll() {
+    if (listRef.current && offsets.current[listKey]) {
+      listRef.current.scrollToOffset({
+        offset: offsets.current[listKey],
+        animated: false,
+      });
+    }
   }
 
   // Buka layar detail sesuai segmen.
@@ -153,22 +144,10 @@ function ApprovalScreen() {
         title: "Couldn't save your decision",
         message: error.message,
       });
-    } finally {
-      setBusyId(null);
-      loadLists();
     }
-  }
-
-  // Isi daftar segmen yang dipilih, sesuai Pending atau History.
-  const shownItems = [];
-  for (const item of lists[segment]) {
-    const isPending = item.approvalStatus === "pending";
-    if (view === "pending" && isPending) {
-      shownItems.push(item);
-    }
-    if (view === "history" && !isPending) {
-      shownItems.push(item);
-    }
+    setBusyId(null);
+    reload();
+    loadCounts();
   }
 
   // Satu kartu pengajuan.
@@ -185,69 +164,40 @@ function ApprovalScreen() {
     );
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
+  let emptyTitle = "You're all caught up";
+  if (view === "history") {
+    emptyTitle = "Nothing decided yet";
   }
 
   return (
-    <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        {navigation.canGoBack() ? (
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => navigation.goBack()}
-            accessibilityLabel="Back">
-            <Icon name="arrow-left" size={24} color={theme.textMain} />
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.iconButton} />
-        )}
-        <Text style={styles.headerTitle}>Approvals</Text>
-        <View style={styles.iconButton} />
-      </View>
+    <Screen>
+      <ScreenHeader title="Approvals" onBack={backHandlerFor(navigation)} />
 
       <ApprovalTabBar
         segment={segment}
         view={view}
-        lists={lists}
+        counts={counts}
         onSegmentChange={setSegment}
         onViewChange={setView}
       />
 
-      {isLoading ? (
-        <SkeletonCards count={4} lines={1} />
-      ) : (
-        <FlatList
-          data={shownItems}
-          renderItem={renderItem}
-          keyExtractor={item => item.id}
-          contentContainerStyle={styles.listContent}
-          ListEmptyComponent={
-            <ApprovalEmptyState
-              loadError={loadError}
-              view={view}
-              onRetry={handleRetry}
-            />
-          }
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={handleRefresh}
-              colors={[theme.primaryBlue]}
-              tintColor={theme.primaryBlue}
-            />
-          }
-        />
-      )}
+      <PagedList
+        key={listKey}
+        list={list}
+        listRef={listRef}
+        renderItem={renderItem}
+        onRefresh={handleRefresh}
+        onScroll={handleScroll}
+        onContentSizeChange={restoreScroll}
+        emptyIcon="check-circle-outline"
+        emptyTitle={emptyTitle}
+      />
 
       <ApprovalNotesModal
         visible={rejectTarget !== null}
         action="reject"
         title="Reject this leave?"
-        message="Pick a reason. Your Talent will see it."
+        message="Write a reason. Your Talent will see it."
         onCancel={() => setRejectTarget(null)}
         onSubmit={notes => decideFromCard(rejectTarget, "reject", notes)}
       />
@@ -256,33 +206,5 @@ function ApprovalScreen() {
     </Screen>
   );
 }
-
-const createStyles = theme =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.background,
-    },
-    header: {
-      ...surface.header(theme),
-      borderBottomWidth: 0,
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
-    },
-    centerContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-    },
-    listContent: {
-      ...surface.content(),
-      padding: SPACING.md,
-      flexGrow: 1,
-    },
-  });
 
 export default ApprovalScreen;

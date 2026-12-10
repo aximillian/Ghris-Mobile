@@ -1,5 +1,11 @@
+import {useResponsive} from "../../presentation/theme/responsive";
+import {
+  shouldStackFields,
+  FIELD_LAYOUT,
+} from "../../presentation/theme/fieldStyles";
+import FieldLabel from "../../presentation/components/common/FieldLabel";
 import React, {useState, useMemo} from "react";
-import {View, Text, StyleSheet, Image} from "react-native";
+import {View, StyleSheet, Image} from "react-native";
 import {launchCamera, launchImageLibrary} from "react-native-image-picker";
 import Button from "../../presentation/components/common/Button";
 import {useCameraPermission} from "../../presentation/hooks/useCameraPermission";
@@ -11,12 +17,14 @@ import {TYPOGRAPHY} from "../../presentation/theme/typography";
 // Kolom lampiran cuti.
 function LeaveAttachmentField(props) {
   const photo = props.photo;
+  const stacked = shouldStackFields(useResponsive());
   const show = props.show;
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const ensureCamera = useCameraPermission(show);
   const stampPhoto = usePhotoStamp();
   const [isStamping, setIsStamping] = useState(false);
+  const locked = props.isSending === true || isStamping;
 
   // Kunci tombol kirim saat menstempel.
   function updateStamping(value) {
@@ -83,18 +91,20 @@ function LeaveAttachmentField(props) {
 
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>Attachment (optional)</Text>
+      <FieldLabel label="Attachment" optional />
       {photo ? (
         <View style={styles.photoRow}>
           <Image source={{uri: photo.uri}} style={styles.photo} />
           <View style={styles.photoActions}>
             <Button
+              disabled={locked}
               title="Change"
               variant="tonal"
               size="small"
               onPress={choosePhoto}
             />
             <Button
+              disabled={locked}
               title="Remove"
               variant="tertiary"
               size="small"
@@ -103,21 +113,23 @@ function LeaveAttachmentField(props) {
           </View>
         </View>
       ) : (
-        <View style={styles.photoButtons}>
+        <View style={[styles.photoButtons, stacked && FIELD_LAYOUT.stack]}>
           <Button
+            disabled={locked}
             title="Take photo"
             variant="tonal"
             leftIcon="camera"
             loading={isStamping}
             onPress={takePhoto}
-            style={styles.flex}
+            style={[styles.flex, stacked && FIELD_LAYOUT.stackedChild]}
           />
           <Button
+            disabled={locked}
             title="Choose from gallery"
             variant="tonal"
             leftIcon="image"
             onPress={choosePhoto}
-            style={styles.flex}
+            style={[styles.flex, stacked && FIELD_LAYOUT.stackedChild]}
           />
         </View>
       )}
@@ -136,7 +148,7 @@ const createStyles = theme =>
     label: {
       ...TYPOGRAPHY.subheadline,
       color: theme.textBody,
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     photoButtons: {
       flexDirection: "row",
@@ -150,10 +162,10 @@ const createStyles = theme =>
     photo: {
       width: 96,
       height: 96,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.tile,
     },
     photoActions: {
-      gap: SPACING.xs,
+      gap: SPACING.sm,
     },
   });
 

@@ -1,38 +1,22 @@
+import SkeletonCards from "../../presentation/components/common/SkeletonCards";
 import React, {useEffect, useMemo, useRef, useState} from "react";
-import {
-  View,
-  Text,
-  Image,
-  StyleSheet,
-  StatusBar,
-  TouchableOpacity,
-  ActivityIndicator,
-} from "react-native";
-import SignatureCanvas from "react-native-signature-canvas";
+import {View, Text, Image, StyleSheet} from "react-native";
 import {useNavigation} from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import SignaturePad from "../../presentation/components/common/SignaturePad";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
 import Button from "../../presentation/components/common/Button";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import Snackbar from "../../presentation/components/common/Snackbar";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useSnackbar} from "../../presentation/hooks/useSnackbar";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {Logger} from "../../infrastructure/logger/Logger";
 import {buildFileUrl} from "../../shared/utils/fileUrl";
 import {getMyProfile, saveMySignature} from "./settingsApi";
-
-// Gaya kanvas tanda tangan.
-const signatureWebStyle = `
-  .m-signature-pad { box-shadow: none; border: none; margin: 0; width: 100%; height: 100%; touch-action: none; }
-  .m-signature-pad--body { border: none; width: 100%; height: 100%; touch-action: none; }
-  .m-signature-pad--body canvas { touch-action: none; }
-  .m-signature-pad--footer { display: none; }
-  body, html { width: 100%; height: 100%; margin: 0; padding: 0; touch-action: none; overscroll-behavior: none; }
-`;
 
 // Mode pengingat atau ganti tanda tangan.
 function SignatureSetupScreen(props) {
@@ -116,13 +100,6 @@ function SignatureSetupScreen(props) {
     }
   }
 
-  // Kosongkan kanvas.
-  function handleClearPress() {
-    if (signatureRef.current) {
-      signatureRef.current.clearSignature();
-    }
-  }
-
   // Later langsung ke Home.
   function handleLater() {
     if (onLater) {
@@ -130,10 +107,6 @@ function SignatureSetupScreen(props) {
     }
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   let title = "Signature";
   let intro =
     "Your signature appears on your timesheet. Draw a new one to replace it.";
@@ -148,7 +121,7 @@ function SignatureSetupScreen(props) {
 
   let currentContent = <Text style={styles.emptyText}>No signature yet</Text>;
   if (isLoadingCurrent) {
-    currentContent = <ActivityIndicator color={theme.primaryBlue} />;
+    currentContent = <SkeletonCards count={1} lines={3} />;
   } else if (currentSignature) {
     currentContent = (
       <Image
@@ -161,22 +134,10 @@ function SignatureSetupScreen(props) {
 
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        {reminder ? (
-          <View style={styles.iconButton} />
-        ) : (
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.iconButton}
-            accessibilityLabel="Back">
-            <Icon name="arrow-left" size={24} color={theme.textMain} />
-          </TouchableOpacity>
-        )}
-        <Text style={styles.headerTitle}>{title}</Text>
-        <View style={styles.iconButton} />
-      </View>
+      <ScreenHeader
+        title={title}
+        onBack={reminder ? null : () => navigation.goBack()}
+      />
 
       <View style={styles.content}>
         <Text style={styles.infoText}>{intro}</Text>
@@ -189,24 +150,12 @@ function SignatureSetupScreen(props) {
         )}
 
         <Text style={styles.label}>{canvasLabel}</Text>
-        <View style={styles.canvasContainer}>
-          <SignatureCanvas
-            ref={signatureRef}
-            onOK={handleSignatureReady}
-            onEmpty={() => snackbar.showError("Draw your signature first.")}
-            descriptionText=""
-            autoClear={false}
-            backgroundColor="#ffffff"
-            penColor="#000000"
-            webStyle={signatureWebStyle}
-            androidLayerType="software"
-            androidHardwareAccelerationDisabled
-          />
-        </View>
-        <TouchableOpacity style={styles.clearButton} onPress={handleClearPress}>
-          <Icon name="eraser" size={18} color={theme.errorColor} />
-          <Text style={styles.clearText}>Clear</Text>
-        </TouchableOpacity>
+        <SignaturePad
+          canvasRef={signatureRef}
+          onOK={handleSignatureReady}
+          onEmpty={() => snackbar.showError("Draw your signature first.")}
+          style={styles.canvasContainer}
+        />
 
         <Button
           title={saveTitle}
@@ -238,21 +187,12 @@ const createStyles = theme =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.background,
-    },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
+      backgroundColor: theme.canvas,
     },
     content: {
       ...surface.content(),
       flex: 1,
-      paddingHorizontal: SPACING.md,
+      paddingHorizontal: SCREEN_MARGIN,
       paddingBottom: SPACING.md,
     },
     infoText: {
@@ -269,7 +209,7 @@ const createStyles = theme =>
       width: "100%",
       height: 90,
       backgroundColor: "#ffffff",
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.control,
     },
     emptyText: {
       ...TYPOGRAPHY.body,
@@ -284,23 +224,7 @@ const createStyles = theme =>
       flex: 1,
       minHeight: 200,
       maxHeight: 320,
-      borderRadius: RADIUS.lg,
-      borderWidth: 1,
-      borderColor: theme.separator,
-      overflow: "hidden",
-      backgroundColor: "#ffffff",
-    },
-    clearButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      alignSelf: "flex-end",
-      gap: SPACING.xs,
-      paddingVertical: SPACING.sm,
-      marginBottom: SPACING.sm,
-    },
-    clearText: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.errorColor,
+      marginBottom: SPACING.md,
     },
     laterButton: {
       marginTop: SPACING.sm,

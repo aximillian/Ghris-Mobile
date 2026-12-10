@@ -1,7 +1,7 @@
 import React, {useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS, SHADOWS} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 
@@ -11,17 +11,6 @@ export const SEGMENTS = [
   {key: "reimbursement", label: "Reimburse"},
 ];
 
-// Hitung pengajuan yang masih menunggu Lead.
-function countPending(list) {
-  let count = 0;
-  for (const item of list) {
-    if (item.approvalStatus === "pending") {
-      count++;
-    }
-  }
-  return count;
-}
-
 // Bar segmen dengan angka Pending.
 function ApprovalTabBar(props) {
   const theme = useAppTheme();
@@ -30,7 +19,7 @@ function ApprovalTabBar(props) {
   // Satu tombol segmen dengan angka Pending.
   function renderSegment(item) {
     const selected = props.segment === item.key;
-    const count = countPending(props.lists[item.key]);
+    const count = props.counts[item.key];
     return (
       <TouchableOpacity
         key={item.key}
@@ -85,33 +74,31 @@ function ApprovalTabBar(props) {
 const createStyles = theme =>
   StyleSheet.create({
     tabBar: {
-      backgroundColor: theme.white,
-      paddingHorizontal: SPACING.md,
-      paddingBottom: SPACING.smd,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.separator,
+      paddingHorizontal: SCREEN_MARGIN,
+      paddingBottom: SPACING.sm,
       gap: SPACING.sm,
     },
     segmented: {
       ...surface.content(),
       flexDirection: "row",
-      backgroundColor: theme.backgroundSecondary,
-      borderRadius: RADIUS.md,
-      padding: 3,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: RADIUS.control,
+      padding: SPACING.sm,
     },
     segmentButton: {
       flex: 1,
-      minHeight: 38,
+      minHeight: 44,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: SPACING.xs,
-      borderRadius: RADIUS.sm + 1,
-      paddingHorizontal: SPACING.xs,
+      gap: SPACING.sm,
+      borderRadius: RADIUS.tile,
+      paddingHorizontal: SPACING.sm,
     },
     segmentSelected: {
-      backgroundColor: theme.white,
-      ...SHADOWS.sm,
+      backgroundColor: theme.primarySoft,
     },
     segmentLabel: {
       ...TYPOGRAPHY.footnote,
@@ -119,19 +106,19 @@ const createStyles = theme =>
       color: theme.textSecondary,
     },
     segmentLabelSelected: {
-      color: theme.textMain,
+      color: theme.primary,
     },
     countBadge: {
       minWidth: 18,
       height: 18,
       borderRadius: RADIUS.full,
-      paddingHorizontal: 5,
+      paddingHorizontal: SPACING.sm,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: theme.primaryBlue,
     },
     countText: {
-      fontSize: TYPOGRAPHY.fontSize.caption2,
+      ...TYPOGRAPHY.caption2,
       fontWeight: "700",
       color: theme.onPrimary,
     },
@@ -141,12 +128,13 @@ const createStyles = theme =>
       gap: SPACING.sm,
     },
     chip: {
-      minHeight: 32,
+      minHeight: 44,
       justifyContent: "center",
-      paddingHorizontal: SPACING.smd,
+      paddingHorizontal: SPACING.md,
       borderRadius: RADIUS.full,
       borderWidth: 1,
       borderColor: theme.border,
+      backgroundColor: theme.surface,
     },
     chipSelected: {
       backgroundColor: theme.primaryBlueLight,

@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -21,7 +20,7 @@ import {
   notificationReason,
 } from "../../presentation/hooks/useNotificationPrompt";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {readCachedUser} from "../../shared/utils/userCache";
@@ -159,10 +158,6 @@ function LeadHomeScreen() {
     );
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   let userName = "";
   let userPhoto = null;
   if (user) {
@@ -172,8 +167,6 @@ function LeadHomeScreen() {
 
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.background} />
-
       {isLoading ? (
         <SkeletonCards count={3} lines={2} />
       ) : (
@@ -242,8 +235,8 @@ const createStyles = theme =>
     },
     content: {
       ...surface.content(),
-      padding: SPACING.md,
-      gap: SPACING.smd,
+      padding: SCREEN_MARGIN,
+      gap: SPACING.md,
     },
     greetingRow: {
       flexDirection: "row",
@@ -274,19 +267,19 @@ const createStyles = theme =>
       flex: 1,
       minHeight: 88,
       padding: SPACING.sm,
-      gap: 2,
-      borderRadius: RADIUS.md,
+      gap: 0,
+      borderRadius: RADIUS.control,
       backgroundColor: theme.backgroundSecondary,
     },
     pendingCount: {
       ...TYPOGRAPHY.title2,
       color: theme.textMain,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
     pendingCountZero: {
       ...TYPOGRAPHY.title2,
       color: theme.textMuted,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
     pendingLabel: {
       ...TYPOGRAPHY.footnote,
@@ -296,7 +289,7 @@ const createStyles = theme =>
       ...surface.card(theme),
       flexDirection: "row",
       alignItems: "center",
-      gap: SPACING.smd,
+      gap: SPACING.md,
       padding: SPACING.md,
       minHeight: 56,
     },

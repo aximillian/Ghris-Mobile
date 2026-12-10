@@ -86,12 +86,12 @@ const createStyles = theme =>
     cardTitle: {
       ...TYPOGRAPHY.headline,
       color: theme.textMain,
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     itemRow: {
       flexDirection: "row",
-      gap: SPACING.smd,
-      paddingVertical: SPACING.smd,
+      gap: SPACING.md,
+      paddingVertical: SPACING.md,
     },
     itemDivider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
@@ -100,7 +100,7 @@ const createStyles = theme =>
     thumb: {
       width: 64,
       height: 64,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.control,
     },
     thumbEmpty: {
       backgroundColor: theme.backgroundSecondary,
@@ -109,7 +109,7 @@ const createStyles = theme =>
     },
     itemText: {
       flex: 1,
-      gap: 2,
+      gap: 0,
     },
     itemTop: {
       flexDirection: "row",

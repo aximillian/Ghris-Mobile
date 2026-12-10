@@ -2,6 +2,7 @@ import React from "react";
 import {View, Text, StyleSheet} from "react-native";
 import {COLORS} from "../../theme/colors";
 import {TYPOGRAPHY} from "../../theme/typography";
+import {SPACING} from "../../theme/spacing";
 
 // React hanya bisa menangkap error layar lewat komponen class.
 class ErrorBoundary extends React.Component {
@@ -41,12 +42,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: 24,
+    padding: SPACING.lg,
     backgroundColor: COLORS.background,
   },
   errorText: {
     ...TYPOGRAPHY.headline,
-    marginBottom: 8,
+    marginBottom: SPACING.sm,
     color: COLORS.textMain,
   },
   errorDetail: {

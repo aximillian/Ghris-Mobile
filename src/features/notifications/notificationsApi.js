@@ -15,19 +15,28 @@ function mapNotification(row) {
 }
 
 // Notifikasi terbaru dan jumlah belum dibaca.
-export async function getNotifications() {
-  const response = await httpClient.post("/notification/my-list", {});
+export async function getNotifications(page = 1, limit = 10) {
+  const response = await httpClient.post("/notification/my-list", {
+    page: page,
+    limit: limit,
+  });
   const items = [];
   for (const row of response.data.notifications) {
     items.push(mapNotification(row));
   }
-  return {items: items, unreadCount: response.data.unreadCount};
+  return {
+    items: items,
+    unreadCount: response.data.unreadCount,
+    hasMore: response.data.hasMore,
+  };
 }
 
 // Jumlah notifikasi yang belum dibaca, untuk badge lonceng.
 export async function getUnreadCount() {
-  const result = await getNotifications();
-  return result.unreadCount;
+  const response = await httpClient.post("/notification/my-list", {
+    countOnly: true,
+  });
+  return response.data.unreadCount;
 }
 
 // Tandai satu notifikasi dibaca.

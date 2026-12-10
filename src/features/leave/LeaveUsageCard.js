@@ -57,7 +57,7 @@ const createStyles = theme =>
     headerRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: SPACING.xs,
+      gap: SPACING.sm,
     },
     title: {
       ...TYPOGRAPHY.subheadline,
@@ -71,7 +71,6 @@ const createStyles = theme =>
     pending: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: 2,
     },
     divider: {
       height: StyleSheet.hairlineWidth,
@@ -82,7 +81,7 @@ const createStyles = theme =>
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      paddingVertical: SPACING.xs,
+      paddingVertical: SPACING.sm,
       gap: SPACING.sm,
     },
     typeName: {

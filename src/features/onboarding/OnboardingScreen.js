@@ -1,21 +1,13 @@
 import React, {useMemo} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  StatusBar,
-  Image,
-} from "react-native";
+import {View, Text, StyleSheet, ScrollView, Image} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {useNavigation} from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
 import Button from "../../presentation/components/common/Button";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {useThemeMode} from "../../presentation/theme/ThemeContext";
 import {surface} from "../../presentation/theme/commonStyles";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {Logger} from "../../infrastructure/logger/Logger";
 import {STORAGE_KEYS, APP_CONSTANTS} from "../../shared/constants/AppConstants";
@@ -24,25 +16,24 @@ import {STORAGE_KEYS, APP_CONSTANTS} from "../../shared/constants/AppConstants";
 const FEATURES = [
   {
     icon: "camera-account",
-    title: "Log your work with a photo",
-    body: "Snap a photo, tell us what you did, and you're done.",
+    title: "Log your work",
+    body: "Add a photo and a quick work update.",
   },
   {
     icon: "file-document-edit-outline",
     title: "Leave & reimbursement",
-    body: "Ask for time off or claim expenses, then see where it's at.",
+    body: "Send requests and keep track of the outcome.",
   },
   {
     icon: "check-decagram-outline",
     title: "Team approvals",
-    body: "Leading a Team? Approve requests right from your phone.",
+    body: "Review your Team's requests in one place.",
   },
 ];
 
 // Logo, sambutan, tiga fitur, dan tombol Continue.
 function OnboardingScreen() {
   const theme = useAppTheme();
-  const {mode} = useThemeMode();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
 
@@ -57,15 +48,8 @@ function OnboardingScreen() {
     navigation.replace("Login");
   }
 
-  let barStyle = "dark-content";
-  if (mode === "dark") {
-    barStyle = "light-content";
-  }
-
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.background} />
-
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
@@ -78,6 +62,7 @@ function OnboardingScreen() {
         </View>
 
         <Text style={styles.title}>Welcome to {APP_CONSTANTS.APP_NAME}</Text>
+        <Text style={styles.subtitle}>Your workday, in one place.</Text>
 
         <View style={styles.features}>
           {FEATURES.map(item => (
@@ -110,33 +95,35 @@ const createStyles = theme =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.background,
+      backgroundColor: theme.canvas,
     },
     scrollContent: {
+      ...surface.content(560),
       flexGrow: 1,
       justifyContent: "center",
       paddingHorizontal: SPACING.lg,
-      paddingVertical: SPACING.xl,
+      paddingVertical: SPACING.lg,
     },
     logoTile: {
-      ...surface.card(theme),
-      width: 80,
-      height: 80,
-      borderRadius: RADIUS.xl,
-      alignSelf: "center",
+      width: 56,
+      height: 56,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: SPACING.lg,
     },
     logo: {
-      width: "72%",
-      height: "72%",
+      width: "100%",
+      height: "100%",
     },
     title: {
       ...TYPOGRAPHY.title1,
       color: theme.text,
-      textAlign: "center",
-      marginBottom: SPACING.xl,
+      marginBottom: SPACING.sm,
+    },
+    subtitle: {
+      ...TYPOGRAPHY.body,
+      color: theme.textSecondary,
+      marginBottom: SPACING.lg,
     },
     features: {
       gap: SPACING.lg,
@@ -156,9 +143,9 @@ const createStyles = theme =>
     featureBody: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: SPACING.xs / 2,
     },
     footer: {
+      ...surface.content(560),
       paddingHorizontal: SPACING.lg,
       paddingTop: SPACING.md,
       paddingBottom: SPACING.lg,

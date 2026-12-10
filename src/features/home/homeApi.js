@@ -1,20 +1,9 @@
 import {httpClient} from "../../infrastructure/http/HttpClient";
 
 // Ambil pengajuan untuk Home.
-async function getDashboard() {
-  const response = await httpClient.post("/dashboard/mobile", {});
+async function getDashboard(body = {}) {
+  const response = await httpClient.post("/dashboard/mobile", body);
   return response.data;
-}
-
-// Hitung yang berstatus "pending" saja.
-function countPending(rows) {
-  let count = 0;
-  for (const row of rows) {
-    if (row.ApprovalStatus === "pending") {
-      count++;
-    }
-  }
-  return count;
 }
 
 // Tanpa Team langsung menunggu HR.
@@ -110,10 +99,6 @@ export async function getLeadStatus() {
 
 // Jumlah pengajuan yang menunggu Lead.
 export async function getLeadPendingCounts() {
-  const data = await getDashboard();
-  return {
-    attendance: countPending(data.attendance),
-    leave: countPending(data.leave),
-    reimbursement: countPending(data.reimbursement),
-  };
+  const data = await getDashboard({summaryOnly: true});
+  return data.counts;
 }

@@ -91,8 +91,8 @@ const createStyles = theme =>
       ...surface.card(theme),
       flexDirection: "row",
       alignItems: "flex-start",
-      gap: SPACING.smd,
-      padding: SPACING.smd,
+      gap: SPACING.md,
+      padding: SPACING.md,
       marginBottom: SPACING.sm,
     },
     rowUnread: {
@@ -100,18 +100,18 @@ const createStyles = theme =>
     },
     dotSlot: {
       width: 8,
-      paddingTop: 16,
+      paddingTop: SPACING.md,
     },
     dot: {
       width: 8,
       height: 8,
-      borderRadius: 4,
+      borderRadius: RADIUS.full,
       backgroundColor: theme.primaryBlue,
     },
     iconTile: {
       width: 40,
       height: 40,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.control,
       backgroundColor: theme.backgroundSecondary,
       alignItems: "center",
       justifyContent: "center",
@@ -126,12 +126,11 @@ const createStyles = theme =>
     body: {
       ...TYPOGRAPHY.subheadline,
       color: theme.textSecondary,
-      marginTop: 2,
     },
     time: {
       ...TYPOGRAPHY.footnote,
       color: theme.textMuted,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
   });
 

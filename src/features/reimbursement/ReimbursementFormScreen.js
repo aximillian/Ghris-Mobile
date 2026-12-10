@@ -1,24 +1,21 @@
 import React, {useState, useEffect, useMemo} from "react";
 import {
-  View,
   Text,
   StyleSheet,
-  StatusBar,
   ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
 import {useNavigation, useRoute} from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
 import Button from "../../presentation/components/common/Button";
+import SkeletonCards from "../../presentation/components/common/SkeletonCards";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useDiscardGuard} from "../../presentation/hooks/useDiscardGuard";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
+import {SPACING, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {
@@ -244,10 +241,6 @@ function ReimbursementFormScreen() {
     }
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   let keyboardBehavior = "height";
   if (Platform.OS === "ios") {
     keyboardBehavior = "padding";
@@ -259,25 +252,19 @@ function ReimbursementFormScreen() {
     sendTitle = "Save changes";
   }
 
+  // Jenis yang sudah dipilih pada item yang sedang diubah.
+  let pickerTypeId = null;
+  const pickerItem = items.find(item => item.key === typePickerKey);
+  if (pickerItem) {
+    pickerTypeId = pickerItem.typeId;
+  }
+
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Back">
-          <Icon name="arrow-left" size={24} color={theme.textMain} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{title}</Text>
-        <View style={styles.iconButton} />
-      </View>
+      <ScreenHeader title={title} onBack={() => navigation.goBack()} />
 
       {isLoadingTypes ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={theme.primaryBlue} />
-        </View>
+        <SkeletonCards count={2} lines={2} />
       ) : (
         <KeyboardAvoidingView style={styles.flex} behavior={keyboardBehavior}>
           <ScrollView
@@ -291,6 +278,7 @@ function ReimbursementFormScreen() {
                 show={show}
                 canRemove={items.length > 1}
                 isSending={isSending}
+                isTypePickerOpen={typePickerKey === item.key}
                 isMissingPhoto={missingPhotoKeys.includes(item.key)}
                 stampingKey={stampingKey}
                 onStampingChange={setStampingKey}
@@ -327,8 +315,10 @@ function ReimbursementFormScreen() {
       )}
 
       <ReimbursementTypeSheet
-        visible={typePickerKey !== null}
+        visible={typePickerKey !== null && !isSending}
         types={types}
+        selectedId={pickerTypeId}
+        disabled={isSending}
         onChoose={chooseType}
         onClose={() => setTypePickerKey(null)}
       />
@@ -346,24 +336,10 @@ const createStyles = theme =>
     flex: {
       flex: 1,
     },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
-    },
-    centerContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-    },
     content: {
       ...surface.content(560),
-      padding: SPACING.md,
-      gap: SPACING.smd,
+      padding: SCREEN_MARGIN,
+      gap: SPACING.md,
     },
     hint: {
       ...TYPOGRAPHY.footnote,

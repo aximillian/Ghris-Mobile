@@ -174,7 +174,7 @@ const createStyles = theme =>
       minHeight: 44,
     },
     emptyToday: {
-      gap: SPACING.smd,
+      gap: SPACING.md,
     },
     mainText: {
       ...TYPOGRAPHY.headline,
@@ -184,8 +184,8 @@ const createStyles = theme =>
       flexDirection: "row",
       alignItems: "center",
       gap: SPACING.sm,
-      padding: SPACING.smd,
-      borderRadius: RADIUS.md,
+      padding: SPACING.md,
+      borderRadius: RADIUS.tile,
       backgroundColor: theme.primaryBlueLight,
     },
     infoText: {
@@ -197,14 +197,14 @@ const createStyles = theme =>
     missedBox: {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.border,
-      paddingTop: SPACING.xs,
+      paddingTop: SPACING.sm,
     },
     missedRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: SPACING.sm,
       minHeight: 44,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.tile,
     },
     missedText: {
       ...TYPOGRAPHY.subheadline,

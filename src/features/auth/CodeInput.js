@@ -7,8 +7,9 @@ import {
   TextInput,
 } from "react-native";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS, CONTROL} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
+import FieldLabel from "../../presentation/components/common/FieldLabel";
 
 export const CODE_LENGTH = 6;
 
@@ -71,6 +72,7 @@ function CodeInput(props) {
 
   return (
     <View style={styles.container}>
+      <FieldLabel label="Verification code" required />
       <TouchableOpacity activeOpacity={1} onPress={focusInput}>
         <View style={styles.row} pointerEvents="none">
           {boxes}
@@ -108,10 +110,10 @@ const createStyles = theme =>
     box: {
       flex: 1,
       maxWidth: 52,
-      height: 56,
-      borderWidth: 1.5,
+      minHeight: CONTROL.field,
+      borderWidth: 1,
       borderColor: theme.border,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.tile,
       justifyContent: "center",
       alignItems: "center",
       backgroundColor: theme.white,

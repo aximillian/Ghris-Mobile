@@ -1,18 +1,17 @@
+import {useFormFocus} from "../../presentation/hooks/useFormFocus";
+import SkeletonCards from "../../presentation/components/common/SkeletonCards";
+import FormMessage from "../../presentation/components/common/FormMessage";
 import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  StatusBar,
 } from "react-native";
 import {useNavigation} from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
 import Button from "../../presentation/components/common/Button";
 import Input from "../../presentation/components/common/Input";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
@@ -21,16 +20,21 @@ import {useDialog} from "../../presentation/hooks/useDialog";
 import {useSnackbar} from "../../presentation/hooks/useSnackbar";
 import {useDiscardGuard} from "../../presentation/hooks/useDiscardGuard";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
+import {SPACING, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {surface} from "../../presentation/theme/commonStyles";
 import {Logger} from "../../infrastructure/logger/Logger";
 import {readCachedUser} from "../../shared/utils/userCache";
 import {getMyProfile, updateMyProfile} from "./settingsApi";
 import ProfileInfoCard from "./ProfileInfoCard";
 import ProfilePhotoPicker from "./ProfilePhotoPicker";
+import {cleanPhone, phoneMaxLength} from "../../shared/utils/phone";
 
 // Halaman Edit profile.
 function EditProfileScreen() {
+  const {scrollRef, fieldRef, revealErrors} = useFormFocus([
+    "UserPhoneNo",
+    "UserAddress",
+  ]);
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
@@ -43,6 +47,7 @@ function EditProfileScreen() {
   // Foto baru yang belum disimpan.
   const [newPhoto, setNewPhoto] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // Isi form dari profil.
@@ -94,6 +99,7 @@ function EditProfileScreen() {
   async function handleSave() {
     setIsSaving(true);
     setFieldErrors({});
+    setFormError(null);
     try {
       const message = await updateMyProfile(
         user.id,
@@ -107,53 +113,35 @@ function EditProfileScreen() {
     } catch (error) {
       if (error.fieldErrors) {
         setFieldErrors(error.fieldErrors);
+        revealErrors(error.fieldErrors);
       } else {
-        show({
-          type: "info",
-          variant: "error",
-          title: "Couldn't save your profile",
-          message: error.message,
-        });
+        setFormError(error.message);
       }
     } finally {
       setIsSaving(false);
     }
   }
 
-  // Simpan hanya angka dan tanda + di nomor HP.
+  // Simpan hanya angka dan + di depan, maksimal 15 angka.
   function handlePhoneChange(text) {
-    setPhone(text.replace(/[^0-9+]/g, ""));
+    setPhone(cleanPhone(text));
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   let keyboardBehavior;
   if (Platform.OS === "ios") {
     keyboardBehavior = "padding";
   }
 
   const header = (
-    <View style={styles.header}>
-      <TouchableOpacity
-        onPress={() => navigation.goBack()}
-        style={styles.iconButton}
-        accessibilityLabel="Back">
-        <Icon name="arrow-left" size={24} color={theme.textMain} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>Edit profile</Text>
-      <View style={styles.iconButton} />
-    </View>
+    <ScreenHeader title="Edit profile" onBack={() => navigation.goBack()} />
   );
 
   if (!user) {
     return (
       <Screen style={styles.container}>
-        <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
         {header}
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={theme.primaryBlue} />
+          <SkeletonCards count={1} lines={3} />
         </View>
         <ConfirmModal {...dialogProps} />
       </Screen>
@@ -167,11 +155,11 @@ function EditProfileScreen() {
 
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
       {header}
 
       <KeyboardAvoidingView style={styles.flex} behavior={keyboardBehavior}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled">
           <ProfilePhotoPicker
@@ -183,15 +171,20 @@ function EditProfileScreen() {
 
           <View style={styles.card}>
             <Input
+              ref={fieldRef("UserPhoneNo")}
+              required
               label="Phone number"
               value={phone}
               onChangeText={handlePhoneChange}
               placeholder="081234567890"
               keyboardType="phone-pad"
+              maxLength={phoneMaxLength(phone)}
               error={fieldErrors.UserPhoneNo}
               editable={!isSaving}
             />
             <Input
+              ref={fieldRef("UserAddress")}
+              required
               label="Address"
               value={address}
               onChangeText={setAddress}
@@ -209,6 +202,7 @@ function EditProfileScreen() {
         </ScrollView>
 
         <View style={styles.footer}>
+          <FormMessage message={formError} />
           <Button
             title="Save"
             size="large"
@@ -229,19 +223,10 @@ const createStyles = theme =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.background,
+      backgroundColor: theme.canvas,
     },
     flex: {
       flex: 1,
-    },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
     },
     centerContainer: {
       flex: 1,
@@ -250,8 +235,8 @@ const createStyles = theme =>
     },
     content: {
       ...surface.content(),
-      padding: SPACING.md,
-      paddingBottom: SPACING.xl,
+      padding: SCREEN_MARGIN,
+      paddingBottom: SPACING.lg,
     },
     card: {
       ...surface.card(theme),
@@ -263,10 +248,10 @@ const createStyles = theme =>
       paddingTop: SPACING.sm,
     },
     footer: {
-      paddingHorizontal: SPACING.md,
+      paddingHorizontal: SCREEN_MARGIN,
       paddingTop: SPACING.sm,
       paddingBottom: SPACING.md,
-      backgroundColor: theme.background,
+      backgroundColor: theme.white,
       borderTopWidth: 1,
       borderTopColor: theme.separator,
     },

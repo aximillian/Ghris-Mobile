@@ -68,7 +68,7 @@ const createStyles = theme =>
     attachment: {
       width: "100%",
       height: 200,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.control,
     },
     photoModal: {
       flex: 1,

@@ -100,7 +100,11 @@ export async function getMyLeaves(page, limit) {
     page: page,
     limit: limit,
   });
-  return mapLeaveList(response);
+  let totalPages = 1;
+  if (response.data.pagination) {
+    totalPages = response.data.pagination.totalPages;
+  }
+  return {items: mapLeaveList(response), hasMore: page < totalPages};
 }
 
 // Ringkasan pemakaian cuti tahun ini.
@@ -191,12 +195,12 @@ export async function cancelRemainingLeave(leaveRequestId, notes) {
 // ===== Lead =====
 
 // Cuti Team untuk Lead.
-export async function getTeamLeaves() {
+export async function getTeamLeaves(page, limit, view) {
   const response = await httpClient.post(
     "/leave-request/pending-lead-approval",
-    {},
+    {page: page, limit: limit, view: view},
   );
-  return mapLeaveList(response);
+  return {items: mapLeaveList(response), hasMore: response.data.hasMore};
 }
 
 // Setujui atau tolak cuti.

@@ -1,5 +1,5 @@
 {
-  "name": "GhrisMob",
+  "name": "ghris-mobile",
   "version": "0.0.1",
   "private": true,
   "scripts": {
@@ -33,7 +33,6 @@
     "react-native-screens": "3.34.0",
     "react-native-signature-canvas": "^5.0.1",
     "react-native-signature-capture": "^0.4.12",
-    "react-native-toast-message": "^2.3.3",
     "react-native-vector-icons": "^10.3.0",
     "react-native-webview": "^13.15.0",
     "rn-fetch-blob": "^0.12.0"

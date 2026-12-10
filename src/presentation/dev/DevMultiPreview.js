@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   BackHandler,
+  DevSettings,
   useWindowDimensions,
 } from "react-native";
 import {
@@ -13,7 +14,6 @@ import {
   SafeAreaInsetsContext,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {ResponsiveProvider, getLayout} from "../theme/responsive";
 import {useAppTheme} from "../theme/useAppTheme";
 import {TYPOGRAPHY} from "../theme/typography";
@@ -138,7 +138,7 @@ function PreviewFrame(props) {
   );
 }
 
-// Tombol pembuka preview.
+// Preview dibuka dari menu development agar form tidak tertutup.
 function DevMultiPreview(props) {
   let presets = DEFAULT_PRESETS;
   if (props.presets) {
@@ -148,6 +148,9 @@ function DevMultiPreview(props) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const [isOpen, setIsOpen] = useState(false);
+  useEffect(() => {
+    DevSettings.addMenuItem("Open UI preview", () => setIsOpen(true));
+  }, []);
   // Mode tampilan preview.
   const [fit, setFit] = useState("height");
 
@@ -258,17 +261,7 @@ function DevMultiPreview(props) {
             </ScrollView>
           </ScrollView>
         </View>
-      ) : (
-        <Pressable
-          onPress={() => setIsOpen(true)}
-          accessibilityLabel="Open multi preview"
-          style={[
-            styles.fab,
-            {backgroundColor: theme.primaryBlue, bottom: insets.bottom + 96},
-          ]}>
-          <Icon name="monitor-cellphone" size={20} color={theme.onPrimary} />
-        </Pressable>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -315,18 +308,6 @@ const styles = StyleSheet.create({
   },
   frameClip: {overflow: "hidden", borderRadius: 8},
   frame: {overflow: "hidden", transformOrigin: "top left"},
-  fab: {
-    position: "absolute",
-    left: 12,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    opacity: 0.85,
-    zIndex: 9999,
-    elevation: 6,
-  },
 });
 
 export default DevMultiPreview;

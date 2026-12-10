@@ -1,38 +1,46 @@
-import React, {useMemo, useState} from "react";
+import React, {useEffect, useMemo, useState} from "react";
 import {View, Text, StyleSheet} from "react-native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {useNavigation} from "@react-navigation/native";
 import Input from "../../presentation/components/common/Input";
+import SelectField from "../../presentation/components/common/SelectField";
+import OptionSheet from "../../presentation/components/common/OptionSheet";
+import FormMessage from "../../presentation/components/common/FormMessage";
+import FieldLabel from "../../presentation/components/common/FieldLabel";
+import CircularLoading from "../../presentation/components/common/CircularLoading";
 import Button from "../../presentation/components/common/Button";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
+import {useFormFocus} from "../../presentation/hooks/useFormFocus";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useDiscardGuard} from "../../presentation/hooks/useDiscardGuard";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
-import AuthLayout, {AuthHeader, authSheet} from "./AuthLayout";
-import ChoiceButton from "./ChoiceButton";
-import RegisterAboutFields from "./RegisterAboutFields";
+import AuthLayout, {AuthHeader, authSheet, PASSWORD_TOGGLE} from "./AuthLayout";
+import RegisterContactFields from "./RegisterContactFields";
 import SignatureField from "./SignatureField";
 import SignatureModal from "./SignatureModal";
-import {SIGNUP_ROLES, sendSignupCode} from "./authApi";
+import {getSignupRoles, sendSignupCode} from "./authApi";
+import {cleanPhone} from "../../shared/utils/phone";
 
-// Pilihan jenis kelamin. value dikirim ke Service.
+// Pilihan gender, Male dikirim sebagai true.
 const GENDERS = [
-  {value: true, label: "Male", icon: "gender-male"},
-  {value: false, label: "Female", icon: "gender-female"},
+  {key: true, label: "Male"},
+  {key: false, label: "Female"},
 ];
 
-// Ikon mata kolom password.
-function eyeIcon(visible) {
-  if (visible) {
-    return "eye-off";
-  }
-  return "eye";
-}
-
-// Sapaan, form daftar per bagian, dan tombol Create account.
+// Form daftar akun sampai tombol Create account.
 function RegisterScreen() {
+  const {scrollRef, fieldRef, revealErrors} = useFormFocus([
+    "UserName",
+    "UserGender",
+    "UserPhoneNo",
+    "UserAddress",
+    "UserEmail",
+    "RoleName",
+    "UserPassword",
+    "ConfirmPassword",
+    "UserSignBase64",
+  ]);
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
@@ -41,8 +49,14 @@ function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
-  const [gender, setGender] = useState(true);
-  const [roleName, setRoleName] = useState(SIGNUP_ROLES[0].value);
+  const [gender, setGender] = useState(null);
+  const [showGender, setShowGender] = useState(false);
+  const [roleName, setRoleName] = useState("");
+  const [showRoles, setShowRoles] = useState(false);
+  const [roles, setRoles] = useState([]);
+  const [rolesLoading, setRolesLoading] = useState(true);
+  const [rolesError, setRolesError] = useState("");
+  const [rolesAttempt, setRolesAttempt] = useState(0);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -55,18 +69,64 @@ function RegisterScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const {dialogProps, show} = useDialog();
 
+  // Muat pilihan role, juga saat pengguna menekan Try again.
+  useEffect(() => {
+    let active = true;
+    async function loadRoles() {
+      setRoleName("");
+      setRolesLoading(true);
+      setRolesError("");
+      try {
+        const choices = await getSignupRoles();
+        if (!active) {
+          return;
+        }
+        setRoles(choices);
+      } catch (error) {
+        if (active) {
+          setRolesError(error.message);
+        }
+      } finally {
+        if (active) {
+          setRolesLoading(false);
+        }
+      }
+    }
+    loadRoles();
+    return () => {
+      active = false;
+    };
+  }, [rolesAttempt]);
+
+  let genderLabel = "";
+  for (const option of GENDERS) {
+    if (option.key === gender) {
+      genderLabel = option.label;
+    }
+  }
+  const roleOptions = [];
+  let roleLabel = "";
+  for (const role of roles) {
+    roleOptions.push({key: role.value, label: role.label});
+    if (role.value === roleName) {
+      roleLabel = role.label;
+    }
+  }
+
   // Tanya dulu sebelum keluar.
   const hasChanges =
     name !== "" ||
     email !== "" ||
     phone !== "" ||
     address !== "" ||
+    gender !== null ||
+    roleName !== "" ||
     password !== "" ||
     confirmPassword !== "" ||
     signature !== null;
   useDiscardGuard(hasChanges, show, "What you've typed won't be saved.");
 
-  // Handler isian.
+  // Simpan isian lalu hapus pesan salah kolom itu.
   function changeField(setter, key) {
     return value => {
       setter(value);
@@ -104,6 +164,7 @@ function RegisterScreen() {
     } catch (error) {
       if (error.fieldErrors) {
         setFieldErrors(error.fieldErrors);
+        revealErrors(error.fieldErrors);
       } else {
         setErrorMessage(error.message);
       }
@@ -124,8 +185,29 @@ function RegisterScreen() {
 
   return (
     <AuthLayout
+      scrollRef={scrollRef}
       overlay={
         <>
+          <OptionSheet
+            visible={showGender}
+            searchable={false}
+            title="Gender"
+            options={GENDERS}
+            selected={gender}
+            onSelect={changeField(setGender, "UserGender")}
+            onClose={() => setShowGender(false)}
+            disabled={isLoading}
+          />
+          <OptionSheet
+            visible={showRoles}
+            searchable={false}
+            title="Your role"
+            options={roleOptions}
+            selected={roleName}
+            onSelect={changeField(setRoleName, "RoleName")}
+            onClose={() => setShowRoles(false)}
+            disabled={isLoading || rolesLoading || Boolean(rolesError)}
+          />
           <SignatureModal
             visible={showSignModal}
             onDone={handleSignatureDone}
@@ -144,106 +226,130 @@ function RegisterScreen() {
       </View>
 
       <View style={styles.content}>
-        <Text style={styles.sectionTitle}>About you</Text>
-        <RegisterAboutFields
-          name={name}
+        <Input
+          ref={fieldRef("UserName")}
+          label="Full name"
+          placeholder="Enter your full name"
+          value={name}
+          onChangeText={changeField(setName, "UserName")}
+          leftIcon="account-outline"
+          required
+          error={fieldErrors.UserName}
+          autoCapitalize="words"
+          editable={!isLoading}
+        />
+        <SelectField
+          ref={fieldRef("UserGender")}
+          label="Gender"
+          leftIcon="gender-male-female"
+          required
+          value={genderLabel}
+          placeholder="Select gender"
+          expanded={showGender}
+          onPress={() => setShowGender(true)}
+          error={fieldErrors.UserGender}
+          disabled={isLoading}
+        />
+        <RegisterContactFields
+          fieldRef={fieldRef}
           email={email}
           phone={phone}
           address={address}
           fieldErrors={fieldErrors}
           isLoading={isLoading}
-          onChangeName={changeField(setName, "UserName")}
           onChangeEmail={changeField(setEmail, "UserEmail")}
-          onChangePhone={changeField(setPhone, "UserPhoneNo")}
+          onChangePhone={text =>
+            changeField(setPhone, "UserPhoneNo")(cleanPhone(text))
+          }
           onChangeAddress={changeField(setAddress, "UserAddress")}
         />
 
-        <Text style={styles.fieldLabel}>Gender</Text>
-        <View style={styles.choiceRow}>
-          {GENDERS.map(option => (
-            <ChoiceButton
-              key={option.label}
-              label={option.label}
-              icon={option.icon}
-              selected={gender === option.value}
-              onPress={() => setGender(option.value)}
+        <SelectField
+          ref={fieldRef("RoleName")}
+          label="Your role"
+          leftIcon="account-tie-outline"
+          required
+          value={roleLabel}
+          placeholder="Select role"
+          expanded={showRoles}
+          onPress={() => setShowRoles(true)}
+          error={fieldErrors.RoleName}
+          disabled={
+            isLoading || rolesLoading || Boolean(rolesError) || !roles.length
+          }
+        />
+        {rolesLoading ? (
+          <View style={styles.rolesLoading}>
+            <CircularLoading accessible={false} />
+            <Text style={styles.helperText}>Loading roles…</Text>
+          </View>
+        ) : null}
+        {rolesError ? (
+          <>
+            <FormMessage message={rolesError} />
+            <Button
+              title="Try again"
+              variant="neutral"
+              onPress={() => setRolesAttempt(rolesAttempt + 1)}
             />
-          ))}
-        </View>
-        {fieldErrors.UserGender ? (
-          <Text style={styles.fieldError}>{fieldErrors.UserGender}</Text>
+          </>
         ) : null}
 
-        <Text style={styles.sectionTitle}>Your role</Text>
-        <View style={styles.choiceRow}>
-          {SIGNUP_ROLES.map(option => (
-            <ChoiceButton
-              key={option.value}
-              label={option.label}
-              selected={roleName === option.value}
-              onPress={() => setRoleName(option.value)}
-            />
-          ))}
-        </View>
-        <Text style={styles.helperText}>
-          Pick Lead if you'll approve requests for a Team.
-        </Text>
-
-        <Text style={styles.sectionTitle}>Password</Text>
         <Input
+          ref={fieldRef("UserPassword")}
           label="Password"
-          placeholder="At least 8 characters"
+          placeholder="Enter 8 or more characters"
           value={password}
           onChangeText={changeField(setPassword, "UserPassword")}
           leftIcon="lock-outline"
           required
-          rightIcon={eyeIcon(showPassword)}
+          rightIcon={PASSWORD_TOGGLE}
           onRightIconPress={() => setShowPassword(!showPassword)}
           error={fieldErrors.UserPassword}
           secureTextEntry={!showPassword}
           editable={!isLoading}
         />
         <Input
+          ref={fieldRef("ConfirmPassword")}
           label="Confirm password"
-          placeholder="Type it again"
+          placeholder="Enter your password again"
           value={confirmPassword}
           onChangeText={changeField(setConfirmPassword, "ConfirmPassword")}
           leftIcon="lock-check-outline"
           required
-          rightIcon={eyeIcon(showConfirm)}
+          rightIcon={PASSWORD_TOGGLE}
           onRightIconPress={() => setShowConfirm(!showConfirm)}
           error={fieldErrors.ConfirmPassword}
           secureTextEntry={!showConfirm}
           editable={!isLoading}
         />
 
-        <Text style={styles.sectionTitle}>Signature</Text>
-        <Text style={styles.helperText}>
-          It goes on your timesheet. You can skip it and add it later.
-        </Text>
-        <SignatureField
-          signature={signature}
-          hasError={Boolean(fieldErrors.UserSignBase64)}
-          onSign={() => setShowSignModal(true)}
-          onRemove={() => setSignature(null)}
-        />
-        {fieldErrors.UserSignBase64 ? (
-          <Text style={styles.fieldError}>{fieldErrors.UserSignBase64}</Text>
-        ) : null}
+        <View
+          ref={fieldRef("UserSignBase64")}
+          collapsable={false}
+          style={styles.signatureGroup}>
+          <FieldLabel
+            label="Signature"
+            required
+            style={styles.signatureLabel}
+          />
+          <SignatureField
+            signature={signature}
+            disabled={isLoading}
+            hasError={Boolean(fieldErrors.UserSignBase64)}
+            onSign={() => setShowSignModal(true)}
+            onRemove={() => setSignature(null)}
+          />
+          {fieldErrors.UserSignBase64 ? (
+            <Text style={styles.fieldError}>{fieldErrors.UserSignBase64}</Text>
+          ) : null}
+        </View>
 
-        {errorMessage ? (
-          <View style={styles.errorBox}>
-            <Icon
-              name="alert-circle-outline"
-              size={20}
-              color={theme.errorColor}
-            />
-            <Text style={styles.errorText}>{errorMessage}</Text>
-          </View>
-        ) : null}
+        <FormMessage message={errorMessage} />
 
         <Button
           title="Create account"
+          disabled={rolesLoading || Boolean(rolesError) || !roles.length}
           onPress={handleCreateAccount}
           loading={isLoading}
           size="large"
@@ -252,7 +358,7 @@ function RegisterScreen() {
         />
         <Button
           title="I already have an account"
-          variant="tertiary"
+          variant="neutral"
           size="large"
           onPress={() => navigation.navigate("Login")}
           fullWidth
@@ -266,31 +372,36 @@ function RegisterScreen() {
 const createStyles = theme =>
   StyleSheet.create({
     intro: {
-      alignItems: "center",
-      paddingHorizontal: SPACING.xl,
-      paddingBottom: SPACING.xl,
+      width: "100%",
+      maxWidth: 560,
+      alignSelf: "center",
+      paddingHorizontal: SPACING.sm,
+      paddingTop: SPACING.md,
+      paddingBottom: SPACING.sm,
     },
     introTitle: {
       ...TYPOGRAPHY.title1,
-      color: theme.onPrimary,
+      color: theme.textMain,
     },
     introText: {
       ...TYPOGRAPHY.footnote,
-      color: theme.onPrimaryMuted,
-      marginTop: SPACING.xs,
-      textAlign: "center",
+      color: theme.textSecondary,
+      marginTop: SPACING.sm,
     },
     content: authSheet(theme),
-    sectionTitle: {
+    signatureGroup: {
+      marginBottom: SPACING.md,
+    },
+    signatureLabel: {
       ...TYPOGRAPHY.headline,
       color: theme.textMain,
       marginTop: SPACING.md,
       marginBottom: SPACING.sm,
     },
-    fieldLabel: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.textMain,
-      marginBottom: SPACING.xs,
+    rolesLoading: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: SPACING.sm,
     },
     helperText: {
       ...TYPOGRAPHY.footnote,
@@ -300,30 +411,11 @@ const createStyles = theme =>
     fieldError: {
       ...TYPOGRAPHY.footnote,
       color: theme.errorColor,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
       marginBottom: SPACING.sm,
-    },
-    choiceRow: {
-      flexDirection: "row",
-      gap: SPACING.sm,
-      marginBottom: SPACING.sm,
-    },
-    errorBox: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: SPACING.sm,
-      backgroundColor: theme.errorLight,
-      padding: SPACING.smd,
-      borderRadius: RADIUS.md,
-      marginTop: SPACING.md,
-    },
-    errorText: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.errorColor,
-      flex: 1,
     },
     primaryAction: {
-      marginTop: SPACING.lg,
+      marginTop: SPACING.sm,
     },
     secondaryAction: {
       marginTop: SPACING.sm,

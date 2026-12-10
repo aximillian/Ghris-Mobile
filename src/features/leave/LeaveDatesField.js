@@ -1,126 +1,73 @@
-import React, {useState, useMemo} from "react";
-import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import React, {useState} from "react";
+import {View, Text, StyleSheet} from "react-native";
+import SelectField from "../../presentation/components/common/SelectField";
 import MultiDatePicker from "../../presentation/components/common/MultiDatePicker";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
 import {SPACING, RADIUS} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {formatDayChip, formatDayCount} from "./leaveFormat";
 
-// Pilih tanggal cuti.
 function LeaveDatesField(props) {
-  const days = props.days;
   const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const [showPicker, setShowPicker] = useState(false);
-
-  // Simpan tanggal yang dipilih lalu tutup pemilih.
-  function handleConfirm(picked) {
-    props.onChange(picked);
-    setShowPicker(false);
-  }
-
-  let valueStyle = styles.placeholder;
-  let valueText = "Pick your days";
-  if (days.length > 0) {
-    valueStyle = styles.selectorText;
-    valueText = `${formatDayCount(days.length)} selected`;
-  }
-
+  const days = props.days;
   return (
-    <View style={styles.field}>
-      <Text style={styles.label}>Dates</Text>
-      <TouchableOpacity
-        style={[styles.selector, props.error && styles.selectorError]}
+    <View style={styles.group} ref={props.fieldRef} collapsable={false}>
+      <SelectField
+        label="Dates"
+        required
+        value={days.length ? `${formatDayCount(days.length)} selected` : ""}
+        placeholder="Pick your days"
+        icon="calendar-blank-outline"
+        hint="Up to 7 days back"
+        error={props.error}
+        disabled={props.isSending}
+        expanded={showPicker}
         onPress={() => setShowPicker(true)}
-        disabled={props.isSending}>
-        <Text style={valueStyle}>{valueText}</Text>
-        <Icon name="calendar" size={20} color={theme.primaryBlue} />
-      </TouchableOpacity>
-      {props.error ? (
-        <Text style={styles.errorText}>{props.error}</Text>
-      ) : (
-        <Text style={styles.hint}>Up to 7 days back</Text>
-      )}
-      {days.length > 0 && (
-        <View style={styles.chipRow}>
+        style={styles.selector}
+      />
+      {days.length ? (
+        <View style={styles.chips}>
           {days.map(day => (
-            <View key={day} style={styles.chip}>
-              <Text style={styles.chipText}>{formatDayChip(day)}</Text>
+            <View
+              key={day}
+              style={[styles.chip, {backgroundColor: theme.primaryBlueLight}]}>
+              <Text style={[styles.chipText, {color: theme.primaryBlue}]}>
+                {formatDayChip(day)}
+              </Text>
             </View>
           ))}
         </View>
-      )}
-
+      ) : null}
       <MultiDatePicker
-        visible={showPicker}
+        visible={showPicker && !props.isSending}
         selectedDates={days}
         minimumDate={props.minDate}
-        onConfirm={handleConfirm}
+        onConfirm={picked => {
+          if (!props.isSending) {
+            props.onChange(picked);
+          }
+          setShowPicker(false);
+        }}
         onCancel={() => setShowPicker(false)}
       />
     </View>
   );
 }
-
-const createStyles = theme =>
-  StyleSheet.create({
-    field: {
-      marginBottom: SPACING.md,
-    },
-    label: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.textBody,
-      marginBottom: SPACING.xs,
-    },
-    selector: {
-      minHeight: 48,
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      backgroundColor: theme.white,
-      borderRadius: RADIUS.md,
-      borderWidth: 1,
-      borderColor: theme.border,
-      paddingHorizontal: SPACING.md,
-    },
-    selectorError: {
-      borderColor: theme.errorColor,
-    },
-    selectorText: {
-      ...TYPOGRAPHY.body,
-      color: theme.text,
-    },
-    placeholder: {
-      ...TYPOGRAPHY.body,
-      color: theme.textMuted,
-    },
-    hint: {
-      ...TYPOGRAPHY.footnote,
-      color: theme.textSecondary,
-      marginTop: SPACING.xs,
-    },
-    errorText: {
-      ...TYPOGRAPHY.footnote,
-      color: theme.errorColor,
-      marginTop: SPACING.xs,
-    },
-    chipRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: SPACING.xs,
-      marginTop: SPACING.sm,
-    },
-    chip: {
-      backgroundColor: theme.primaryBlueLight,
-      borderRadius: RADIUS.full,
-      paddingHorizontal: SPACING.sm,
-      paddingVertical: 2,
-    },
-    chipText: {
-      ...TYPOGRAPHY.footnote,
-      color: theme.primaryBlue,
-    },
-  });
-
+const styles = StyleSheet.create({
+  group: {marginBottom: SPACING.md},
+  selector: {marginBottom: 0},
+  chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
+  chip: {
+    borderRadius: RADIUS.badge,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.sm,
+  },
+  chipText: {...TYPOGRAPHY.footnote},
+});
 export default LeaveDatesField;

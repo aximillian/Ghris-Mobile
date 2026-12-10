@@ -2,6 +2,8 @@ import React, {useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {useAppTheme} from "../../theme/useAppTheme";
+import {SPACING, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
 
 // Lebih dari 9 ditulis "9+".
 function badgeText(count) {
@@ -52,14 +54,14 @@ const createStyles = theme =>
       right: 2,
       minWidth: 18,
       height: 18,
-      borderRadius: 9,
-      paddingHorizontal: 4,
+      borderRadius: RADIUS.full,
+      paddingHorizontal: SPACING.sm,
       backgroundColor: theme.errorColor,
       alignItems: "center",
       justifyContent: "center",
     },
     badgeText: {
-      fontSize: 11,
+      ...TYPOGRAPHY.caption2,
       fontWeight: "700",
       color: theme.onPrimary,
     },

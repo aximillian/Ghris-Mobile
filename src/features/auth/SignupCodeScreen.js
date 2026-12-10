@@ -2,6 +2,7 @@ import React, {useState, useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Button from "../../presentation/components/common/Button";
+import FormMessage from "../../presentation/components/common/FormMessage";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
 import {SPACING, RADIUS, CONTROL} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
@@ -83,10 +84,10 @@ function SignupCodeScreen(props) {
               color={theme.primaryBlue}
             />
           </View>
-          <Text style={styles.title}>
+          <Text style={[styles.title, styles.doneText]}>
             Your account is waiting for HR approval
           </Text>
-          <Text style={styles.subtitle}>{doneMessage}</Text>
+          <Text style={[styles.subtitle, styles.doneText]}>{doneMessage}</Text>
           <Button
             title="Back to log in"
             onPress={backToLogin}
@@ -135,22 +136,14 @@ function SignupCodeScreen(props) {
           </TouchableOpacity>
         </View>
 
-        {errorMessage ? (
-          <View style={styles.errorBox}>
-            <Icon
-              name="alert-circle-outline"
-              size={20}
-              color={theme.errorColor}
-            />
-            <Text style={styles.errorText}>{errorMessage}</Text>
-          </View>
-        ) : null}
+        <FormMessage message={errorMessage} />
 
         <Button
           title="Create account"
           onPress={handleVerify}
           loading={isLoading}
           disabled={code.length !== CODE_LENGTH}
+          disabledReason="Enter the complete verification code to continue."
           size="large"
           fullWidth
           style={styles.action}
@@ -167,7 +160,7 @@ const createStyles = theme =>
       marginTop: SPACING.lg,
     },
     doneContent: {
-      marginTop: SPACING.xxl,
+      marginTop: SPACING.lg,
       alignItems: "center",
     },
     doneIcon: {
@@ -182,15 +175,16 @@ const createStyles = theme =>
     title: {
       ...TYPOGRAPHY.title2,
       color: theme.textMain,
-      marginBottom: SPACING.xs,
-      textAlign: "center",
+      marginBottom: SPACING.sm,
     },
     subtitle: {
       ...TYPOGRAPHY.subheadline,
       fontWeight: "400",
       color: theme.textSecondary,
-      textAlign: "center",
       marginBottom: SPACING.lg,
+    },
+    doneText: {
+      textAlign: "center",
     },
     emailText: {
       fontWeight: "600",
@@ -198,7 +192,6 @@ const createStyles = theme =>
     },
     resendRow: {
       flexDirection: "row",
-      justifyContent: "center",
       alignItems: "center",
       marginBottom: SPACING.md,
     },
@@ -215,20 +208,6 @@ const createStyles = theme =>
       ...TYPOGRAPHY.subheadline,
       fontWeight: "600",
       color: theme.textMuted,
-    },
-    errorBox: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: SPACING.sm,
-      backgroundColor: theme.errorLight,
-      padding: SPACING.smd,
-      borderRadius: RADIUS.md,
-      marginBottom: SPACING.md,
-    },
-    errorText: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.errorColor,
-      flex: 1,
     },
     action: {
       marginTop: SPACING.sm,

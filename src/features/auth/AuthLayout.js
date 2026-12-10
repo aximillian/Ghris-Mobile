@@ -3,38 +3,32 @@ import {
   View,
   Text,
   StyleSheet,
-  StatusBar,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   Pressable,
 } from "react-native";
-import LinearGradient from "react-native-linear-gradient";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 
-// Isi layar dan overlay.
+// Input menampilkan mata sesuai isian password.
+export const PASSWORD_TOGGLE = "eye-outline";
+
+// Bingkai layar auth dengan gulir dan keyboard.
 function AuthLayout(props) {
   const theme = useAppTheme();
 
-  // Latar memenuhi layar tablet.
   return (
-    <Screen
-      fullWidth
-      style={[styles.flex, {backgroundColor: theme.primaryBlue}]}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.darkBlue} />
-      <LinearGradient
-        colors={[theme.darkBlue, theme.primaryBlue]}
-        style={StyleSheet.absoluteFill}
-      />
+    <Screen fullWidth style={[styles.flex, {backgroundColor: theme.canvas}]}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <ScrollView
+          ref={props.scrollRef}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
@@ -57,11 +51,14 @@ export function AuthHeader(props) {
         onPress={props.onBack}
         accessibilityRole="button"
         accessibilityLabel="Back"
-        style={[styles.backButton, {backgroundColor: theme.onPrimaryFill}]}>
-        <Icon name="arrow-left" size={24} color={theme.onPrimary} />
+        style={({pressed}) => [
+          styles.backButton,
+          pressed && {backgroundColor: theme.surfaceMuted},
+        ]}>
+        <Icon name="arrow-left" size={24} color={theme.textMain} />
       </Pressable>
       {title ? (
-        <Text style={[styles.headerTitle, {color: theme.onPrimary}]}>
+        <Text style={[styles.headerTitle, {color: theme.textMain}]}>
           {title}
         </Text>
       ) : null}
@@ -70,17 +67,15 @@ export function AuthHeader(props) {
   );
 }
 
-// Sheet putih di bawah header.
+// Kartu form auth di atas canvas.
 export function authSheet(theme) {
   return {
-    ...surface.content(),
-    flex: 1,
-    backgroundColor: theme.white,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    paddingTop: SPACING.xl,
-    paddingHorizontal: SPACING.lg,
-    paddingBottom: SPACING.xl,
+    ...surface.content(560),
+    ...surface.card(theme),
+    backgroundColor: theme.surface,
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.lg,
+    padding: SPACING.lg,
   };
 }
 
@@ -90,25 +85,27 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    paddingHorizontal: SCREEN_MARGIN,
   },
   header: {
-    ...surface.content(),
+    ...surface.content(560),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.md,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.sm,
   },
   backButton: {
     width: 44,
     height: 44,
-    borderRadius: RADIUS.full,
+    borderRadius: RADIUS.control,
     alignItems: "center",
     justifyContent: "center",
   },
   headerTitle: {
     ...TYPOGRAPHY.headline,
+    flex: 1,
+    textAlign: "center",
   },
   headerSpacer: {
     width: 44,

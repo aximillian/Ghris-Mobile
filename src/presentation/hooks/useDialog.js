@@ -12,7 +12,6 @@ const CLOSED = {
   confirmVariant: "primary",
   onConfirm: undefined,
   onCancel: undefined,
-  actions: undefined,
 };
 
 // Dialog bersama untuk layar.

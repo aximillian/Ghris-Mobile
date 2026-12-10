@@ -85,7 +85,6 @@ debug.log
 # Environment files
 .env
 .env.*
-!.env.example
 
 # Temporary files created by Metro to check the health of the file watcher
 .metro-health-check*
@@ -98,3 +97,6 @@ debug.log
 
 # Design mockups (tidak perlu ikut version control)
 design-mockups/
+design-figma/
+design-stitch/
+new-design/

@@ -55,14 +55,14 @@ const createStyles = theme =>
     placementRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: SPACING.smd,
+      gap: SPACING.md,
     },
     availableCard: {
       flexDirection: "row",
       alignItems: "center",
-      gap: SPACING.smd,
+      gap: SPACING.md,
       padding: SPACING.md,
-      borderRadius: RADIUS.lg,
+      borderRadius: RADIUS.card,
       backgroundColor: theme.primaryBlueLight,
     },
     availableText: {

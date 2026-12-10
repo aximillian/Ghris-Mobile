@@ -24,35 +24,38 @@ export const surface = {
   }),
   headerTitle: theme => ({...TYPOGRAPHY.headline, color: theme.textMain}),
 
-  // Kartu: e0 (hairline). Kartu yang bisa diklik: tambah e1.
+  // Kartu membulat dengan border; dark mode mengandalkan pemisahan permukaan.
   card: theme => ({
     backgroundColor: theme.white,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.card,
     borderWidth: 1,
     borderColor: theme.separator,
+    ...(theme.isDark ? SHADOWS.none : SHADOWS.sm),
+    shadowColor: theme.shadow,
   }),
-  cardPressable: theme => ({
-    backgroundColor: theme.white,
-    borderRadius: RADIUS.lg,
+  cardPressable: (theme, pressed = false) => ({
+    backgroundColor: pressed ? theme.backgroundHover : theme.white,
+    borderRadius: RADIUS.card,
     borderWidth: 1,
     borderColor: theme.separator,
-    ...SHADOWS.sm,
+    ...(theme.isDark ? SHADOWS.none : SHADOWS.sm),
+    shadowColor: theme.shadow,
   }),
 
   // Ikon dalam kotak tonal (kartu statistik, list item).
   iconTile: (bg, size = 40) => ({
     width: size,
     height: size,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.tile,
     backgroundColor: bg,
     alignItems: "center",
     justifyContent: "center",
   }),
 
-  // Tombol ikon 44×44.
+  // Target sentuh ikon 48×48.
   iconButton: () => ({
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
@@ -60,8 +63,8 @@ export const surface = {
 
   fab: theme => ({
     position: "absolute",
-    right: SPACING.mlg,
-    bottom: SPACING.mlg,
+    right: SPACING.lg,
+    bottom: SPACING.lg,
     width: 56,
     height: 56,
     borderRadius: RADIUS.full,

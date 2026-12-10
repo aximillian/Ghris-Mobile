@@ -3,7 +3,7 @@ import {useWindowDimensions} from "react-native";
 
 // Batas lebar layar.
 const BREAKPOINTS = {
-  compact: 360,
+  compact: 400,
   tablet: 600,
   wide: 768,
 };

@@ -1,24 +1,16 @@
 import React, {useState, useCallback, useMemo} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  StatusBar,
-  SectionList,
-  TouchableOpacity,
-  RefreshControl,
-} from "react-native";
+import {View, Text, StyleSheet} from "react-native";
 import {useNavigation, useFocusEffect} from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
-import SkeletonCards from "../../presentation/components/common/SkeletonCards";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
+import PagedList from "../../presentation/components/common/PagedList";
 import Button from "../../presentation/components/common/Button";
 import Snackbar from "../../presentation/components/common/Snackbar";
 import {useSnackbar} from "../../presentation/hooks/useSnackbar";
+import {usePagedList} from "../../presentation/hooks/usePagedList";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
 import {SPACING} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
-import {surface} from "../../presentation/theme/commonStyles";
 import {emitNotificationsChanged} from "../../shared/utils/notificationEvents";
 import {targetOf} from "../../services/fcm";
 import {
@@ -27,6 +19,8 @@ import {
   markAllNotificationsRead,
 } from "./notificationsApi";
 import NotificationRow from "./NotificationRow";
+
+const PAGE_SIZE = 10;
 
 // Kelompokkan jadi Today dan Earlier.
 function groupByDay(items) {
@@ -66,63 +60,40 @@ function NotificationsScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const snackbar = useSnackbar();
-
-  const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [loadError, setLoadError] = useState(null);
+  const [isMarking, setIsMarking] = useState(false);
 
-  // Muat daftar notifikasi.
-  const loadList = useCallback(async () => {
-    let failMessage = null;
-    try {
-      const result = await getNotifications();
-      setItems(result.items);
-      setUnreadCount(result.unreadCount);
-    } catch (error) {
-      failMessage = error.message;
-    }
-    setLoadError(failMessage);
-    setIsLoading(false);
-    setIsRefreshing(false);
-    return failMessage;
-  }, []);
+  // Ambil satu halaman sekaligus jumlah yang belum dibaca.
+  async function readNotifications(page) {
+    const result = await getNotifications(page, PAGE_SIZE);
+    setUnreadCount(result.unreadCount);
+    return result;
+  }
+  const list = usePagedList("mine", readNotifications);
+  const reload = list.reload;
 
   // Muat ulang setiap layar tampil.
   useFocusEffect(
     useCallback(() => {
-      loadList();
-    }, [loadList]),
+      reload();
+    }, [reload]),
   );
-
-  // Tarik untuk refresh.
-  async function handleRefresh() {
-    setIsRefreshing(true);
-    const failMessage = await loadList();
-    if (failMessage && items.length > 0) {
-      snackbar.showError(failMessage);
-    }
-  }
-
-  // Tombol Try again setelah gagal memuat.
-  function handleRetry() {
-    setIsLoading(true);
-    loadList();
-  }
 
   // Tandai dibaca lalu buka tujuannya.
   function openItem(item) {
     if (!item.readAt) {
-      const nextItems = [];
-      for (const row of items) {
-        if (row.id === item.id) {
-          nextItems.push({...row, readAt: new Date().toISOString()});
-        } else {
-          nextItems.push(row);
+      const readAt = new Date().toISOString();
+      list.updateItems(items => {
+        const nextItems = [];
+        for (const row of items) {
+          if (row.id === item.id) {
+            nextItems.push({...row, readAt: readAt});
+          } else {
+            nextItems.push(row);
+          }
         }
-      }
-      setItems(nextItems);
+        return nextItems;
+      });
       setUnreadCount(Math.max(unreadCount - 1, 0));
       sendMarkRead(item.id);
     }
@@ -134,13 +105,23 @@ function NotificationsScreen() {
 
   // Tandai semua dibaca lalu muat ulang daftar.
   async function handleMarkAll() {
+    if (isMarking) {
+      return;
+    }
+    setIsMarking(true);
     try {
-      await markAllNotificationsRead();
+      const count = await markAllNotificationsRead();
+      setUnreadCount(count);
+      const readAt = new Date().toISOString();
+      list.updateItems(items =>
+        items.map(item => ({...item, readAt: item.readAt || readAt})),
+      );
       emitNotificationsChanged();
-      await loadList();
+      reload();
     } catch (error) {
       snackbar.showError(error.message);
     }
+    setIsMarking(false);
   }
 
   // Satu baris notifikasi.
@@ -153,38 +134,16 @@ function NotificationsScreen() {
     return <Text style={styles.sectionTitle}>{section.title}</Text>;
   }
 
-  // Pesan gagal dengan Try again, atau pesan daftar kosong.
-  function renderEmpty() {
-    if (loadError) {
-      return (
-        <View style={styles.emptyContainer}>
-          <Icon name="cloud-alert" size={48} color={theme.textMuted} />
-          <Text style={styles.emptyText}>{loadError}</Text>
-          <Button title="Try again" variant="tonal" onPress={handleRetry} />
-        </View>
-      );
-    }
-    return (
-      <View style={styles.emptyContainer}>
-        <Icon name="bell-outline" size={48} color={theme.textMuted} />
-        <Text style={styles.emptyText}>No notifications yet</Text>
-      </View>
-    );
-  }
-
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   // Tombol Mark all as read.
-  let listHeader = null;
+  let header = null;
   if (unreadCount > 0) {
-    listHeader = (
+    header = (
       <View style={styles.markAllRow}>
         <Button
           title="Mark all as read"
           variant="tertiary"
           size="small"
+          loading={isMarking}
           onPress={handleMarkAll}
         />
       </View>
@@ -192,42 +151,20 @@ function NotificationsScreen() {
   }
 
   return (
-    <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
+    <Screen>
+      <ScreenHeader title="Notifications" onBack={() => navigation.goBack()} />
 
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Back">
-          <Icon name="arrow-left" size={24} color={theme.textMain} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        <View style={styles.iconButton} />
-      </View>
-
-      {isLoading ? (
-        <SkeletonCards count={5} lines={2} />
-      ) : (
-        <SectionList
-          sections={groupByDay(items)}
-          keyExtractor={item => item.id}
-          renderItem={renderItem}
-          renderSectionHeader={renderSectionHeader}
-          stickySectionHeadersEnabled={false}
-          contentContainerStyle={styles.listContent}
-          ListHeaderComponent={listHeader}
-          ListEmptyComponent={renderEmpty}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={handleRefresh}
-              colors={[theme.primaryBlue]}
-              tintColor={theme.primaryBlue}
-            />
-          }
-        />
-      )}
+      <PagedList
+        list={list}
+        sections={groupByDay(list.items)}
+        renderItem={renderItem}
+        renderSectionHeader={renderSectionHeader}
+        header={header}
+        skeletonCount={5}
+        skeletonLines={2}
+        emptyIcon="bell-outline"
+        emptyTitle="No notifications yet"
+      />
 
       <Snackbar {...snackbar} />
     </Screen>
@@ -236,29 +173,6 @@ function NotificationsScreen() {
 
 const createStyles = theme =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.background,
-    },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
-    },
-    centerContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-    },
-    listContent: {
-      ...surface.content(),
-      padding: SPACING.md,
-      flexGrow: 1,
-    },
     markAllRow: {
       flexDirection: "row",
       justifyContent: "flex-end",
@@ -268,18 +182,6 @@ const createStyles = theme =>
       color: theme.textSecondary,
       marginTop: SPACING.sm,
       marginBottom: SPACING.sm,
-    },
-    emptyContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      paddingVertical: SPACING.xl,
-      gap: SPACING.md,
-    },
-    emptyText: {
-      ...TYPOGRAPHY.headline,
-      color: theme.textSecondary,
-      textAlign: "center",
     },
   });
 

@@ -78,7 +78,7 @@ const createStyles = theme =>
       ...TYPOGRAPHY.footnote,
       fontWeight: "600",
       color: theme.textSecondary,
-      paddingHorizontal: SPACING.xs,
+      paddingHorizontal: SPACING.sm,
       marginBottom: SPACING.sm,
     },
     infoRow: {
@@ -93,19 +93,18 @@ const createStyles = theme =>
     infoValue: {
       ...TYPOGRAPHY.body,
       color: theme.textMain,
-      marginTop: 2,
     },
     skillsWrap: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: SPACING.xs,
-      marginTop: SPACING.xs,
+      gap: SPACING.sm,
+      marginTop: SPACING.sm,
     },
     skillChip: {
       backgroundColor: theme.backgroundSecondary,
       paddingHorizontal: SPACING.sm,
-      paddingVertical: 4,
-      borderRadius: RADIUS.xs,
+      paddingVertical: SPACING.sm,
+      borderRadius: RADIUS.badge,
     },
     skillText: {
       ...TYPOGRAPHY.caption,

@@ -1,25 +1,24 @@
+import {useFormFocus} from "../../presentation/hooks/useFormFocus";
+import FormMessage from "../../presentation/components/common/FormMessage";
 import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
-  Text,
   StyleSheet,
-  StatusBar,
   ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
 import {useNavigation, useRoute} from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
+import SkeletonCards from "../../presentation/components/common/SkeletonCards";
 import Button from "../../presentation/components/common/Button";
 import Input from "../../presentation/components/common/Input";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useDiscardGuard} from "../../presentation/hooks/useDiscardGuard";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
+import {SPACING, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {surface} from "../../presentation/theme/commonStyles";
 import {ServerClock} from "../../shared/utils/ServerClock";
 import {
@@ -35,6 +34,11 @@ import LeaveAttachmentField from "./LeaveAttachmentField";
 
 // Judul, isian cuti, lampiran, dan tombol kirim.
 function LeaveFormScreen() {
+  const {scrollRef, fieldRef, revealErrors} = useFormFocus([
+    "LeaveTypeId",
+    "days",
+    "LeaveRequestReason",
+  ]);
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
@@ -68,6 +72,7 @@ function LeaveFormScreen() {
   const [photo, setPhoto] = useState(null);
   const [minDate, setMinDate] = useState(earliestDay(new Date()));
   const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState(null);
   const [isSending, setIsSending] = useState(false);
   const [isStamping, setIsStamping] = useState(false);
 
@@ -120,6 +125,7 @@ function LeaveFormScreen() {
   async function handleSend() {
     setIsSending(true);
     setFieldErrors({});
+    setFormError(null);
     let file = null;
     if (photo) {
       let fileName = photo.fileName;
@@ -170,23 +176,15 @@ function LeaveFormScreen() {
       } else if (error.fieldErrors) {
         // Tandai kolom dari balasan 422.
         setFieldErrors(error.fieldErrors);
+        revealErrors(error.fieldErrors);
       } else {
-        show({
-          type: "info",
-          variant: "error",
-          title: "Couldn't send your request",
-          message: error.message,
-        });
+        setFormError(error.message);
       }
     } finally {
       setIsSending(false);
     }
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   let keyboardBehavior = "height";
   if (Platform.OS === "ios") {
     keyboardBehavior = "padding";
@@ -200,29 +198,20 @@ function LeaveFormScreen() {
 
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Back">
-          <Icon name="arrow-left" size={24} color={theme.textMain} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{title}</Text>
-        <View style={styles.iconButton} />
-      </View>
+      <ScreenHeader title={title} onBack={() => navigation.goBack()} />
 
       {isLoadingTypes ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={theme.primaryBlue} />
+          <SkeletonCards count={2} lines={2} />
         </View>
       ) : (
         <KeyboardAvoidingView style={styles.flex} behavior={keyboardBehavior}>
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled">
             <LeaveTypeField
+              fieldRef={fieldRef("LeaveTypeId")}
               leaveTypes={leaveTypes}
               typeId={typeId}
               typeName={typeName}
@@ -232,6 +221,7 @@ function LeaveFormScreen() {
             />
 
             <LeaveDatesField
+              fieldRef={fieldRef("days")}
               days={days}
               minDate={minDate}
               error={fieldErrors.days}
@@ -240,6 +230,8 @@ function LeaveFormScreen() {
             />
 
             <Input
+              ref={fieldRef("LeaveRequestReason")}
+              required
               label="Reason"
               placeholder="Why do you need this leave?"
               value={reason}
@@ -256,6 +248,7 @@ function LeaveFormScreen() {
             {isEdit ? null : (
               <LeaveAttachmentField
                 photo={photo}
+                isSending={isSending}
                 show={show}
                 onChange={setPhoto}
                 onStampingChange={setIsStamping}
@@ -264,6 +257,7 @@ function LeaveFormScreen() {
           </ScrollView>
 
           <View style={styles.footer}>
+            <FormMessage message={formError} />
             <Button
               title={sendTitle}
               size="large"
@@ -285,19 +279,10 @@ const createStyles = theme =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.background,
+      backgroundColor: theme.canvas,
     },
     flex: {
       flex: 1,
-    },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
     },
     centerContainer: {
       flex: 1,
@@ -306,17 +291,17 @@ const createStyles = theme =>
     },
     content: {
       ...surface.content(560),
-      padding: SPACING.md,
+      padding: SCREEN_MARGIN,
     },
     textArea: {
       minHeight: 96,
       paddingTop: SPACING.sm,
     },
     footer: {
-      paddingHorizontal: SPACING.md,
+      paddingHorizontal: SCREEN_MARGIN,
       paddingTop: SPACING.sm,
       paddingBottom: SPACING.md,
-      backgroundColor: theme.background,
+      backgroundColor: theme.white,
       borderTopWidth: 1,
       borderTopColor: theme.separator,
     },

@@ -5,17 +5,17 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  StatusBar,
   Linking,
 } from "react-native";
 import {useNavigation} from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
 import SkeletonCards from "../../presentation/components/common/SkeletonCards";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
+import {SPACING, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {Logger} from "../../infrastructure/logger/Logger";
@@ -195,25 +195,9 @@ function MyDocumentsScreen() {
     );
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
-
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.iconButton}
-          accessibilityLabel="Back">
-          <Icon name="arrow-left" size={24} color={theme.textMain} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>My documents</Text>
-        <View style={styles.iconButton} />
-      </View>
+      <ScreenHeader title="My documents" onBack={() => navigation.goBack()} />
 
       {isLoading ? (
         <SkeletonCards count={3} lines={1} />
@@ -238,15 +222,6 @@ const createStyles = theme =>
       flex: 1,
       backgroundColor: theme.background,
     },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
-    },
     centerContainer: {
       flex: 1,
       justifyContent: "center",
@@ -254,14 +229,14 @@ const createStyles = theme =>
     },
     content: {
       ...surface.content(),
-      padding: SPACING.md,
-      paddingBottom: SPACING.xl,
+      padding: SCREEN_MARGIN,
+      paddingBottom: SPACING.lg,
     },
     groupTitle: {
       ...TYPOGRAPHY.footnote,
       fontWeight: "600",
       color: theme.textSecondary,
-      paddingHorizontal: SPACING.xs,
+      paddingHorizontal: SPACING.sm,
       marginTop: SPACING.md,
       marginBottom: SPACING.sm,
     },
@@ -270,8 +245,8 @@ const createStyles = theme =>
       paddingHorizontal: SPACING.md,
     },
     contract: {
-      paddingTop: SPACING.smd,
-      paddingBottom: SPACING.xs,
+      paddingTop: SPACING.md,
+      paddingBottom: SPACING.sm,
       borderBottomWidth: 1,
       borderBottomColor: theme.separator,
     },
@@ -282,8 +257,7 @@ const createStyles = theme =>
     contractMeta: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: 2,
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     fileRow: {
       flexDirection: "row",
@@ -302,12 +276,11 @@ const createStyles = theme =>
     fileMeta: {
       ...TYPOGRAPHY.caption,
       color: theme.textSecondary,
-      marginTop: 2,
     },
     emptyText: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      paddingHorizontal: SPACING.xs,
+      paddingHorizontal: SPACING.sm,
     },
   });
 

@@ -56,7 +56,7 @@ const createStyles = theme =>
     photo: {
       width: "100%",
       height: 260,
-      borderRadius: RADIUS.lg,
+      borderRadius: RADIUS.card,
     },
     photoModal: {
       flex: 1,

@@ -74,7 +74,7 @@ const createStyles = theme =>
     reviewRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: SPACING.smd,
+      gap: SPACING.md,
       minHeight: 56,
       paddingVertical: SPACING.sm,
     },

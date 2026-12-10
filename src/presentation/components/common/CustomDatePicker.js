@@ -1,10 +1,11 @@
+import Button from "./Button";
+import {useResponsive} from "../../theme/responsive";
+import {shouldStackFields, FIELD_LAYOUT} from "../../theme/fieldStyles";
 import React, {useEffect, useState} from "react";
-import {View, Text, TouchableOpacity, StyleSheet} from "react-native";
-import AppModal from "./AppModal";
+import {View, StyleSheet} from "react-native";
+import BottomSheet from "./BottomSheet";
 import DatePickerColumn from "./DatePickerColumn";
-import {useAppTheme} from "../../theme/useAppTheme";
-import {SPACING, RADIUS} from "../../theme/spacing";
-import {TYPOGRAPHY} from "../../theme/typography";
+import {SPACING} from "../../theme/spacing";
 
 const MONTH_NAMES = [
   "Jan",
@@ -40,7 +41,7 @@ function twoDigits(number) {
 function CustomDatePicker(props) {
   const {visible, date, mode, maximumDate, minimumDate, onConfirm, onCancel} =
     props;
-  const theme = useAppTheme();
+  const stacked = shouldStackFields(useResponsive());
   const [selectedDate, setSelectedDate] = useState(date);
 
   // Mulai dari tanggal yang dikirim setiap dialog dibuka.
@@ -214,102 +215,74 @@ function CustomDatePicker(props) {
   }
 
   return (
-    <AppModal
-      transparent
+    <BottomSheet
       visible={visible}
-      animationType="fade"
-      onRequestClose={onCancel}>
-      <View style={[styles.overlay, {backgroundColor: theme.overlay}]}>
+      title={title}
+      showClose={false}
+      onClose={onCancel}>
+      <View style={styles.body}>
+        <View style={styles.pickerContainer}>
+          {mode === "date" ? (
+            <>
+              <DatePickerColumn
+                label="Day"
+                items={dayItems}
+                onSelect={value => changeDate("day", value)}
+              />
+              <DatePickerColumn
+                label="Month"
+                items={monthItems}
+                onSelect={value => changeDate("month", value)}
+              />
+              <DatePickerColumn
+                label="Year"
+                items={yearItems}
+                onSelect={value => changeDate("year", value)}
+              />
+            </>
+          ) : (
+            <>
+              <DatePickerColumn
+                label="Hour"
+                items={hourItems}
+                onSelect={value => changeTime("hour", value)}
+              />
+              <DatePickerColumn
+                label="Minute"
+                items={minuteItems}
+                onSelect={value => changeTime("minute", value)}
+              />
+            </>
+          )}
+        </View>
+
         <View
-          style={[styles.container, {backgroundColor: theme.backgroundCard}]}>
-          <Text style={[styles.title, {color: theme.textMain}]}>{title}</Text>
-
-          <View style={styles.pickerContainer}>
-            {mode === "date" ? (
-              <>
-                <DatePickerColumn
-                  label="Day"
-                  items={dayItems}
-                  onSelect={value => changeDate("day", value)}
-                />
-                <DatePickerColumn
-                  label="Month"
-                  items={monthItems}
-                  onSelect={value => changeDate("month", value)}
-                />
-                <DatePickerColumn
-                  label="Year"
-                  items={yearItems}
-                  onSelect={value => changeDate("year", value)}
-                />
-              </>
-            ) : (
-              <>
-                <DatePickerColumn
-                  label="Hour"
-                  items={hourItems}
-                  onSelect={value => changeTime("hour", value)}
-                />
-                <DatePickerColumn
-                  label="Minute"
-                  items={minuteItems}
-                  onSelect={value => changeTime("minute", value)}
-                />
-              </>
-            )}
-          </View>
-
-          <View style={styles.buttonContainer}>
-            <TouchableOpacity
-              style={[
-                styles.cancelButton,
-                {backgroundColor: theme.backgroundSecondary},
-              ]}
-              onPress={onCancel}>
-              <Text
-                style={[styles.cancelButtonText, {color: theme.primaryBlue}]}>
-                Cancel
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.confirmButton,
-                {backgroundColor: theme.primaryBlue},
-              ]}
-              onPress={handleConfirm}>
-              <Text
-                style={[
-                  styles.confirmButtonText,
-                  {color: theme.iconOnPrimary},
-                ]}>
-                Confirm
-              </Text>
-            </TouchableOpacity>
-          </View>
+          style={[
+            styles.buttonContainer,
+            stacked && FIELD_LAYOUT.stackReverse,
+          ]}>
+          <Button
+            title="Cancel"
+            variant="tertiary"
+            onPress={onCancel}
+            style={!stacked && styles.footerButton}
+          />
+          <Button
+            title="Confirm"
+            onPress={handleConfirm}
+            style={!stacked && styles.footerButton}
+          />
         </View>
       </View>
-    </AppModal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    paddingHorizontal: SPACING.lg,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  container: {
-    borderRadius: RADIUS.xl,
-    padding: SPACING.lg,
-    width: "100%",
-    maxWidth: 420,
-    maxHeight: "70%",
-  },
-  title: {
-    ...TYPOGRAPHY.headline,
-    textAlign: "center",
-    marginBottom: SPACING.lg,
+  footerButton: {flex: 1},
+  body: {
+    paddingHorizontal: SPACING.md,
+    flexShrink: 1,
   },
   pickerContainer: {
     flexDirection: "row",
@@ -320,28 +293,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     gap: SPACING.md,
-  },
-  cancelButton: {
-    flex: 1,
-    minHeight: 48,
-    justifyContent: "center",
-    borderRadius: RADIUS.md,
-    alignItems: "center",
-  },
-  cancelButtonText: {
-    fontSize: TYPOGRAPHY.fontSize.md,
-    fontWeight: TYPOGRAPHY.fontWeight.semibold,
-  },
-  confirmButton: {
-    flex: 1,
-    minHeight: 48,
-    justifyContent: "center",
-    borderRadius: RADIUS.md,
-    alignItems: "center",
-  },
-  confirmButtonText: {
-    fontSize: TYPOGRAPHY.fontSize.md,
-    fontWeight: TYPOGRAPHY.fontWeight.semibold,
   },
 });
 

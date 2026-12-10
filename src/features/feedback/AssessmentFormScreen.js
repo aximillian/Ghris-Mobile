@@ -1,18 +1,24 @@
+import ChoiceButton from "./ChoiceButton";
+import {useResponsive} from "../../presentation/theme/responsive";
+import {
+  shouldStackFields,
+  FIELD_LAYOUT,
+} from "../../presentation/theme/fieldStyles";
+import {useFormFocus} from "../../presentation/hooks/useFormFocus";
+import FormMessage from "../../presentation/components/common/FormMessage";
+import FieldLabel from "../../presentation/components/common/FieldLabel";
 import React, {useState, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  Pressable,
-  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  StatusBar,
 } from "react-native";
 import {useNavigation, useRoute} from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
 import Avatar from "../../presentation/components/common/Avatar";
 import Button from "../../presentation/components/common/Button";
 import Input from "../../presentation/components/common/Input";
@@ -20,7 +26,12 @@ import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useDiscardGuard} from "../../presentation/hooks/useDiscardGuard";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {
+  SPACING,
+  RADIUS,
+  CONTROL,
+  SCREEN_MARGIN,
+} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {createAssessment} from "./feedbackApi";
@@ -45,7 +56,9 @@ function formatDate(value) {
 
 // Form penilaian.
 function AssessmentFormScreen() {
+  const {scrollRef, fieldRef, revealErrors} = useFormFocus();
   const theme = useAppTheme();
+  const stacked = shouldStackFields(useResponsive());
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
   const route = useRoute();
@@ -59,6 +72,7 @@ function AssessmentFormScreen() {
   const [mainStrengths, setMainStrengths] = useState("");
   const [improvementAreas, setImprovementAreas] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState(null);
   const [isSending, setIsSending] = useState(false);
 
   const hasInput =
@@ -109,6 +123,7 @@ function AssessmentFormScreen() {
   async function sendReview() {
     setIsSending(true);
     setFieldErrors({});
+    setFormError(null);
     try {
       const message = await createAssessment({
         userId: member.UserId,
@@ -127,13 +142,9 @@ function AssessmentFormScreen() {
       // Tandai kolom dari balasan 422.
       if (error.fieldErrors) {
         setFieldErrors(error.fieldErrors);
+        revealErrors(error.fieldErrors);
       } else {
-        show({
-          type: "info",
-          variant: "error",
-          title: "Couldn't send the review",
-          message: error.message,
-        });
+        setFormError(error.message);
       }
     } finally {
       setIsSending(false);
@@ -147,6 +158,7 @@ function AssessmentFormScreen() {
         <Text style={styles.sectionTitle}>{group.title}</Text>
         {group.items.map(item => (
           <ScoreItemCard
+            fieldRef={fieldRef(item.serverKey)}
             key={item.key}
             item={item}
             value={scores[item.key]}
@@ -158,10 +170,6 @@ function AssessmentFormScreen() {
     );
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   let keyboardBehavior = "height";
   if (Platform.OS === "ios") {
     keyboardBehavior = "padding";
@@ -169,21 +177,11 @@ function AssessmentFormScreen() {
 
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Back">
-          <Icon name="arrow-left" size={24} color={theme.textMain} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>New review</Text>
-        <View style={styles.iconButton} />
-      </View>
+      <ScreenHeader title="New review" onBack={() => navigation.goBack()} />
 
       <KeyboardAvoidingView style={styles.flex} behavior={keyboardBehavior}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled">
           <View style={styles.memberCard}>
@@ -201,36 +199,28 @@ function AssessmentFormScreen() {
 
           {/* Pilihan rekomendasi kontrak */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Extend their contract?</Text>
-            <View style={styles.optionRow}>
-              {RECOMMENDATION_OPTIONS.map(option => {
-                const isSelected = recommendation === option.value;
-                return (
-                  <Pressable
-                    key={option.value}
-                    style={[
-                      styles.optionButton,
-                      isSelected && styles.scoreButtonSelected,
-                    ]}
-                    onPress={() => setRecommendation(option.value)}
-                    disabled={isSending}
-                    accessibilityRole="button"
-                    accessibilityState={{selected: isSelected}}>
-                    <Text
-                      style={[
-                        styles.optionText,
-                        isSelected && styles.scoreTextSelected,
-                      ]}>
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <FieldLabel
+              label="Extend their contract?"
+              required
+              style={styles.sectionTitle}
+            />
+            <View style={[styles.optionRow, stacked && FIELD_LAYOUT.stack]}>
+              {RECOMMENDATION_OPTIONS.map(option => (
+                <ChoiceButton
+                  key={option.value}
+                  label={option.label}
+                  selected={recommendation === option.value}
+                  onPress={() => setRecommendation(option.value)}
+                  disabled={isSending}
+                />
+              ))}
             </View>
           </View>
 
           <View style={styles.section}>
             <Input
+              ref={fieldRef("MainStrengths")}
+              required
               label="Strengths"
               placeholder="What did they do really well?"
               value={mainStrengths}
@@ -243,6 +233,8 @@ function AssessmentFormScreen() {
               editable={!isSending}
             />
             <Input
+              ref={fieldRef("ImprovementAreas")}
+              required
               label="What to improve"
               placeholder="What could they do better next time?"
               value={improvementAreas}
@@ -258,6 +250,7 @@ function AssessmentFormScreen() {
         </ScrollView>
 
         <View style={styles.footer}>
+          <FormMessage message={formError} />
           <Button
             title="Send"
             size="large"
@@ -282,25 +275,16 @@ const createStyles = theme =>
     flex: {
       flex: 1,
     },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
-    },
     content: {
       ...surface.content(),
-      padding: SPACING.md,
+      padding: SCREEN_MARGIN,
     },
     memberCard: {
       ...surface.card(theme),
       flexDirection: "row",
       alignItems: "center",
       padding: SPACING.md,
-      gap: SPACING.smd,
+      gap: SPACING.md,
     },
     memberText: {
       flex: 1,
@@ -312,7 +296,6 @@ const createStyles = theme =>
     memberMeta: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: 2,
     },
     section: {
       marginTop: SPACING.lg,
@@ -335,14 +318,14 @@ const createStyles = theme =>
     },
     optionButton: {
       flex: 1,
-      minHeight: 48,
+      minHeight: CONTROL.field,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.tile,
       borderWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.white,
-      paddingHorizontal: SPACING.xs,
+      paddingHorizontal: SPACING.sm,
     },
     optionText: {
       ...TYPOGRAPHY.subheadline,
@@ -354,7 +337,7 @@ const createStyles = theme =>
       paddingTop: SPACING.sm,
     },
     footer: {
-      paddingHorizontal: SPACING.md,
+      paddingHorizontal: SCREEN_MARGIN,
       paddingTop: SPACING.sm,
       paddingBottom: SPACING.md,
       backgroundColor: theme.background,

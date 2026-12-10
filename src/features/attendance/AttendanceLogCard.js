@@ -46,7 +46,7 @@ const createStyles = theme =>
     card: {
       ...surface.card(theme),
       padding: SPACING.md,
-      marginBottom: SPACING.smd,
+      marginBottom: SPACING.md,
       gap: SPACING.sm,
     },
     cardTop: {

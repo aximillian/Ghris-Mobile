@@ -1,13 +1,14 @@
 import React, {useState, useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {useNavigation} from "@react-navigation/native";
 import Input from "../../presentation/components/common/Input";
 import Button from "../../presentation/components/common/Button";
+import FormMessage from "../../presentation/components/common/FormMessage";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
+import {useFormFocus} from "../../presentation/hooks/useFormFocus";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS, CONTROL} from "../../presentation/theme/spacing";
+import {SPACING, CONTROL} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import AuthLayout, {AuthHeader, authSheet} from "./AuthLayout";
 import CodeInput, {CODE_LENGTH} from "./CodeInput";
@@ -20,6 +21,12 @@ import {
 
 // Header Reset password dan satu langkah yang sedang aktif.
 function ForgotPasswordScreen() {
+  const {scrollRef, fieldRef, revealErrors} = useFormFocus([
+    "UserEmail",
+    "otp",
+    "newPassword",
+    "confirmPassword",
+  ]);
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
@@ -49,6 +56,7 @@ function ForgotPasswordScreen() {
   function showError(error) {
     if (error.fieldErrors) {
       setFieldErrors(error.fieldErrors);
+      revealErrors(error.fieldErrors);
     } else {
       setErrorMessage(error.message);
     }
@@ -152,16 +160,8 @@ function ForgotPasswordScreen() {
     }
   }
 
-  // Kotak pesan salah di atas tombol, atau null.
-  let errorBox = null;
-  if (errorMessage) {
-    errorBox = (
-      <View style={styles.errorBox}>
-        <Icon name="alert-circle-outline" size={20} color={theme.errorColor} />
-        <Text style={styles.errorText}>{errorMessage}</Text>
-      </View>
-    );
-  }
+  // Kotak pesan salah di atas tombol.
+  const errorBox = <FormMessage message={errorMessage} />;
 
   // Langkah 1: isian email.
   function renderEmailStep() {
@@ -173,6 +173,8 @@ function ForgotPasswordScreen() {
           Enter your email and we'll send you a code to reset it.
         </Text>
         <Input
+          ref={fieldRef("UserEmail")}
+          required
           label="Email"
           placeholder="name@company.com"
           value={email}
@@ -233,6 +235,7 @@ function ForgotPasswordScreen() {
           onPress={handleVerifyCode}
           loading={isLoading}
           disabled={code.length !== CODE_LENGTH}
+          disabledReason="Enter the complete verification code to continue."
           size="large"
           fullWidth
           style={styles.action}
@@ -242,7 +245,9 @@ function ForgotPasswordScreen() {
   }
 
   return (
-    <AuthLayout overlay={<ConfirmModal {...dialogProps} />}>
+    <AuthLayout
+      scrollRef={scrollRef}
+      overlay={<ConfirmModal {...dialogProps} />}>
       <AuthHeader title="Reset password" onBack={handleBack} />
 
       <View style={styles.content}>
@@ -250,6 +255,7 @@ function ForgotPasswordScreen() {
         {step === "code" && renderCodeStep()}
         {step === "password" && (
           <ResetPasswordStep
+            fieldRef={fieldRef}
             newPassword={newPassword}
             confirmPassword={confirmPassword}
             showNew={showNew}
@@ -279,12 +285,12 @@ const createStyles = theme =>
       ...TYPOGRAPHY.footnote,
       fontWeight: "600",
       color: theme.primaryBlue,
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     title: {
       ...TYPOGRAPHY.title2,
       color: theme.textMain,
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     subtitle: {
       ...TYPOGRAPHY.subheadline,
@@ -314,20 +320,6 @@ const createStyles = theme =>
       ...TYPOGRAPHY.subheadline,
       fontWeight: "600",
       color: theme.textMuted,
-    },
-    errorBox: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: SPACING.sm,
-      backgroundColor: theme.errorLight,
-      padding: SPACING.smd,
-      borderRadius: RADIUS.md,
-      marginBottom: SPACING.md,
-    },
-    errorText: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.errorColor,
-      flex: 1,
     },
     action: {
       marginTop: SPACING.sm,

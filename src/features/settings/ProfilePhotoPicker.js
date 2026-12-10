@@ -1,11 +1,19 @@
-import React, {useMemo} from "react";
-import {View, StyleSheet, TouchableOpacity} from "react-native";
+import React, {useMemo, useRef, useState} from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Pressable,
+} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {launchCamera, launchImageLibrary} from "react-native-image-picker";
 import Avatar from "../../presentation/components/common/Avatar";
+import BottomSheet from "../../presentation/components/common/BottomSheet";
 import {useCameraPermission} from "../../presentation/hooks/useCameraPermission";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS, CONTROL} from "../../presentation/theme/spacing";
+import {TYPOGRAPHY} from "../../presentation/theme/typography";
 
 const PHOTO_OPTIONS = {
   mediaType: "photo",
@@ -31,6 +39,8 @@ function ProfilePhotoPicker(props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const ensureCamera = useCameraPermission(show);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const pendingAction = useRef(null);
 
   // Ubah hasil kamera/galeri jadi berkas yang siap diunggah.
   function keepPhoto(asset) {
@@ -64,33 +74,62 @@ function ProfilePhotoPicker(props) {
     );
   }
 
-  // Tampilkan pilihan kamera atau galeri.
-  function handlePhotoPress() {
-    show({
-      type: "actions",
-      title: "Profile photo",
-      actions: [
-        {text: "Take photo", icon: "camera", onPress: takePhoto},
-        {
-          text: "Choose from gallery",
-          icon: "image",
-          onPress: chooseFromGallery,
-        },
-        {text: "Cancel", variant: "cancel", onPress: () => {}},
-      ],
-    });
+  // Simpan aksi lalu tutup lembar.
+  function chooseAction(action) {
+    pendingAction.current = action;
+    setSheetOpen(false);
+  }
+
+  // Jalankan aksi setelah lembar selesai turun.
+  function runPendingAction() {
+    const action = pendingAction.current;
+    pendingAction.current = null;
+    if (action) {
+      action();
+    }
+  }
+
+  // Satu baris aksi dengan ikon.
+  function renderAction(icon, label, action) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={() => chooseAction(action)}
+        style={({pressed}) => [
+          styles.actionRow,
+          pressed && {backgroundColor: theme.primaryTonalPressed},
+        ]}>
+        <View style={styles.actionBadge}>
+          <Icon name={icon} size={20} color={theme.primaryBlue} />
+        </View>
+        <Text style={styles.actionText}>{label}</Text>
+      </Pressable>
+    );
   }
 
   return (
-    <TouchableOpacity
-      style={styles.avatarWrapper}
-      onPress={handlePhotoPress}
-      accessibilityLabel="Change profile photo">
-      <Avatar name={name} photo={photo} size={96} />
-      <View style={styles.avatarBadge}>
-        <Icon name="camera" size={14} color={theme.onPrimary} />
-      </View>
-    </TouchableOpacity>
+    <>
+      <TouchableOpacity
+        style={styles.avatarWrapper}
+        onPress={() => setSheetOpen(true)}
+        accessibilityLabel="Change profile photo">
+        <Avatar name={name} photo={photo} size={96} />
+        <View style={styles.avatarBadge}>
+          <Icon name="camera" size={14} color={theme.onPrimary} />
+        </View>
+      </TouchableOpacity>
+      <BottomSheet
+        visible={sheetOpen}
+        title="Profile photo"
+        onClose={() => setSheetOpen(false)}
+        onHidden={runPendingAction}>
+        <View style={styles.actions}>
+          {renderAction("camera", "Take photo", takePhoto)}
+          {renderAction("image", "Choose from gallery", chooseFromGallery)}
+        </View>
+      </BottomSheet>
+    </>
   );
 }
 
@@ -112,6 +151,32 @@ const createStyles = theme =>
       justifyContent: "center",
       borderWidth: 2,
       borderColor: theme.white,
+    },
+    actions: {
+      paddingHorizontal: SPACING.sm,
+    },
+    actionRow: {
+      minHeight: CONTROL.height,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: SPACING.md,
+      paddingHorizontal: SPACING.sm,
+      paddingVertical: SPACING.sm,
+      borderRadius: RADIUS.tile,
+    },
+    actionBadge: {
+      width: 40,
+      height: 40,
+      borderRadius: RADIUS.tile,
+      backgroundColor: theme.primaryBlueLight,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    actionText: {
+      ...TYPOGRAPHY.callout,
+      fontWeight: "500",
+      color: theme.textMain,
+      flex: 1,
     },
   });
 

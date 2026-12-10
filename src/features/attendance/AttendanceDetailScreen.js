@@ -1,21 +1,14 @@
 import React, {useState, useEffect, useCallback, useMemo} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  StatusBar,
-  ScrollView,
-  TouchableOpacity,
-} from "react-native";
+import {StyleSheet, ScrollView} from "react-native";
 import {
   useNavigation,
   useRoute,
   useFocusEffect,
 } from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
 import SkeletonCards from "../../presentation/components/common/SkeletonCards";
-import Button from "../../presentation/components/common/Button";
+import EmptyState from "../../presentation/components/common/EmptyState";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import OnHoldNote from "../../presentation/components/common/OnHoldNote";
 import ApprovalNotesModal from "../../presentation/components/common/ApprovalNotesModal";
@@ -23,8 +16,7 @@ import Snackbar from "../../presentation/components/common/Snackbar";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useSnackbar} from "../../presentation/hooks/useSnackbar";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
-import {TYPOGRAPHY} from "../../presentation/theme/typography";
+import {SPACING, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {surface} from "../../presentation/theme/commonStyles";
 import {readCachedUser} from "../../shared/utils/userCache";
 import {ServerClock} from "../../shared/utils/ServerClock";
@@ -181,11 +173,12 @@ function AttendanceDetailScreen() {
     }
     if (!log) {
       return (
-        <View style={styles.centerContainer}>
-          <Icon name="cloud-alert" size={48} color={theme.textMuted} />
-          <Text style={styles.emptyText}>{loadError}</Text>
-          <Button title="Try again" variant="tonal" onPress={handleRetry} />
-        </View>
+        <EmptyState
+          icon="cloud-alert"
+          title={loadError}
+          actionTitle="Try again"
+          onAction={handleRetry}
+        />
       );
     }
     const showOnHold =
@@ -213,25 +206,9 @@ function AttendanceDetailScreen() {
     );
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
-
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Back">
-          <Icon name="arrow-left" size={24} color={theme.textMain} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Work log</Text>
-        <View style={styles.iconButton} />
-      </View>
+      <ScreenHeader title="Work log" onBack={() => navigation.goBack()} />
 
       {renderBody()}
 
@@ -255,31 +232,10 @@ const createStyles = theme =>
       flex: 1,
       backgroundColor: theme.background,
     },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
-    },
-    centerContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      padding: SPACING.lg,
-      gap: SPACING.md,
-    },
-    emptyText: {
-      ...TYPOGRAPHY.headline,
-      color: theme.textSecondary,
-      textAlign: "center",
-    },
     content: {
       ...surface.content(),
-      padding: SPACING.md,
-      gap: SPACING.smd,
+      padding: SCREEN_MARGIN,
+      gap: SPACING.md,
     },
   });
 

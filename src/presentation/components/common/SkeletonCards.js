@@ -1,8 +1,9 @@
 import React, {useEffect, useMemo, useRef} from "react";
 import {View, StyleSheet, Animated} from "react-native";
 import {useAppTheme} from "../../theme/useAppTheme";
-import {SPACING} from "../../theme/spacing";
+import {SPACING, RADIUS, SCREEN_MARGIN} from "../../theme/spacing";
 import {surface} from "../../theme/commonStyles";
+import {useReducedMotion} from "../../hooks/useReducedMotion";
 
 // Kerangka kartu saat memuat.
 function SkeletonCards(props) {
@@ -17,9 +18,14 @@ function SkeletonCards(props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const pulse = useRef(new Animated.Value(0.5)).current;
+  const reducedMotion = useReducedMotion();
 
   // Denyut terang-redup berulang selama tampil.
   useEffect(() => {
+    if (reducedMotion) {
+      pulse.setValue(1);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
@@ -36,7 +42,7 @@ function SkeletonCards(props) {
     );
     loop.start();
     return () => loop.stop();
-  }, [pulse]);
+  }, [pulse, reducedMotion]);
 
   // Susun kartu abu-abu.
   const cards = [];
@@ -57,6 +63,7 @@ function SkeletonCards(props) {
     <Animated.View
       style={[styles.container, {opacity: pulse}]}
       accessibilityLabel="Loading"
+      accessibilityState={{busy: true}}
       accessibilityRole="progressbar">
       {cards}
     </Animated.View>
@@ -67,8 +74,8 @@ const createStyles = theme =>
   StyleSheet.create({
     container: {
       ...surface.content(),
-      padding: SPACING.md,
-      gap: SPACING.smd,
+      padding: SCREEN_MARGIN,
+      gap: SPACING.md,
     },
     card: {
       ...surface.card(theme),
@@ -78,13 +85,13 @@ const createStyles = theme =>
     lineLong: {
       height: 16,
       width: "60%",
-      borderRadius: 6,
+      borderRadius: RADIUS.badge,
       backgroundColor: theme.fill,
     },
     lineShort: {
       height: 12,
       width: "40%",
-      borderRadius: 6,
+      borderRadius: RADIUS.badge,
       backgroundColor: theme.fill,
     },
   });

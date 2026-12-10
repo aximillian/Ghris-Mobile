@@ -1,3 +1,4 @@
+import {RADIUS, SPACING} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 
 // Ubah status jadi huruf kecil.
@@ -56,17 +57,17 @@ export function getStatusBadgeConfig(status, styles, waitingFor, isAttendance) {
 }
 
 const badgeTextBase = {
-  fontSize: TYPOGRAPHY.fontSize.xs,
+  ...TYPOGRAPHY.caption,
   fontWeight: "600",
 };
 
 // Style badge solid yang ikut warna tema terang atau gelap.
 export const getStatusBadgeStyles = theme => ({
   statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    marginLeft: 8,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.badge,
+    marginLeft: SPACING.sm,
   },
   badgeWarning: {
     backgroundColor: theme.badgeWarningBg,

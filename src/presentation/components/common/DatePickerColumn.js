@@ -7,7 +7,7 @@ import {
   ScrollView,
 } from "react-native";
 import {useAppTheme} from "../../theme/useAppTheme";
-import {SPACING, RADIUS} from "../../theme/spacing";
+import {SPACING, RADIUS, CONTROL} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 
 // Lembar pilihan.
@@ -28,13 +28,19 @@ function DatePickerColumn(props) {
               item.isDisabled && styles.disabledItem,
             ]}
             onPress={() => onSelect(item.value)}
-            disabled={item.isDisabled}>
+            disabled={item.isDisabled}
+            accessibilityRole="radio"
+            accessibilityLabel={`${label}, ${item.text}`}
+            accessibilityState={{
+              selected: item.isSelected === true,
+              disabled: item.isDisabled === true,
+            }}>
             <Text
               style={[
                 {color: theme.textMain},
                 item.isSelected && {
                   color: theme.primaryHover,
-                  fontWeight: TYPOGRAPHY.fontWeight.bold,
+                  fontWeight: "700",
                 },
                 item.isDisabled && {color: theme.textSecondary},
               ]}>
@@ -50,11 +56,11 @@ function DatePickerColumn(props) {
 const styles = StyleSheet.create({
   pickerColumn: {
     flex: 1,
-    marginHorizontal: SPACING.xs,
+    marginHorizontal: SPACING.sm,
   },
   label: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontWeight: TYPOGRAPHY.fontWeight.semibold,
+    ...TYPOGRAPHY.footnote,
+    fontWeight: "600",
     textAlign: "center",
     marginBottom: SPACING.sm,
   },
@@ -62,14 +68,15 @@ const styles = StyleSheet.create({
     maxHeight: 200,
   },
   pickerItem: {
-    minHeight: 40,
+    minHeight: CONTROL.field,
+    paddingVertical: SPACING.sm,
     justifyContent: "center",
     alignItems: "center",
-    borderRadius: RADIUS.md,
-    marginVertical: 2,
+    borderRadius: RADIUS.control,
+    marginVertical: 0,
   },
   disabledItem: {
-    opacity: 0.3,
+    opacity: 0.6,
   },
 });
 

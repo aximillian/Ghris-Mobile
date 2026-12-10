@@ -1,9 +1,10 @@
 import React, {useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Button from "../../presentation/components/common/Button";
 import MetaLine from "../../presentation/components/common/MetaLine";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {
@@ -11,6 +12,13 @@ import {
   getStatusBadgeStyles,
 } from "../../shared/utils/StatusBadgeHelper";
 import {summaryOf, waitingText, isWaitingLong} from "./approvalFormat";
+
+// Ikon meta sesuai jenis pengajuan.
+const META_ICON = {
+  attendance: "calendar-clock",
+  leave: "calendar-range",
+  reimbursement: "cash-multiple",
+};
 
 // Kartu satu pengajuan di Approval.
 function ApprovalCard(props) {
@@ -21,28 +29,29 @@ function ApprovalCard(props) {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const isPending = item.approvalStatus === "pending";
 
-  // Lama menunggu atau badge status.
-  function renderStatus() {
-    if (isPending) {
-      if (item.isOnHold) {
-        return <Text style={styles.onHold}>On hold · Talent inactive</Text>;
-      }
-      let waitingStyle = styles.waiting;
-      if (isWaitingLong(item.createdAt)) {
-        waitingStyle = styles.waitingLong;
-      }
-      return <Text style={waitingStyle}>{waitingText(item.createdAt)}</Text>;
+  // Badge status di kanan atas, juga saat masih menunggu.
+  const badge = getStatusBadgeConfig(
+    item.approvalStatus,
+    styles,
+    item.waitingFor,
+    type === "attendance",
+  );
+
+  // Satu baris meta: ringkasan • tim • lama menunggu.
+  const metaParts = [summaryOf(type, item)];
+  if (item.projectName) {
+    metaParts.push(` • ${item.projectName}`);
+  }
+  if (isPending) {
+    let waitingStyle = styles.waiting;
+    if (isWaitingLong(item.createdAt)) {
+      waitingStyle = styles.waitingLong;
     }
-    const badge = getStatusBadgeConfig(
-      item.approvalStatus,
-      styles,
-      item.waitingFor,
-      type === "attendance",
-    );
-    return (
-      <View style={[styles.statusBadge, badge.style]}>
-        <Text style={badge.textStyle}>{badge.text}</Text>
-      </View>
+    metaParts.push(" • ");
+    metaParts.push(
+      <Text key="waiting" style={waitingStyle}>
+        {waitingText(item.createdAt)}
+      </Text>,
     );
   }
 
@@ -54,20 +63,25 @@ function ApprovalCard(props) {
       style={styles.card}
       activeOpacity={0.7}
       onPress={props.onOpen}>
-      <Text style={styles.title} numberOfLines={1}>
-        {item.userName}
-      </Text>
-      <Text style={styles.summary} numberOfLines={1}>
-        {summaryOf(type, item)}
-      </Text>
-      <View style={styles.bottomRow}>
-        <View style={styles.flex}>
-          {item.projectName && (
-            <MetaLine icon="account-group-outline" text={item.projectName} />
-          )}
+      <View style={styles.titleRow}>
+        <Text style={styles.title} numberOfLines={1}>
+          {item.userName}
+        </Text>
+        <View style={[styles.statusBadge, badge.style]}>
+          <Text style={badge.textStyle}>{badge.text}</Text>
         </View>
-        {renderStatus()}
       </View>
+      <MetaLine icon={META_ICON[type]} text={metaParts} numberOfLines={2} />
+      {isPending && item.isOnHold ? (
+        <View style={styles.onHoldChip}>
+          <Icon
+            name="pause-circle-outline"
+            size={16}
+            color={theme.textSecondary}
+          />
+          <Text style={styles.onHoldText}>On hold · Talent inactive</Text>
+        </View>
+      ) : null}
       {showButtons && (
         <View style={styles.buttonRow}>
           <Button
@@ -98,38 +112,43 @@ const createStyles = theme =>
     card: {
       ...surface.card(theme),
       padding: SPACING.md,
-      marginBottom: SPACING.smd,
-      gap: SPACING.xs,
+      marginBottom: SPACING.md,
+      gap: SPACING.sm,
     },
     flex: {
       flex: 1,
     },
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+    },
     title: {
       ...TYPOGRAPHY.headline,
       color: theme.textMain,
-    },
-    summary: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.textBody,
-    },
-    bottomRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: SPACING.sm,
-      marginTop: SPACING.xs,
+      flex: 1,
+      minWidth: 0,
     },
     waiting: {
-      ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
     },
     waitingLong: {
-      ...TYPOGRAPHY.footnote,
       fontWeight: "600",
       color: theme.warning,
     },
-    onHold: {
-      ...TYPOGRAPHY.footnote,
-      color: theme.textSecondary,
+    onHoldChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: SPACING.sm,
+      paddingHorizontal: SPACING.sm,
+      paddingVertical: SPACING.sm,
+      borderRadius: RADIUS.badge,
+      backgroundColor: theme.badgeNeutralBg,
+    },
+    onHoldText: {
+      ...TYPOGRAPHY.caption,
+      fontWeight: "600",
+      color: theme.badgeNeutralText,
     },
     ...getStatusBadgeStyles(theme),
     buttonRow: {

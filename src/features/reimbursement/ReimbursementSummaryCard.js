@@ -116,7 +116,7 @@ const createStyles = theme =>
     statusNote: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
     rejectBox: {
       marginTop: SPACING.sm,

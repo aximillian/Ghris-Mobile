@@ -50,20 +50,19 @@ const createStyles = theme =>
     userName: {
       ...TYPOGRAPHY.title3,
       color: theme.textMain,
-      marginTop: SPACING.smd,
+      marginTop: SPACING.md,
       textAlign: "center",
     },
     userEmail: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: 2,
     },
     roleBadge: {
       backgroundColor: theme.primaryBlueLight,
-      paddingHorizontal: SPACING.smd,
-      paddingVertical: SPACING.xs,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.sm,
       borderRadius: RADIUS.full,
-      marginTop: SPACING.smd,
+      marginTop: SPACING.md,
     },
     roleText: {
       ...TYPOGRAPHY.caption,

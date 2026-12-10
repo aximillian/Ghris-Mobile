@@ -49,13 +49,13 @@ const createStyles = theme =>
     chipRow: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: SPACING.xs,
+      gap: SPACING.sm,
     },
     chip: {
       backgroundColor: theme.primaryBlueLight,
       borderRadius: RADIUS.full,
       paddingHorizontal: SPACING.sm,
-      paddingVertical: 2,
+      paddingVertical: SPACING.sm,
     },
     chipText: {
       ...TYPOGRAPHY.footnote,

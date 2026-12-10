@@ -50,7 +50,7 @@ const createStyles = theme =>
     column: {
       flexDirection: "column",
       alignItems: "stretch",
-      gap: SPACING.xs,
+      gap: SPACING.sm,
     },
     divider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
@@ -58,18 +58,16 @@ const createStyles = theme =>
     },
     label: {
       ...TYPOGRAPHY.footnote,
-      fontSize: TYPOGRAPHY.fontSize.sm,
       color: theme.textSecondary,
     },
     value: {
-      ...TYPOGRAPHY.subheadline,
-      fontSize: TYPOGRAPHY.fontSize.sm,
+      ...TYPOGRAPHY.footnote,
       color: theme.textMain,
       flex: 1,
       textAlign: "right",
     },
     valueMultiline: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
+      ...TYPOGRAPHY.footnote,
       color: theme.textMain,
       lineHeight: 20,
     },

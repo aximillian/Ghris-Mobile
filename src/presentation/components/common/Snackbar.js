@@ -1,10 +1,24 @@
 import React, {useCallback, useEffect, useRef} from "react";
-import {View, Text, StyleSheet, Animated, TouchableOpacity} from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Animated,
+  Easing,
+  TouchableOpacity,
+} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
-import {SPACING, RADIUS, SHADOWS, CONTROL} from "../../theme/spacing";
+import {
+  SPACING,
+  RADIUS,
+  SHADOWS,
+  CONTROL,
+  SCREEN_MARGIN,
+} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 import {useAppTheme} from "../../theme/useAppTheme";
+import {useReducedMotion} from "../../hooks/useReducedMotion";
 
 // Ikon dan warna garis kiri untuk tiap jenis pesan.
 function getSnackbarConfig(type, theme) {
@@ -34,26 +48,27 @@ function Snackbar(props) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(160)).current;
+  const reducedMotion = useReducedMotion();
 
   // Geser pesan ke bawah lalu tutup.
   const handleDismiss = useCallback(() => {
     Animated.timing(translateY, {
       toValue: 160,
-      duration: 250,
+      duration: reducedMotion ? 0 : 150,
       useNativeDriver: true,
     }).start(() => {
       onDismiss();
     });
-  }, [onDismiss, translateY]);
+  }, [onDismiss, reducedMotion, translateY]);
 
   // Munculkan lalu tutup sendiri.
   useEffect(() => {
     if (visible) {
-      Animated.spring(translateY, {
+      Animated.timing(translateY, {
         toValue: 0,
+        duration: reducedMotion ? 0 : 200,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
-        tension: 65,
-        friction: 8,
       }).start();
 
       if (duration > 0) {
@@ -67,11 +82,11 @@ function Snackbar(props) {
       // Geser turun keluar layar.
       Animated.timing(translateY, {
         toValue: 160,
-        duration: 250,
+        duration: reducedMotion ? 0 : 150,
         useNativeDriver: true,
       }).start();
     }
-  }, [duration, handleDismiss, translateY, visible]);
+  }, [duration, handleDismiss, reducedMotion, translateY, visible]);
 
   const config = getSnackbarConfig(type, theme);
 
@@ -81,6 +96,7 @@ function Snackbar(props) {
 
   return (
     <Animated.View
+      accessibilityLiveRegion="polite"
       style={[
         styles.container,
         {
@@ -93,11 +109,7 @@ function Snackbar(props) {
       ]}>
       <View style={styles.content}>
         <Icon name={config.icon} size={22} color={config.color} />
-        <Text
-          style={[styles.message, {color: theme.textMain}]}
-          numberOfLines={3}>
-          {message}
-        </Text>
+        <Text style={[styles.message, {color: theme.textMain}]}>{message}</Text>
         {action && (
           <TouchableOpacity
             onPress={action.onPress}
@@ -110,6 +122,8 @@ function Snackbar(props) {
         )}
         <TouchableOpacity
           onPress={handleDismiss}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss message"
           hitSlop={CONTROL.hitSlop}
           style={styles.closeButton}>
           <Icon name="close" size={18} color={theme.textSecondary} />
@@ -122,38 +136,38 @@ function Snackbar(props) {
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
-    left: SPACING.md,
-    right: SPACING.md,
+    left: SCREEN_MARGIN,
+    right: SCREEN_MARGIN,
     alignSelf: "center",
     maxWidth: 560,
     minHeight: 56,
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.smd,
-    borderRadius: RADIUS.lg,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.tile,
     borderWidth: 1,
     borderLeftWidth: 4,
     justifyContent: "center",
-    ...SHADOWS.lg,
+    ...SHADOWS.sm,
     zIndex: 9999,
   },
   content: {
     flexDirection: "row",
     alignItems: "center",
-    gap: SPACING.smd,
+    gap: SPACING.md,
   },
   message: {
     ...TYPOGRAPHY.subheadline,
     flex: 1,
   },
   actionButton: {
-    paddingHorizontal: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
   },
   actionText: {
     ...TYPOGRAPHY.subheadline,
     fontWeight: "600",
   },
   closeButton: {
-    padding: SPACING.xs,
+    padding: SPACING.sm,
   },
 });
 

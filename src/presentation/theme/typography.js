@@ -1,19 +1,20 @@
-const scale = {
+// Ukuran huruf mengikuti gaya teks iOS dengan font sistem.
+export const TYPOGRAPHY = {
   largeTitle: {
-    fontSize: 34,
+    fontSize: 32,
     fontWeight: "700",
-    lineHeight: 41,
-    letterSpacing: -0.4,
+    lineHeight: 38,
+    letterSpacing: 0.2,
   },
   title1: {
-    fontSize: 28,
+    fontSize: 27,
     fontWeight: "700",
-    lineHeight: 34,
-    letterSpacing: -0.4,
+    lineHeight: 33,
+    letterSpacing: 0,
   },
   title2: {
     fontSize: 22,
-    fontWeight: "600",
+    fontWeight: "700",
     lineHeight: 28,
     letterSpacing: -0.2,
   },
@@ -24,60 +25,16 @@ const scale = {
     letterSpacing: -0.2,
   },
   headline: {fontSize: 17, fontWeight: "600", lineHeight: 22},
-  body: {fontSize: 16, fontWeight: "400", lineHeight: 22},
+  sheetTitle: {fontSize: 18, fontWeight: "700", lineHeight: 24},
+  body: {fontSize: 17, fontWeight: "400", lineHeight: 23},
   callout: {fontSize: 16, fontWeight: "400", lineHeight: 21},
   subheadline: {fontSize: 15, fontWeight: "500", lineHeight: 20},
-  footnote: {fontSize: 13, fontWeight: "400", lineHeight: 18},
+  footnote: {fontSize: 14, fontWeight: "500", lineHeight: 19},
   caption: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "500",
-    lineHeight: 16,
+    lineHeight: 17,
     letterSpacing: 0.2,
   },
-};
-
-export const TYPOGRAPHY = {
-  ...scale,
-
-  fontFamily: {
-    regular: "System",
-    medium: "System",
-    bold: "System",
-  },
-
-  fontSize: {
-    xxs: 10, // badge angka sangat kecil
-    caption2: 11, // label tab bar, badge status (HIG: Caption 2)
-    xs: 12,
-    sm: 14,
-    md: 16,
-    lg: 18,
-    xl: 20,
-    xxl: 24,
-    xxxl: 32,
-  },
-
-  fontWeight: {
-    regular: "400",
-    medium: "500",
-    semibold: "600",
-    bold: "700",
-  },
-
-  lineHeight: {
-    tight: 1.2,
-    normal: 1.5,
-    relaxed: 1.75,
-  },
-
-  letterSpacing: {
-    tight: -0.4,
-    normal: 0,
-    wide: 0.2,
-  },
-
-  // Nama lama: h1 judul layar, h2 judul bagian, h3 judul kartu.
-  h1: scale.title1,
-  h2: {fontSize: 20, fontWeight: "600", lineHeight: 25, letterSpacing: -0.2},
-  h3: {fontSize: 17, fontWeight: "600", lineHeight: 22},
+  caption2: {fontSize: 11, fontWeight: "600", lineHeight: 13},
 };

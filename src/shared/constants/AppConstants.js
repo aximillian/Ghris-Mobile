@@ -9,4 +9,6 @@ export const STORAGE_KEYS = {
   PAGE_SIZE_PREFERENCE: "@page_size_preference",
   // Flag sudah ditanya izin notifikasi.
   NOTIFICATION_ASKED: "@notification_asked",
+  // Pilihan tema: system, light, atau dark.
+  THEME_PREFERENCE: "@theme_preference",
 };

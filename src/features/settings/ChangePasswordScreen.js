@@ -1,28 +1,28 @@
+import {useFormFocus} from "../../presentation/hooks/useFormFocus";
+import FormMessage from "../../presentation/components/common/FormMessage";
 import React, {useState, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  StatusBar,
-  TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
 import {useNavigation} from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
 import Button from "../../presentation/components/common/Button";
 import Input from "../../presentation/components/common/Input";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useDiscardGuard} from "../../presentation/hooks/useDiscardGuard";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
+import {SPACING, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
-import {httpClient} from "../../infrastructure/http/HttpClient";
 import {changeMyPassword} from "./settingsApi";
+import {endSessionAfterPasswordChange} from "../auth/authApi";
 
 // Ikon mata kolom password.
 function eyeIcon(visible) {
@@ -34,6 +34,11 @@ function eyeIcon(visible) {
 
 // Tiga kolom password dan tombol Update password.
 function ChangePasswordScreen() {
+  const {scrollRef, fieldRef, revealErrors} = useFormFocus([
+    "oldPassword",
+    "newPassword",
+    "confirmPassword",
+  ]);
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
@@ -46,6 +51,7 @@ function ChangePasswordScreen() {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // Tanya dulu sebelum keluar.
@@ -61,6 +67,7 @@ function ChangePasswordScreen() {
   async function handleSave() {
     setIsSaving(true);
     setFieldErrors({});
+    setFormError(null);
     try {
       const message = await changeMyPassword(
         oldPassword,
@@ -75,28 +82,20 @@ function ChangePasswordScreen() {
         title: "Password updated",
         message: message,
         confirmText: "Log in again",
-        onConfirm: () => httpClient.endSession(message),
+        onConfirm: () => endSessionAfterPasswordChange(message),
       });
     } catch (error) {
       if (error.fieldErrors) {
         setFieldErrors(error.fieldErrors);
+        revealErrors(error.fieldErrors);
       } else {
-        show({
-          type: "info",
-          variant: "error",
-          title: "Couldn't update your password",
-          message: error.message,
-        });
+        setFormError(error.message);
       }
     } finally {
       setIsSaving(false);
     }
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   let keyboardBehavior;
   if (Platform.OS === "ios") {
     keyboardBehavior = "padding";
@@ -104,21 +103,14 @@ function ChangePasswordScreen() {
 
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.iconButton}
-          accessibilityLabel="Back">
-          <Icon name="arrow-left" size={24} color={theme.textMain} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Change password</Text>
-        <View style={styles.iconButton} />
-      </View>
+      <ScreenHeader
+        title="Change password"
+        onBack={() => navigation.goBack()}
+      />
 
       <KeyboardAvoidingView style={styles.flex} behavior={keyboardBehavior}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled">
           <Text style={styles.infoText}>
@@ -126,6 +118,8 @@ function ChangePasswordScreen() {
           </Text>
 
           <Input
+            ref={fieldRef("oldPassword")}
+            required
             label="Current password"
             value={oldPassword}
             onChangeText={setOldPassword}
@@ -137,6 +131,8 @@ function ChangePasswordScreen() {
             editable={!isSaving}
           />
           <Input
+            ref={fieldRef("newPassword")}
+            required
             label="New password"
             value={newPassword}
             onChangeText={setNewPassword}
@@ -148,6 +144,8 @@ function ChangePasswordScreen() {
             editable={!isSaving}
           />
           <Input
+            ref={fieldRef("confirmPassword")}
+            required
             label="Confirm new password"
             value={confirmPassword}
             onChangeText={setConfirmPassword}
@@ -161,6 +159,7 @@ function ChangePasswordScreen() {
         </ScrollView>
 
         <View style={styles.footer}>
+          <FormMessage message={formError} />
           <Button
             title="Update password"
             size="large"
@@ -180,23 +179,14 @@ const createStyles = theme =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.background,
+      backgroundColor: theme.canvas,
     },
     flex: {
       flex: 1,
     },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
-    },
     content: {
       ...surface.content(),
-      padding: SPACING.md,
+      padding: SCREEN_MARGIN,
     },
     infoText: {
       ...TYPOGRAPHY.body,
@@ -204,10 +194,10 @@ const createStyles = theme =>
       marginBottom: SPACING.lg,
     },
     footer: {
-      paddingHorizontal: SPACING.md,
+      paddingHorizontal: SCREEN_MARGIN,
       paddingTop: SPACING.sm,
       paddingBottom: SPACING.md,
-      backgroundColor: theme.background,
+      backgroundColor: theme.white,
       borderTopWidth: 1,
       borderTopColor: theme.separator,
     },

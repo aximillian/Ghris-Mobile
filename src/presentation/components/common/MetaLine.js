@@ -35,7 +35,7 @@ const createStyles = theme =>
     row: {
       flexDirection: "row",
       alignItems: "center",
-      gap: SPACING.xs,
+      gap: SPACING.sm,
     },
     text: {
       ...TYPOGRAPHY.footnote,

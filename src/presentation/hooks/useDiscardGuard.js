@@ -12,6 +12,10 @@ export function useDiscardGuard(hasChanges, show, message) {
       if (!hasChanges || allowedRef.current) {
         return;
       }
+      // Reset menandai alur selesai (daftar selesai, sesi habis).
+      if (event.data.action.type === "RESET") {
+        return;
+      }
       event.preventDefault();
       show({
         type: "confirm",

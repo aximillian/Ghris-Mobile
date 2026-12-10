@@ -3,6 +3,7 @@ import {StyleSheet, Text, View} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {useAppTheme} from "../../theme/useAppTheme";
 import {SPACING, RADIUS} from "../../theme/spacing";
+import {TYPOGRAPHY} from "../../theme/typography";
 
 // Catatan pengajuan ditahan.
 function OnHoldNote(props) {
@@ -31,12 +32,12 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     marginTop: SPACING.sm,
     padding: SPACING.sm,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.tile,
     borderWidth: 1,
   },
   text: {
     flex: 1,
-    fontSize: 12,
+    ...TYPOGRAPHY.caption,
   },
 });
 

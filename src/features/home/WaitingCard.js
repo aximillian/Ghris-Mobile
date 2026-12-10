@@ -80,7 +80,7 @@ const createStyles = theme =>
     sectionTitle: {
       ...TYPOGRAPHY.headline,
       color: theme.textMain,
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     emptyText: {
       ...TYPOGRAPHY.subheadline,

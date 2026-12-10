@@ -1,3 +1,7 @@
+import SelectField from "../../presentation/components/common/SelectField";
+import {useResponsive} from "../../presentation/theme/responsive";
+import {shouldStackFields} from "../../presentation/theme/fieldStyles";
+import FieldLabel from "../../presentation/components/common/FieldLabel";
 import React, {useMemo} from "react";
 import {View, Text, StyleSheet, TouchableOpacity, Image} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
@@ -14,6 +18,7 @@ import {formatAmountInput} from "./reimbursementFormat";
 
 // Kartu satu item reimbursement.
 function ReimbursementItemCard(props) {
+  const stacked = shouldStackFields(useResponsive());
   const item = props.item;
   const index = props.index;
   const show = props.show;
@@ -123,7 +128,7 @@ function ReimbursementItemCard(props) {
     }
     return (
       <View>
-        <View style={styles.photoButtons}>
+        <View style={[styles.photoButtons, stacked && styles.stacked]}>
           <Button
             title="Take photo"
             variant="tonal"
@@ -131,7 +136,7 @@ function ReimbursementItemCard(props) {
             disabled={isSending || stampingKey !== null}
             loading={stampingKey === item.key}
             onPress={takePhoto}
-            style={styles.flex}
+            style={[styles.flex, stacked && styles.stackedChild]}
           />
           <Button
             title="Gallery"
@@ -139,7 +144,7 @@ function ReimbursementItemCard(props) {
             leftIcon="image"
             disabled={isSending}
             onPress={choosePhoto}
-            style={styles.flex}
+            style={[styles.flex, stacked && styles.stackedChild]}
           />
         </View>
         {props.isMissingPhoto && (
@@ -147,13 +152,6 @@ function ReimbursementItemCard(props) {
         )}
       </View>
     );
-  }
-
-  let typeStyle = styles.placeholder;
-  let typeText = "Choose a type";
-  if (item.typeName) {
-    typeStyle = styles.selectorText;
-    typeText = item.typeName;
   }
 
   return (
@@ -171,16 +169,18 @@ function ReimbursementItemCard(props) {
         )}
       </View>
 
-      <Text style={styles.label}>Type</Text>
-      <TouchableOpacity
-        style={styles.selector}
+      <SelectField
+        label="Type"
+        required
+        value={item.typeName}
+        placeholder="Choose a type"
         onPress={() => props.onPickType(item.key)}
-        disabled={isSending}>
-        <Text style={typeStyle}>{typeText}</Text>
-        <Icon name="chevron-down" size={20} color={theme.textSecondary} />
-      </TouchableOpacity>
+        disabled={isSending}
+        expanded={props.isTypePickerOpen}
+      />
 
       <Input
+        required
         label="Amount"
         placeholder="0"
         value={item.amount}
@@ -189,6 +189,7 @@ function ReimbursementItemCard(props) {
         editable={!isSending}
       />
       <Input
+        required
         label="Note"
         placeholder="What was it for?"
         value={item.note}
@@ -196,7 +197,7 @@ function ReimbursementItemCard(props) {
         editable={!isSending}
       />
 
-      <Text style={styles.label}>Receipt photo</Text>
+      <FieldLabel label="Receipt photo" required />
       {renderPhoto()}
     </View>
   );
@@ -204,6 +205,8 @@ function ReimbursementItemCard(props) {
 
 const createStyles = theme =>
   StyleSheet.create({
+    stacked: {flexDirection: "column"},
+    stackedChild: {flex: 0, alignSelf: "stretch"},
     flex: {
       flex: 1,
     },
@@ -218,7 +221,7 @@ const createStyles = theme =>
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     itemTitle: {
       ...TYPOGRAPHY.headline,
@@ -227,27 +230,7 @@ const createStyles = theme =>
     label: {
       ...TYPOGRAPHY.subheadline,
       color: theme.textBody,
-      marginBottom: SPACING.xs,
-    },
-    selector: {
-      minHeight: 48,
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      backgroundColor: theme.white,
-      borderRadius: RADIUS.md,
-      borderWidth: 1,
-      borderColor: theme.border,
-      paddingHorizontal: SPACING.md,
-      marginBottom: SPACING.md,
-    },
-    selectorText: {
-      ...TYPOGRAPHY.body,
-      color: theme.text,
-    },
-    placeholder: {
-      ...TYPOGRAPHY.body,
-      color: theme.textMuted,
+      marginBottom: SPACING.sm,
     },
     photoButtons: {
       flexDirection: "row",
@@ -261,15 +244,15 @@ const createStyles = theme =>
     photo: {
       width: 96,
       height: 96,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.tile,
     },
     photoActions: {
-      gap: SPACING.xs,
+      gap: SPACING.sm,
     },
     errorText: {
       ...TYPOGRAPHY.footnote,
       color: theme.errorColor,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
   });
 

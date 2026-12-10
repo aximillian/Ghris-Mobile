@@ -55,9 +55,9 @@ const createStyles = theme =>
     infoCard: {
       flexDirection: "row",
       alignItems: "center",
-      gap: SPACING.smd,
+      gap: SPACING.md,
       padding: SPACING.md,
-      borderRadius: RADIUS.lg,
+      borderRadius: RADIUS.card,
       backgroundColor: theme.primaryBlueLight,
     },
     infoText: {
@@ -68,9 +68,9 @@ const createStyles = theme =>
     teamRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: SPACING.smd,
+      gap: SPACING.md,
       minHeight: 44,
-      paddingVertical: SPACING.xs,
+      paddingVertical: SPACING.sm,
     },
     teamText: {
       ...TYPOGRAPHY.headline,

@@ -1,13 +1,5 @@
 import React, {useState, useEffect, useCallback, useMemo} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  StatusBar,
-} from "react-native";
+import {View, Text, StyleSheet, FlatList, RefreshControl} from "react-native";
 import {
   useNavigation,
   useRoute,
@@ -15,13 +7,15 @@ import {
 } from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
 import SkeletonCards from "../../presentation/components/common/SkeletonCards";
+import EmptyState from "../../presentation/components/common/EmptyState";
 import Avatar from "../../presentation/components/common/Avatar";
 import Button from "../../presentation/components/common/Button";
 import Snackbar from "../../presentation/components/common/Snackbar";
 import {useSnackbar} from "../../presentation/hooks/useSnackbar";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {getTeamMembers} from "./feedbackApi";
@@ -156,44 +150,34 @@ function FeedbackScreen() {
     );
   }
 
-  // Isi saat daftar kosong.
+  // Isi saat daftar kosong atau gagal dimuat.
   function renderEmpty() {
     if (loadError) {
       return (
-        <View style={styles.emptyContainer}>
-          <Icon name="cloud-alert" size={48} color={theme.textMuted} />
-          <Text style={styles.emptyText}>{loadError}</Text>
-          <Button title="Try again" variant="tonal" onPress={handleRetry} />
-        </View>
+        <EmptyState
+          icon="cloud-alert"
+          title={loadError}
+          actionTitle="Try again"
+          onAction={handleRetry}
+        />
       );
     }
     return (
-      <View style={styles.emptyContainer}>
-        <Icon name="account-group-outline" size={48} color={theme.textMuted} />
-        <Text style={styles.emptyText}>No one in your Team yet</Text>
-      </View>
+      <EmptyState
+        icon="account-group-outline"
+        title="No one in your Team yet"
+      />
     );
-  }
-
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
   }
 
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        <View style={styles.iconButton} />
-        <Text style={styles.headerTitle}>Feedback</Text>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => navigation.navigate("MyAssessments")}
-          accessibilityLabel="My assessments">
-          <Icon name="history" size={24} color={theme.textMain} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Feedback"
+        actionIcon="history"
+        actionLabel="My assessments"
+        onAction={() => navigation.navigate("MyAssessments")}
+      />
 
       {isLoading ? (
         <SkeletonCards count={4} lines={1} />
@@ -226,15 +210,6 @@ const createStyles = theme =>
       flex: 1,
       backgroundColor: theme.background,
     },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
-    },
     centerContainer: {
       flex: 1,
       justifyContent: "center",
@@ -242,26 +217,26 @@ const createStyles = theme =>
     },
     listContent: {
       ...surface.content(),
-      padding: SPACING.md,
+      padding: SCREEN_MARGIN,
       flexGrow: 1,
     },
     teamCard: {
       ...surface.card(theme),
       padding: SPACING.md,
-      marginBottom: SPACING.smd,
+      marginBottom: SPACING.md,
     },
     teamName: {
       ...TYPOGRAPHY.title3,
       color: theme.text,
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     memberRow: {
       flexDirection: "row",
       alignItems: "center",
-      paddingVertical: SPACING.smd,
+      paddingVertical: SPACING.md,
       borderTopWidth: 1,
       borderTopColor: theme.separator,
-      gap: SPACING.smd,
+      gap: SPACING.md,
     },
     memberText: {
       flex: 1,
@@ -273,17 +248,16 @@ const createStyles = theme =>
     memberMeta: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: 2,
     },
     reviewBadge: {
       flexDirection: "row",
       alignItems: "center",
       alignSelf: "flex-start",
-      gap: 4,
-      marginTop: SPACING.xs,
+      gap: SPACING.sm,
+      marginTop: SPACING.sm,
       paddingHorizontal: SPACING.sm,
-      paddingVertical: 2,
-      borderRadius: RADIUS.xs,
+      paddingVertical: SPACING.sm,
+      borderRadius: RADIUS.badge,
       backgroundColor: theme.warningLight,
     },
     reviewBadgeText: {
@@ -294,7 +268,7 @@ const createStyles = theme =>
       flex: 1,
       justifyContent: "center",
       alignItems: "center",
-      paddingVertical: SPACING.xxl,
+      paddingVertical: SPACING.lg,
     },
     emptyText: {
       ...TYPOGRAPHY.headline,

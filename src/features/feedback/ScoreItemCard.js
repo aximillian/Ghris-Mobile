@@ -5,8 +5,11 @@ import {SPACING, RADIUS} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {SCORE_LABELS} from "./assessmentRubric";
+import FieldLabel from "../../presentation/components/common/FieldLabel";
 
 const SCORE_VALUES = [1, 2, 3, 4, 5];
+// Target sentuh minimal 48dp.
+const SCORE_SIZE = 48;
 
 // Kartu satu kriteria skor.
 function ScoreItemCard(props) {
@@ -15,8 +18,8 @@ function ScoreItemCard(props) {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <View style={styles.scoreItem}>
-      <Text style={styles.scoreTitle}>{item.title}</Text>
+    <View ref={props.fieldRef} collapsable={false} style={styles.scoreItem}>
+      <FieldLabel label={item.title} required style={styles.scoreTitle} />
       <Text style={styles.scoreDesc}>{item.desc}</Text>
       <View style={styles.scoreRow}>
         {SCORE_VALUES.map(score => {
@@ -24,33 +27,35 @@ function ScoreItemCard(props) {
           return (
             <Pressable
               key={score}
-              style={[
-                styles.scoreButton,
-                isSelected && styles.scoreButtonSelected,
+              style={({pressed}) => [
+                styles.scoreCircle,
+                isSelected && styles.scoreCircleSelected,
+                disabled && styles.scoreCircleDisabled,
+                pressed && !disabled && {opacity: 0.7},
               ]}
               onPress={() => onSelect(score)}
               disabled={disabled}
-              accessibilityRole="button"
-              accessibilityState={{selected: isSelected}}
+              accessibilityRole="radio"
+              accessibilityState={{
+                selected: isSelected,
+                disabled: disabled === true,
+              }}
               accessibilityLabel={`${score}, ${SCORE_LABELS[score - 1]}`}>
               <Text
                 style={[
                   styles.scoreNumber,
                   isSelected && styles.scoreTextSelected,
+                  disabled && {color: theme.textSecondary},
                 ]}>
                 {score}
-              </Text>
-              <Text
-                style={[
-                  styles.scoreLabel,
-                  isSelected && styles.scoreTextSelected,
-                ]}
-                numberOfLines={1}>
-                {SCORE_LABELS[score - 1]}
               </Text>
             </Pressable>
           );
         })}
+      </View>
+      <View style={styles.endLabels} importantForAccessibility="no">
+        <Text style={styles.endLabel}>{SCORE_LABELS[0]}</Text>
+        <Text style={styles.endLabel}>{SCORE_LABELS[4]}</Text>
       </View>
     </View>
   );
@@ -70,38 +75,46 @@ const createStyles = theme =>
     scoreDesc: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
-      marginTop: 2,
       marginBottom: SPACING.sm,
     },
+    // Lima lingkaran sebaris, jarak dibagi rata.
     scoreRow: {
       flexDirection: "row",
-      gap: SPACING.xs,
+      justifyContent: "space-between",
     },
-    scoreButton: {
-      flex: 1,
-      minHeight: 52,
+    scoreCircle: {
+      width: SCORE_SIZE,
+      height: SCORE_SIZE,
+      borderRadius: RADIUS.full,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: RADIUS.md,
       borderWidth: 1,
       borderColor: theme.border,
-      backgroundColor: theme.white,
-      paddingHorizontal: 2,
+      backgroundColor: theme.surface,
     },
-    scoreButtonSelected: {
+    scoreCircleSelected: {
       backgroundColor: theme.primaryBlue,
       borderColor: theme.primaryBlue,
+    },
+    scoreCircleDisabled: {
+      backgroundColor: theme.fill,
     },
     scoreNumber: {
       ...TYPOGRAPHY.headline,
       color: theme.text,
     },
-    scoreLabel: {
-      fontSize: TYPOGRAPHY.fontSize.caption2,
-      color: theme.textSecondary,
-    },
     scoreTextSelected: {
       color: theme.onPrimary,
+    },
+    // Poor di bawah skor 1, Excellent di bawah skor 5.
+    endLabels: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      marginTop: SPACING.sm,
+    },
+    endLabel: {
+      ...TYPOGRAPHY.caption,
+      color: theme.textSecondary,
     },
   });
 

@@ -114,7 +114,11 @@ export async function getMyReimbursements(page, limit) {
     page: page,
     limit: limit,
   });
-  return mapReimbursementList(response);
+  let totalPages = 1;
+  if (response.data.pagination) {
+    totalPages = response.data.pagination.totalPages;
+  }
+  return {items: mapReimbursementList(response), hasMore: page < totalPages};
 }
 
 // Ambil satu reimbursement.
@@ -200,12 +204,16 @@ export async function cancelReimbursement(reimbursementId, notes) {
 // ===== Lead =====
 
 // Reimbursement Team untuk Lead.
-export async function getTeamReimbursements() {
-  const response = await httpClient.post(
-    "/reimburse/pending-lead-approval",
-    {},
-  );
-  return mapReimbursementList(response);
+export async function getTeamReimbursements(page, limit, view) {
+  const response = await httpClient.post("/reimburse/pending-lead-approval", {
+    page: page,
+    limit: limit,
+    view: view,
+  });
+  return {
+    items: mapReimbursementList(response),
+    hasMore: response.data.hasMore,
+  };
 }
 
 // Setujui atau tolak reimbursement.

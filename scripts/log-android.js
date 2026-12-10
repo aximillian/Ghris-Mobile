@@ -145,7 +145,7 @@ server.on("error", err => {
 
 server.listen(PORT, "127.0.0.1", () => {
   console.log(
-    c(1, `GhrisMob API log — localhost:${PORT}`) +
+    c(1, `Ghris-Mobile API log — localhost:${PORT}`) +
       dim(
         SHOW_BODY
           ? "  (body ditampilkan; --no-body untuk ringkas)"

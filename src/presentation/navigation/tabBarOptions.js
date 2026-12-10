@@ -1,16 +1,17 @@
 import React from "react";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {TYPOGRAPHY} from "../theme/typography";
+import {SPACING, RADIUS, SHADOWS} from "../theme/spacing";
 
-const TAB_BAR_BASE_HEIGHT = 58;
+const TAB_BAR_BASE_HEIGHT = 60;
 
-// Buat ikon tab.
+// Buat ikon tab: outline saat tidak aktif, terisi saat aktif.
 export function createTabIcon(outlineName, filledName) {
   let activeName = outlineName;
   if (filledName) {
     activeName = filledName;
   }
-  // Ikon yang digambar tab bar, warnanya dari tab bar.
+  // Fungsi yang dipanggil tab bar untuk tiap tab.
   function TabIcon(props) {
     let name = outlineName;
     if (props.focused) {
@@ -21,30 +22,41 @@ export function createTabIcon(outlineName, filledName) {
   return TabIcon;
 }
 
-// Pengaturan tab bar.
+// Tab bar bersudut atas dengan garis tipis.
+// Terang ditambah bayangan ke atas, gelap tanpa bayangan.
 export function getTabBarScreenOptions(theme, insets) {
+  let shadowStyle = {
+    ...SHADOWS.lg,
+    shadowOffset: {width: 0, height: -4},
+  };
+  if (theme.isDark) {
+    shadowStyle = SHADOWS.none;
+  }
+  const edgeStyle = {
+    ...shadowStyle,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: theme.separator,
+  };
+
   return {
     headerShown: false,
-    tabBarActiveTintColor: theme.tabBarActive,
-    tabBarInactiveTintColor: theme.tabBarInactive,
+    tabBarActiveTintColor: theme.primaryBlue,
+    tabBarInactiveTintColor: theme.textSecondary,
     tabBarHideOnKeyboard: true,
     tabBarStyle: {
       height: TAB_BAR_BASE_HEIGHT + insets.bottom,
-      paddingBottom: Math.max(insets.bottom, 6),
-      paddingTop: 6,
-      backgroundColor: theme.tabBarBackground,
-      borderTopColor: theme.tabBarBorder,
-      borderTopWidth: 1,
-      elevation: 0,
-      shadowOpacity: 0,
+      paddingTop: SPACING.sm,
+      paddingBottom: Math.max(insets.bottom, SPACING.sm),
+      backgroundColor: theme.surface,
+      borderTopLeftRadius: RADIUS.dialog,
+      borderTopRightRadius: RADIUS.dialog,
+      ...edgeStyle,
     },
     tabBarLabelStyle: {
-      fontSize: TYPOGRAPHY.fontSize.caption2,
-      fontWeight: "500",
-      letterSpacing: 0.1,
-    },
-    tabBarItemStyle: {
-      paddingVertical: 2,
+      ...TYPOGRAPHY.caption2,
+      fontWeight: "600",
     },
   };
 }

@@ -110,7 +110,6 @@ const createStyles = theme =>
   StyleSheet.create({
     meta: {
       ...TYPOGRAPHY.footnote,
-      marginTop: 2,
       color: theme.textSecondary,
     },
     modalOverlay: {
@@ -121,8 +120,8 @@ const createStyles = theme =>
     modalContent: {
       maxHeight: "85%",
       backgroundColor: theme.white,
-      borderTopLeftRadius: RADIUS.xl,
-      borderTopRightRadius: RADIUS.xl,
+      borderTopLeftRadius: RADIUS.dialog,
+      borderTopRightRadius: RADIUS.dialog,
       padding: SPACING.md,
     },
     modalHeader: {
@@ -143,13 +142,13 @@ const createStyles = theme =>
     detailGroupTitle: {
       ...TYPOGRAPHY.headline,
       color: theme.text,
-      marginBottom: 4,
+      marginBottom: SPACING.sm,
     },
     scoreRow: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      paddingVertical: 4,
+      paddingVertical: SPACING.sm,
       gap: SPACING.sm,
     },
     scoreLabel: {

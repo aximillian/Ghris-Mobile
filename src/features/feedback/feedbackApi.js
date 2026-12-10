@@ -87,5 +87,5 @@ export async function getMyAssessments(page, limit) {
   if (!totalPages) {
     totalPages = 1;
   }
-  return {assessments: assessments, totalPages: totalPages};
+  return {items: assessments, hasMore: page < totalPages};
 }

@@ -1,9 +1,12 @@
+import SelectField from "../../presentation/components/common/SelectField";
+import {useResponsive} from "../../presentation/theme/responsive";
+import {shouldStackFields} from "../../presentation/theme/fieldStyles";
 import React, {useState, useMemo} from "react";
-import {View, Text, StyleSheet, TouchableOpacity} from "react-native";
+import {View, Text, StyleSheet} from "react-native";
 import Input from "../../presentation/components/common/Input";
 import CustomDatePicker from "../../presentation/components/common/CustomDatePicker";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {
   toDateKey,
@@ -19,6 +22,7 @@ import {
 // Isian form laporan kerja.
 function AttendanceFormFields(props) {
   const form = props.form;
+  const stacked = shouldStackFields(useResponsive());
   const fieldErrors = props.fieldErrors;
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -46,6 +50,9 @@ function AttendanceFormFields(props) {
 
   // Simpan tanggal atau jam yang dipilih ke kolomnya.
   function handlePicked(value) {
+    if (props.isSending) {
+      return;
+    }
     const field = pickerField;
     setPickerField(null);
     if (field === "startTime" || field === "endTime") {
@@ -55,23 +62,22 @@ function AttendanceFormFields(props) {
     }
   }
 
-  // Satu kolom tanggal atau jam.
-  function renderSelector(label, field, text, errorKey) {
-    let error = null;
-    if (fieldErrors[errorKey]) {
-      error = fieldErrors[errorKey];
-    }
+  // Label, hint, ikon, fokus, dan state disabled sama dengan Input.
+  function renderSelector(label, field, value, errorKey) {
+    const isTime = field === "startTime" || field === "endTime";
     return (
-      <View style={styles.field}>
-        <Text style={styles.label}>{label}</Text>
-        <TouchableOpacity
-          style={[styles.selector, error && styles.selectorError]}
-          onPress={() => setPickerField(field)}
-          disabled={props.isSending}>
-          <Text style={styles.selectorText}>{text}</Text>
-        </TouchableOpacity>
-        {error && <Text style={styles.errorText}>{error}</Text>}
-      </View>
+      <SelectField
+        ref={props.fieldRef(errorKey)}
+        label={label}
+        value={value}
+        required
+        icon={isTime ? "clock-outline" : "calendar-blank-outline"}
+        error={fieldErrors[errorKey]}
+        hint={field === "workDate" ? "Up to 3 days back" : undefined}
+        disabled={props.isSending}
+        expanded={pickerField === field}
+        onPress={() => setPickerField(field)}
+      />
     );
   }
 
@@ -85,12 +91,9 @@ function AttendanceFormFields(props) {
         formatWorkDate(form.workDate),
         "AttendanceWorkDate",
       )}
-      {!fieldErrors.AttendanceWorkDate && (
-        <Text style={styles.hintAbove}>Up to 3 days back</Text>
-      )}
 
-      <View style={styles.pair}>
-        <View style={styles.flex}>
+      <View style={[styles.pair, stacked && styles.pairStacked]}>
+        <View style={[styles.flex, stacked && styles.stackedField]}>
           {renderSelector(
             "Start time",
             "startTime",
@@ -98,7 +101,7 @@ function AttendanceFormFields(props) {
             "AttendanceStartTime",
           )}
         </View>
-        <View style={styles.flex}>
+        <View style={[styles.flex, stacked && styles.stackedField]}>
           {renderSelector(
             "End time",
             "endTime",
@@ -114,6 +117,8 @@ function AttendanceFormFields(props) {
       )}
 
       <Input
+        ref={props.fieldRef("AttendanceActivity")}
+        required
         label="What did you work on?"
         placeholder="One task per line"
         value={form.activity}
@@ -126,8 +131,8 @@ function AttendanceFormFields(props) {
         editable={!props.isSending}
       />
 
-      <View style={styles.pair}>
-        <View style={styles.flex}>
+      <View style={[styles.pair, stacked && styles.pairStacked]}>
+        <View style={[styles.flex, stacked && styles.stackedField]}>
           {renderSelector(
             "Task received",
             "taskReceived",
@@ -135,7 +140,7 @@ function AttendanceFormFields(props) {
             "AttendanceDateTaskReceived",
           )}
         </View>
-        <View style={styles.flex}>
+        <View style={[styles.flex, stacked && styles.stackedField]}>
           {renderSelector(
             "Due date",
             "taskDue",
@@ -147,7 +152,7 @@ function AttendanceFormFields(props) {
 
       {pickerField !== null && (
         <CustomDatePicker
-          visible={pickerField !== null}
+          visible={pickerField !== null && !props.isSending}
           {...pickerProps()}
           onConfirm={handlePicked}
           onCancel={() => setPickerField(null)}
@@ -160,36 +165,14 @@ function AttendanceFormFields(props) {
 const createStyles = theme =>
   StyleSheet.create({
     flex: {
-      flex: 1,
+      flexGrow: 1,
+      flexBasis: 0,
+      minWidth: 0,
+      alignSelf: "stretch",
     },
-    field: {
-      marginBottom: SPACING.md,
-    },
-    pair: {
-      flexDirection: "row",
-      gap: SPACING.sm,
-    },
-    label: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.textBody,
-      marginBottom: SPACING.xs,
-    },
-    selector: {
-      minHeight: 48,
-      justifyContent: "center",
-      backgroundColor: theme.white,
-      borderRadius: RADIUS.md,
-      borderWidth: 1,
-      borderColor: theme.border,
-      paddingHorizontal: SPACING.md,
-    },
-    selectorError: {
-      borderColor: theme.errorColor,
-    },
-    selectorText: {
-      ...TYPOGRAPHY.body,
-      color: theme.text,
-    },
+    pair: {flexDirection: "row", gap: SPACING.md, alignItems: "flex-start"},
+    stackedField: {flexGrow: 0, flexBasis: "auto", width: "100%"},
+    pairStacked: {flexDirection: "column", gap: 0},
     hintAbove: {
       ...TYPOGRAPHY.footnote,
       color: theme.textSecondary,
@@ -199,7 +182,7 @@ const createStyles = theme =>
     errorText: {
       ...TYPOGRAPHY.footnote,
       color: theme.errorColor,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
     textArea: {
       minHeight: 110,

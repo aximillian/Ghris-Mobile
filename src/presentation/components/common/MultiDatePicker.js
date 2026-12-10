@@ -1,6 +1,9 @@
+import Button from "./Button";
+import {useResponsive} from "../../theme/responsive";
+import {shouldStackFields, FIELD_LAYOUT} from "../../theme/fieldStyles";
 import React, {useState, useEffect, useMemo} from "react";
 import {View, Text, TouchableOpacity, StyleSheet} from "react-native";
-import AppModal from "./AppModal";
+import BottomSheet from "./BottomSheet";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {useAppTheme} from "../../theme/useAppTheme";
 import {SPACING, RADIUS} from "../../theme/spacing";
@@ -44,6 +47,7 @@ function MultiDatePicker(props) {
     selectedDates = [];
   }
   const theme = useAppTheme();
+  const stacked = shouldStackFields(useResponsive());
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [viewDate, setViewDate] = useState(new Date());
@@ -123,129 +127,107 @@ function MultiDatePicker(props) {
   }
 
   return (
-    <AppModal
-      transparent
+    <BottomSheet
       visible={visible}
-      animationType="fade"
-      onRequestClose={onCancel}>
-      <View style={styles.overlay}>
-        <View style={styles.container}>
-          <Text style={styles.title}>Pick your leave days</Text>
-
-          <View style={styles.monthHeader}>
-            <TouchableOpacity
-              onPress={() => changeMonth(-1)}
-              style={styles.navButton}>
-              <Icon name="chevron-left" size={24} color={theme.primaryBlue} />
-            </TouchableOpacity>
-            <Text style={styles.monthText}>
-              {MONTH_NAMES[month]} {year}
-            </Text>
-            <TouchableOpacity
-              onPress={() => changeMonth(1)}
-              style={styles.navButton}>
-              <Icon name="chevron-right" size={24} color={theme.primaryBlue} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.weekdayRow}>
-            {WEEKDAYS.map(weekday => (
-              <Text key={weekday} style={styles.weekdayText}>
-                {weekday}
-              </Text>
-            ))}
-          </View>
-
-          <View style={styles.grid}>
-            {cells.map((day, index) => {
-              if (day === null) {
-                return <View key={`empty-${index}`} style={styles.cell} />;
-              }
-              const key = toDateKey(year, month, day);
-              const isDisabled = isBeforeMinimum(day);
-              const isSelected = selected.has(key);
-
-              return (
-                <TouchableOpacity
-                  key={key}
-                  style={[
-                    styles.cell,
-                    isSelected && styles.cellSelected,
-                    isDisabled && styles.cellDisabled,
-                  ]}
-                  disabled={isDisabled}
-                  onPress={() => toggleDay(day)}>
-                  <Text
-                    style={[
-                      styles.cellText,
-                      isSelected && styles.cellTextSelected,
-                      isDisabled && styles.cellTextDisabled,
-                    ]}>
-                    {day}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <Text style={styles.summaryText}>
-            {selected.size} day(s) selected
+      title="Pick your leave days"
+      showClose={false}
+      onClose={onCancel}>
+      <View style={styles.body}>
+        <View style={styles.monthHeader}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Previous month"
+            onPress={() => changeMonth(-1)}
+            style={styles.navButton}>
+            <Icon name="chevron-left" size={24} color={theme.primaryBlue} />
+          </TouchableOpacity>
+          <Text style={styles.monthText}>
+            {MONTH_NAMES[month]} {year}
           </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Next month"
+            onPress={() => changeMonth(1)}
+            style={styles.navButton}>
+            <Icon name="chevron-right" size={24} color={theme.primaryBlue} />
+          </TouchableOpacity>
+        </View>
 
-          <View style={styles.buttonContainer}>
-            <TouchableOpacity
-              style={[
-                styles.cancelButton,
-                {backgroundColor: theme.backgroundSecondary},
-              ]}
-              onPress={onCancel}>
-              <Text
-                style={[styles.cancelButtonText, {color: theme.primaryBlue}]}>
-                Cancel
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.confirmButton,
-                {backgroundColor: theme.primaryBlue},
-              ]}
-              onPress={handleConfirm}>
-              <Text
+        <View style={styles.weekdayRow}>
+          {WEEKDAYS.map(weekday => (
+            <Text key={weekday} style={styles.weekdayText}>
+              {weekday}
+            </Text>
+          ))}
+        </View>
+
+        <View style={styles.grid}>
+          {cells.map((day, index) => {
+            if (day === null) {
+              return <View key={`empty-${index}`} style={styles.cell} />;
+            }
+            const key = toDateKey(year, month, day);
+            const isDisabled = isBeforeMinimum(day);
+            const isSelected = selected.has(key);
+
+            return (
+              <TouchableOpacity
+                key={key}
                 style={[
-                  styles.confirmButtonText,
-                  {color: theme.iconOnPrimary},
-                ]}>
-                Confirm
-              </Text>
-            </TouchableOpacity>
-          </View>
+                  styles.cell,
+                  isSelected && styles.cellSelected,
+                  isDisabled && styles.cellDisabled,
+                ]}
+                disabled={isDisabled}
+                accessibilityRole="checkbox"
+                accessibilityLabel={key}
+                accessibilityState={{
+                  checked: isSelected,
+                  disabled: isDisabled,
+                }}
+                onPress={() => toggleDay(day)}>
+                <Text
+                  style={[
+                    styles.cellText,
+                    isSelected && styles.cellTextSelected,
+                    isDisabled && styles.cellTextDisabled,
+                  ]}>
+                  {day}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={styles.summaryText}>{selected.size} day(s) selected</Text>
+
+        <View
+          style={[
+            styles.buttonContainer,
+            stacked && FIELD_LAYOUT.stackReverse,
+          ]}>
+          <Button
+            title="Cancel"
+            variant="tertiary"
+            onPress={onCancel}
+            style={!stacked && styles.footerButton}
+          />
+          <Button
+            title="Confirm"
+            onPress={handleConfirm}
+            style={!stacked && styles.footerButton}
+          />
         </View>
       </View>
-    </AppModal>
+    </BottomSheet>
   );
 }
 
 const createStyles = theme =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: theme.overlay,
-      paddingHorizontal: SPACING.lg,
-      justifyContent: "center",
-      alignItems: "center",
-    },
-    container: {
-      width: "100%",
-      maxWidth: 420,
-      borderRadius: RADIUS.xl,
-      padding: SPACING.lg,
-      backgroundColor: theme.backgroundCard,
-    },
-    title: {
-      ...TYPOGRAPHY.headline,
-      textAlign: "center",
-      color: theme.textMain,
-      marginBottom: SPACING.md,
+    footerButton: {flex: 1},
+    body: {
+      paddingHorizontal: SPACING.md,
     },
     monthHeader: {
       flexDirection: "row",
@@ -254,22 +236,22 @@ const createStyles = theme =>
       marginBottom: SPACING.sm,
     },
     navButton: {
-      padding: SPACING.xs,
+      padding: SPACING.sm,
     },
     monthText: {
-      fontSize: TYPOGRAPHY.fontSize.lg,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold,
+      ...TYPOGRAPHY.headline,
+      fontWeight: "600",
       color: theme.textMain,
     },
     weekdayRow: {
       flexDirection: "row",
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     weekdayText: {
       flex: 1,
       textAlign: "center",
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold,
+      ...TYPOGRAPHY.footnote,
+      fontWeight: "600",
       color: theme.textSecondary,
     },
     grid: {
@@ -281,7 +263,7 @@ const createStyles = theme =>
       aspectRatio: 1,
       justifyContent: "center",
       alignItems: "center",
-      marginVertical: 2,
+      marginVertical: 0,
     },
     cellSelected: {
       backgroundColor: theme.primaryBlue,
@@ -291,12 +273,12 @@ const createStyles = theme =>
       opacity: 0.3,
     },
     cellText: {
-      fontSize: TYPOGRAPHY.fontSize.md,
+      ...TYPOGRAPHY.callout,
       color: theme.textMain,
     },
     cellTextSelected: {
       color: theme.iconOnPrimary,
-      fontWeight: TYPOGRAPHY.fontWeight.bold,
+      fontWeight: "700",
     },
     cellTextDisabled: {
       color: theme.textSecondary,
@@ -305,35 +287,13 @@ const createStyles = theme =>
       textAlign: "center",
       marginTop: SPACING.sm,
       marginBottom: SPACING.md,
-      fontSize: TYPOGRAPHY.fontSize.md,
+      ...TYPOGRAPHY.callout,
       color: theme.textSecondary,
     },
     buttonContainer: {
       flexDirection: "row",
       justifyContent: "space-between",
       gap: SPACING.md,
-    },
-    cancelButton: {
-      flex: 1,
-      minHeight: 48,
-      justifyContent: "center",
-      borderRadius: RADIUS.md,
-      alignItems: "center",
-    },
-    cancelButtonText: {
-      fontSize: TYPOGRAPHY.fontSize.md,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold,
-    },
-    confirmButton: {
-      flex: 1,
-      minHeight: 48,
-      justifyContent: "center",
-      borderRadius: RADIUS.md,
-      alignItems: "center",
-    },
-    confirmButtonText: {
-      fontSize: TYPOGRAPHY.fontSize.md,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold,
     },
   });
 

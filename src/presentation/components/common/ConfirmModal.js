@@ -1,16 +1,12 @@
 import React from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Pressable,
-} from "react-native";
+import {View, Text, StyleSheet, Pressable} from "react-native";
 import AppModal from "./AppModal";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {useAppTheme} from "../../theme/useAppTheme";
 import {SPACING, RADIUS, SHADOWS} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
+import Button from "./Button";
+import {useResponsive} from "../../theme/responsive";
 
 // Ikon dialog.
 const ICON_MAP = {
@@ -35,32 +31,20 @@ const ICON_MAP = {
   delete: {name: "trash-can-outline", colorKey: "error", bgKey: "errorLight"},
 };
 
-// Warna ikon untuk satu aksi di daftar aksi.
-function getActionIconColor(action, theme) {
-  if (action.variant === "destructive") {
-    return theme.error;
-  }
-  if (action.variant === "cancel") {
-    return theme.textSecondary;
-  }
-  return theme.primaryBlue;
-}
-
 // Warna tombol konfirmasi.
-function getConfirmColor(confirmVariant, theme) {
+function getConfirmVariant(confirmVariant) {
   if (confirmVariant === "destructive") {
-    return theme.error;
+    return "danger";
   }
   if (confirmVariant === "success") {
-    return theme.success;
+    return "success";
   }
-  return theme.primaryBlue;
+  return "primary";
 }
 
 // Dialog bersama.
 function ConfirmModal(props) {
-  const {variant, title, message, onConfirm, onCancel, onClose, actions} =
-    props;
+  const {variant, title, message, onConfirm, onCancel, onClose} = props;
   const visible = props.visible === true;
   let type = "confirm";
   if (props.type) {
@@ -75,6 +59,7 @@ function ConfirmModal(props) {
     cancelText = props.cancelText;
   }
   const theme = useAppTheme();
+  const responsive = useResponsive();
   const styles = createStyles(theme);
 
   // Ikon di atas judul, hanya kalau variant diisi.
@@ -99,85 +84,33 @@ function ConfirmModal(props) {
     handleOverlayPress = onConfirm;
   }
 
-  // Tutup dialog lalu jalankan aksi yang dipilih.
-  function handleActionPress(action) {
-    if (onClose) {
-      onClose();
-    }
-    if (action.onPress) {
-      action.onPress();
-    }
-  }
-
   // Susunan tombol dialog.
   let buttons;
-  if (type === "actions" && Array.isArray(actions)) {
+  if (type === "info" || !onCancel) {
     buttons = (
-      <View style={styles.actionsCol}>
-        {actions.map((action, index) => (
-          <TouchableOpacity
-            key={index}
-            style={[
-              styles.actionRow,
-              action.variant === "cancel" && styles.actionRowCancel,
-            ]}
-            activeOpacity={0.7}
-            onPress={() => handleActionPress(action)}>
-            {action.icon ? (
-              <Icon
-                name={action.icon}
-                size={20}
-                color={getActionIconColor(action, theme)}
-                style={styles.actionIcon}
-              />
-            ) : null}
-            <Text
-              style={[
-                styles.actionText,
-                action.variant === "cancel" && styles.actionTextCancel,
-                action.variant === "destructive" && {color: theme.error},
-              ]}>
-              {action.text}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-    );
-  } else if (type === "info" || !onCancel) {
-    buttons = (
-      <TouchableOpacity
-        style={[
-          styles.btn,
-          styles.btnFull,
-          {backgroundColor: theme.primaryBlue},
-        ]}
-        activeOpacity={0.8}
-        onPress={onConfirm}>
-        <Text style={styles.btnText}>{confirmText}</Text>
-      </TouchableOpacity>
+      <Button
+        title={confirmText}
+        fullWidth
+        onPress={onConfirm}
+        variant={getConfirmVariant(props.confirmVariant)}
+      />
     );
   } else {
-    const confirmColor = getConfirmColor(props.confirmVariant, theme);
+    const stacked = responsive.isCompact || responsive.fontScale > 1.1;
     buttons = (
-      <View style={styles.btnRow}>
-        <TouchableOpacity
-          style={[styles.btn, styles.btnRowItem, styles.btnCancel]}
-          activeOpacity={0.7}
-          onPress={onCancel}>
-          <Text style={[styles.btnText, {color: theme.primaryBlue}]}>
-            {cancelText}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[
-            styles.btn,
-            {backgroundColor: confirmColor},
-            styles.btnRowItem,
-          ]}
-          activeOpacity={0.8}
-          onPress={onConfirm}>
-          <Text style={styles.btnText}>{confirmText}</Text>
-        </TouchableOpacity>
+      <View style={[styles.btnRow, stacked && styles.btnStack]}>
+        <Button
+          title={cancelText}
+          style={!stacked && styles.btnRowItem}
+          variant="tertiary"
+          onPress={onCancel}
+        />
+        <Button
+          title={confirmText}
+          style={!stacked && styles.btnRowItem}
+          variant={getConfirmVariant(props.confirmVariant)}
+          onPress={onConfirm}
+        />
       </View>
     );
   }
@@ -187,9 +120,10 @@ function ConfirmModal(props) {
       visible={visible}
       transparent
       animationType="fade"
+      onRequestClose={onCancel || onClose || onConfirm}
       statusBarTranslucent>
       <Pressable style={styles.overlay} onPress={handleOverlayPress}>
-        <Pressable style={styles.card}>
+        <Pressable style={styles.card} accessibilityViewIsModal>
           {/* Ikon di lingkaran */}
           {icon && (
             <View
@@ -228,10 +162,10 @@ const createStyles = theme =>
       width: "100%",
       maxWidth: 340,
       backgroundColor: theme.backgroundCard,
-      borderRadius: RADIUS.xl,
+      borderRadius: RADIUS.dialog,
       paddingHorizontal: SPACING.lg,
       paddingTop: SPACING.lg,
-      paddingBottom: SPACING.mlg,
+      paddingBottom: SPACING.lg,
       alignItems: "center",
       ...SHADOWS.xl,
     },
@@ -243,76 +177,33 @@ const createStyles = theme =>
       alignItems: "center",
     },
     title: {
-      ...TYPOGRAPHY.headline,
+      ...TYPOGRAPHY.title2,
       color: theme.textMain,
       textAlign: "center",
       marginTop: SPACING.sm,
     },
     message: {
       ...TYPOGRAPHY.footnote,
-      fontSize: TYPOGRAPHY.fontSize.sm,
       lineHeight: 20,
       color: theme.textSecondary,
       textAlign: "center",
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
     divider: {
       width: "100%",
-      height: SPACING.mlg,
+      height: SPACING.lg,
     },
     btnRow: {
       flexDirection: "row",
       gap: SPACING.sm,
       width: "100%",
     },
-    // Sengaja tanpa flex.
-    btn: {
-      minHeight: 48,
-      paddingHorizontal: SPACING.md,
-      borderRadius: RADIUS.md,
-      alignItems: "center",
-      justifyContent: "center",
+    btnStack: {
+      flexDirection: "column-reverse",
     },
     // Lebar sama di baris dua tombol.
     btnRowItem: {
       flex: 1,
-    },
-    // Cancel memakai latar abu muda.
-    btnCancel: {
-      backgroundColor: theme.backgroundSecondary,
-    },
-    btnFull: {
-      alignSelf: "stretch",
-    },
-    btnText: {
-      ...TYPOGRAPHY.headline,
-      fontSize: TYPOGRAPHY.fontSize.md,
-      color: theme.onPrimary,
-    },
-    // Daftar aksi.
-    actionsCol: {
-      width: "100%",
-    },
-    actionRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      minHeight: 52,
-      borderTopWidth: 1,
-      borderTopColor: theme.separator,
-    },
-    actionRowCancel: {
-      marginTop: SPACING.xs,
-    },
-    actionIcon: {
-      marginRight: SPACING.sm,
-    },
-    actionText: {
-      ...TYPOGRAPHY.body,
-      fontWeight: "500",
-      color: theme.primaryBlue,
-    },
-    actionTextCancel: {
-      color: theme.textSecondary,
     },
   });
 

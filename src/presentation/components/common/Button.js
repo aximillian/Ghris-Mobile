@@ -1,21 +1,35 @@
 import React from "react";
-import {
-  Pressable,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  View,
-} from "react-native";
+import {Pressable, Text, StyleSheet, View} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {SPACING, RADIUS, CONTROL} from "../../theme/spacing";
 import {TYPOGRAPHY} from "../../theme/typography";
 import {useAppTheme} from "../../theme/useAppTheme";
+import CircularLoading from "./CircularLoading";
+import {useReducedMotion} from "../../hooks/useReducedMotion";
+import FieldHint from "./FieldHint";
 
 // Nama jenis lama yang masih dipakai, diarahkan ke jenis baru.
-const ALIASES = {secondary: "tonal", outline: "tonal", text: "tertiary"};
+const ALIASES = {
+  secondary: "tonal",
+  soft: "tonal",
+  ghost: "tertiary",
+  text: "tertiary",
+};
 
 // Warna tiap jenis tombol.
 function getPalette(variant, theme) {
+  // Outline menjaga aksi sekunder berbeda dari aksi utama yang terisi.
+  if (variant === "outline" || variant === "neutral") {
+    return {
+      background: theme.backgroundCard,
+      pressed:
+        variant === "neutral"
+          ? theme.backgroundSecondary
+          : theme.primaryBlueLight,
+      foreground: variant === "neutral" ? theme.textMain : theme.primaryBlue,
+      border: variant === "neutral" ? theme.borderStrong : theme.primaryBlue,
+    };
+  }
   // Aksi kedua: latar biru muda.
   if (variant === "tonal") {
     return {
@@ -81,14 +95,14 @@ const SIZES = {
   },
   medium: {
     height: CONTROL.height,
-    paddingHorizontal: SPACING.mlg,
-    text: TYPOGRAPHY.headline,
+    paddingHorizontal: SPACING.lg,
+    text: TYPOGRAPHY.callout,
     icon: 20,
   },
   large: {
-    height: CONTROL.heightLg,
+    height: CONTROL.height,
     paddingHorizontal: SPACING.lg,
-    text: TYPOGRAPHY.headline,
+    text: TYPOGRAPHY.callout,
     icon: 22,
   },
 };
@@ -100,6 +114,7 @@ function Button(props) {
   const loading = props.loading === true;
   const fullWidth = props.fullWidth === true;
   const theme = useAppTheme();
+  const reducedMotion = useReducedMotion();
 
   let variant = "primary";
   if (props.variant) {
@@ -118,8 +133,8 @@ function Button(props) {
   const isDisabled = disabled || loading;
   // Tombol tanpa latar tetap tanpa latar saat nonaktif.
   const isTextButton = variant === "tertiary" || variant === "dangerTertiary";
-  const isDisabledFilled = isDisabled && !isTextButton;
-  const isDisabledText = isDisabled && isTextButton;
+  const isDisabledFilled = disabled && !loading && !isTextButton;
+  const isDisabledText = disabled && !loading && isTextButton;
 
   let foreground = palette.foreground;
   if (isDisabledFilled) {
@@ -138,6 +153,9 @@ function Button(props) {
         minHeight: sizeStyle.height,
         paddingHorizontal: sizeStyle.paddingHorizontal,
         backgroundColor: backgroundColor,
+        borderWidth: palette.border ? CONTROL.borderWidth : 0,
+        borderColor: isDisabledFilled ? theme.border : palette.border,
+        transform: [{scale: state.pressed && !reducedMotion ? 0.98 : 1}],
       },
       isDisabledFilled && {backgroundColor: theme.fill},
       isDisabledText && styles.disabledText,
@@ -146,15 +164,29 @@ function Button(props) {
     ];
   }
 
-  return (
+  const button = (
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
+      hitSlop={CONTROL.hitSlop}
       accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel || title}
+      accessibilityHint={props.disabledReason || props.accessibilityHint}
       accessibilityState={{disabled: isDisabled, busy: loading}}
       style={getButtonStyle}>
       {loading ? (
-        <ActivityIndicator color={palette.foreground} />
+        <View style={styles.row}>
+          <CircularLoading color={palette.foreground} accessible={false} />
+          <Text
+            style={[
+              styles.text,
+              styles.loadingText,
+              {fontSize: sizeStyle.text.fontSize, color: palette.foreground},
+              textStyle,
+            ]}>
+            {title}
+          </Text>
+        </View>
       ) : (
         <View style={styles.row}>
           {leftIcon && (
@@ -166,7 +198,6 @@ function Button(props) {
             />
           )}
           <Text
-            numberOfLines={1}
             style={[
               styles.text,
               {fontSize: sizeStyle.text.fontSize, color: foreground},
@@ -186,13 +217,26 @@ function Button(props) {
       )}
     </Pressable>
   );
+  // Alasan nonaktif ditampilkan bersama tombol; loading tetap memakai indikator proses.
+  if (disabled && !loading && props.disabledReason) {
+    return (
+      <View style={[style, fullWidth && styles.fullWidth]}>
+        {React.cloneElement(button, {
+          style: state => getButtonStyle(state).filter(item => item !== style),
+        })}
+        <FieldHint disabled disabledReason={props.disabledReason} />
+      </View>
+    );
+  }
+  return button;
 }
 
 const styles = StyleSheet.create({
   button: {
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.control,
+    paddingVertical: SPACING.sm,
   },
   row: {
     flexDirection: "row",
@@ -208,6 +252,10 @@ const styles = StyleSheet.create({
   text: {
     fontWeight: "600",
     flexShrink: 1,
+    textAlign: "center",
+  },
+  loadingText: {
+    marginLeft: SPACING.sm,
   },
   leftIcon: {
     marginRight: SPACING.sm,

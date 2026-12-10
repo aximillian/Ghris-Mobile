@@ -1,24 +1,25 @@
+import {useFormFocus} from "../../presentation/hooks/useFormFocus";
+import FormMessage from "../../presentation/components/common/FormMessage";
 import React, {useState, useEffect, useMemo} from "react";
 import {
   View,
   Text,
   StyleSheet,
-  StatusBar,
   ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
 import {useNavigation, useRoute} from "@react-navigation/native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Screen from "../../presentation/components/common/Screen";
+import ScreenHeader from "../../presentation/components/common/ScreenHeader";
+import SkeletonCards from "../../presentation/components/common/SkeletonCards";
 import Button from "../../presentation/components/common/Button";
 import ConfirmModal from "../../presentation/components/common/ConfirmModal";
 import {useDialog} from "../../presentation/hooks/useDialog";
 import {useDiscardGuard} from "../../presentation/hooks/useDiscardGuard";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING, RADIUS} from "../../presentation/theme/spacing";
+import {SPACING, RADIUS, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {ServerClock} from "../../shared/utils/ServerClock";
@@ -38,6 +39,15 @@ import AttendancePhotoField from "./AttendancePhotoField";
 
 // Isi form laporan kerja.
 function AttendanceFormScreen() {
+  const {scrollRef, fieldRef, revealErrors} = useFormFocus([
+    "AttendanceWorkDate",
+    "AttendanceStartTime",
+    "AttendanceEndTime",
+    "AttendanceActivity",
+    "AttendanceDateTaskReceived",
+    "AttendanceTaskDueDate",
+    "attendanceFile",
+  ]);
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
@@ -74,6 +84,7 @@ function AttendanceFormScreen() {
   const [teamMessage, setTeamMessage] = useState(null);
   const [isCheckingTeam, setIsCheckingTeam] = useState(!isEdit);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState(null);
   const [isStamping, setIsStamping] = useState(false);
   const [hasEdited, setHasEdited] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -147,6 +158,7 @@ function AttendanceFormScreen() {
     }
     setIsSending(true);
     setFieldErrors({});
+    setFormError(null);
     const body = {...form, activity: form.activity.trim()};
     try {
       let message;
@@ -184,23 +196,15 @@ function AttendanceFormScreen() {
       } else if (error.fieldErrors) {
         // Tandai kolom dari balasan 422.
         setFieldErrors(error.fieldErrors);
+        revealErrors(error.fieldErrors);
       } else {
-        show({
-          type: "info",
-          variant: "error",
-          title: "Couldn't send your work log",
-          message: error.message,
-        });
+        setFormError(error.message);
       }
     } finally {
       setIsSending(false);
     }
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   let keyboardBehavior = "height";
   if (Platform.OS === "ios") {
     keyboardBehavior = "padding";
@@ -223,26 +227,16 @@ function AttendanceFormScreen() {
 
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.white} />
-
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Back">
-          <Icon name="arrow-left" size={24} color={theme.textMain} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{title}</Text>
-        <View style={styles.iconButton} />
-      </View>
+      <ScreenHeader title={title} onBack={() => navigation.goBack()} />
 
       {isCheckingTeam ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={theme.primaryBlue} />
+          <SkeletonCards count={2} lines={2} />
         </View>
       ) : (
         <KeyboardAvoidingView style={styles.flex} behavior={keyboardBehavior}>
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled">
             {isBlocked && (
@@ -256,36 +250,45 @@ function AttendanceFormScreen() {
               </View>
             )}
 
-            <AttendanceFormFields
-              form={form}
-              fieldErrors={fieldErrors}
-              today={today}
-              isSending={isSending}
-              onChangeField={setField}
-            />
+            {!isBlocked && (
+              <>
+                <AttendanceFormFields
+                  fieldRef={fieldRef}
+                  form={form}
+                  fieldErrors={fieldErrors}
+                  today={today}
+                  isSending={isSending}
+                  onChangeField={setField}
+                />
 
-            <AttendancePhotoField
-              photoUri={photoUri}
-              error={fieldErrors.attendanceFile}
-              isStamping={isStamping}
-              isSending={isSending}
-              show={show}
-              onStampingChange={setIsStamping}
-              onPhoto={handlePhoto}
-              onPhotoError={handlePhotoError}
-            />
+                <AttendancePhotoField
+                  fieldRef={fieldRef("attendanceFile")}
+                  photoUri={photoUri}
+                  error={fieldErrors.attendanceFile}
+                  isStamping={isStamping}
+                  isSending={isSending}
+                  show={show}
+                  onStampingChange={setIsStamping}
+                  onPhoto={handlePhoto}
+                  onPhotoError={handlePhotoError}
+                />
+              </>
+            )}
           </ScrollView>
 
-          <View style={styles.footer}>
-            <Button
-              title={sendTitle}
-              size="large"
-              fullWidth
-              loading={isSending}
-              disabled={isBlocked || isStamping}
-              onPress={handleSend}
-            />
-          </View>
+          {!isBlocked && (
+            <View style={styles.footer}>
+              <FormMessage message={formError} />
+              <Button
+                title={sendTitle}
+                size="large"
+                fullWidth
+                loading={isSending}
+                disabled={isBlocked || isStamping}
+                onPress={handleSend}
+              />
+            </View>
+          )}
         </KeyboardAvoidingView>
       )}
 
@@ -298,19 +301,10 @@ const createStyles = theme =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.background,
+      backgroundColor: theme.canvas,
     },
     flex: {
       flex: 1,
-    },
-    header: {
-      ...surface.header(theme),
-    },
-    iconButton: {
-      ...surface.iconButton(),
-    },
-    headerTitle: {
-      ...surface.headerTitle(theme),
     },
     centerContainer: {
       flex: 1,
@@ -319,7 +313,7 @@ const createStyles = theme =>
     },
     content: {
       ...surface.content(560),
-      padding: SPACING.md,
+      padding: SCREEN_MARGIN,
     },
     infoBox: {
       flexDirection: "row",
@@ -327,7 +321,7 @@ const createStyles = theme =>
       gap: SPACING.sm,
       padding: SPACING.md,
       marginBottom: SPACING.md,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.tile,
       backgroundColor: theme.primaryBlueLight,
     },
     infoText: {
@@ -336,10 +330,10 @@ const createStyles = theme =>
       flex: 1,
     },
     footer: {
-      paddingHorizontal: SPACING.md,
+      paddingHorizontal: SCREEN_MARGIN,
       paddingTop: SPACING.sm,
       paddingBottom: SPACING.md,
-      backgroundColor: theme.background,
+      backgroundColor: theme.white,
       borderTopWidth: 1,
       borderTopColor: theme.separator,
     },

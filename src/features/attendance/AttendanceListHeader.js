@@ -81,8 +81,8 @@ function AttendanceListHeader(props) {
 const createStyles = theme =>
   StyleSheet.create({
     headerBlock: {
-      gap: SPACING.smd,
-      marginBottom: SPACING.smd,
+      gap: SPACING.md,
+      marginBottom: SPACING.md,
     },
     sectionLabel: {
       ...TYPOGRAPHY.subheadline,
@@ -91,7 +91,7 @@ const createStyles = theme =>
     monthCard: {
       ...surface.card(theme),
       padding: SPACING.md,
-      gap: SPACING.xs,
+      gap: SPACING.sm,
     },
     monthText: {
       ...TYPOGRAPHY.headline,

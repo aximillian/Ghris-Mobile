@@ -1,23 +1,23 @@
 import React, {useState, useMemo} from "react";
 import {View, Text, TouchableOpacity, StyleSheet, Image} from "react-native";
 import {useNavigation, useRoute} from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Input from "../../presentation/components/common/Input";
 import Button from "../../presentation/components/common/Button";
+import FormMessage from "../../presentation/components/common/FormMessage";
+import {useFormFocus} from "../../presentation/hooks/useFormFocus";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {
-  SPACING,
-  SHADOWS,
-  CONTROL,
-  RADIUS,
-} from "../../presentation/theme/spacing";
+import {SPACING, CONTROL} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {useResponsive} from "../../presentation/theme/responsive";
-import AuthLayout, {authSheet} from "./AuthLayout";
+import AuthLayout, {authSheet, PASSWORD_TOGGLE} from "./AuthLayout";
 import {login} from "./authApi";
 
 // Halaman login.
 function LoginScreen() {
+  const {scrollRef, fieldRef, revealErrors} = useFormFocus([
+    "UserEmail",
+    "UserPassword",
+  ]);
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation();
@@ -28,9 +28,9 @@ function LoginScreen() {
   if (route.params && route.params.notice) {
     notice = route.params.notice;
   }
-  let logoSize = layout.scale(88);
+  let logoSize = layout.scale(44);
   if (layout.isShort) {
-    logoSize = layout.scale(72);
+    logoSize = layout.scale(40);
   }
 
   const [email, setEmail] = useState("");
@@ -43,14 +43,18 @@ function LoginScreen() {
   // Ketikan baru menghapus pesan salah yang lama.
   function handleEmailChange(text) {
     setEmail(text);
-    setFieldErrors({});
+    const nextErrors = {...fieldErrors};
+    delete nextErrors.UserEmail;
+    setFieldErrors(nextErrors);
     setErrorMessage("");
   }
 
   // Ketikan baru menghapus pesan salah yang lama.
   function handlePasswordChange(text) {
     setPassword(text);
-    setFieldErrors({});
+    const nextErrors = {...fieldErrors};
+    delete nextErrors.UserPassword;
+    setFieldErrors(nextErrors);
     setErrorMessage("");
   }
 
@@ -65,6 +69,7 @@ function LoginScreen() {
     } catch (error) {
       if (error.fieldErrors) {
         setFieldErrors(error.fieldErrors);
+        revealErrors(error.fieldErrors);
       } else {
         setErrorMessage(error.message);
       }
@@ -72,13 +77,8 @@ function LoginScreen() {
     }
   }
 
-  let passwordIcon = "eye-outline";
-  if (showPassword) {
-    passwordIcon = "eye-off-outline";
-  }
-
   return (
-    <AuthLayout>
+    <AuthLayout scrollRef={scrollRef}>
       <View style={[styles.header, layout.isShort && styles.headerShort]}>
         <View style={[styles.logoTile, {width: logoSize, height: logoSize}]}>
           <Image
@@ -96,18 +96,11 @@ function LoginScreen() {
           <Text style={styles.subtitle}>Log in with your work email.</Text>
         </View>
 
-        {notice ? (
-          <View style={styles.noticeBox}>
-            <Icon
-              name="information-outline"
-              size={20}
-              color={theme.primaryBlue}
-            />
-            <Text style={styles.noticeText}>{notice}</Text>
-          </View>
-        ) : null}
+        <FormMessage tone="info" message={notice} />
 
         <Input
+          ref={fieldRef("UserEmail")}
+          required
           label="Email"
           placeholder="name@company.com"
           value={email}
@@ -121,12 +114,14 @@ function LoginScreen() {
         />
 
         <Input
+          ref={fieldRef("UserPassword")}
+          required
           label="Password"
           placeholder="Your password"
           value={password}
           onChangeText={handlePasswordChange}
           leftIcon="lock-outline"
-          rightIcon={passwordIcon}
+          rightIcon={PASSWORD_TOGGLE}
           onRightIconPress={() => setShowPassword(!showPassword)}
           error={fieldErrors.UserPassword}
           secureTextEntry={!showPassword}
@@ -142,16 +137,7 @@ function LoginScreen() {
           </TouchableOpacity>
         </View>
 
-        {errorMessage ? (
-          <View style={styles.errorBox}>
-            <Icon
-              name="alert-circle-outline"
-              size={20}
-              color={theme.errorColor}
-            />
-            <Text style={styles.errorText}>{errorMessage}</Text>
-          </View>
-        ) : null}
+        <FormMessage message={errorMessage} />
 
         <Button
           title="Log in"
@@ -163,7 +149,7 @@ function LoginScreen() {
 
         <Button
           title="Create an account"
-          variant="tertiary"
+          variant="neutral"
           size="large"
           onPress={() => navigation.navigate("Register")}
           fullWidth
@@ -177,43 +163,40 @@ function LoginScreen() {
 const createStyles = theme =>
   StyleSheet.create({
     header: {
+      width: "100%",
+      maxWidth: 560,
+      alignSelf: "center",
+      flexDirection: "row",
       alignItems: "center",
-      paddingTop: SPACING.xxl,
-      paddingBottom: SPACING.xl,
-      paddingHorizontal: SPACING.md,
+      gap: SPACING.sm,
+      paddingTop: SPACING.lg,
+      paddingBottom: SPACING.lg,
+      paddingHorizontal: SPACING.sm,
     },
     headerShort: {
       paddingTop: SPACING.lg,
-      paddingBottom: SPACING.mlg,
+      paddingBottom: SPACING.lg,
     },
     logoTile: {
-      borderRadius: 20,
-      backgroundColor: theme.white,
       alignItems: "center",
       justifyContent: "center",
-      ...SHADOWS.lg,
-      shadowOffset: {width: 0, height: 12},
-      shadowOpacity: 0.12,
-      shadowRadius: 32,
-      elevation: 8,
     },
     logo: {
-      width: "72%",
-      height: "72%",
+      width: "100%",
+      height: "100%",
     },
     appName: {
-      ...TYPOGRAPHY.title1,
-      color: theme.onPrimary,
-      marginTop: SPACING.md,
+      ...TYPOGRAPHY.title3,
+      color: theme.textMain,
     },
     content: authSheet(theme),
     welcomeSection: {
       marginBottom: SPACING.lg,
     },
     title: {
-      ...TYPOGRAPHY.title2,
+      ...TYPOGRAPHY.title1,
       color: theme.textMain,
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     subtitle: {
       ...TYPOGRAPHY.subheadline,
@@ -229,34 +212,6 @@ const createStyles = theme =>
       ...TYPOGRAPHY.subheadline,
       color: theme.primaryBlue,
       fontWeight: "600",
-    },
-    noticeBox: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: SPACING.sm,
-      backgroundColor: theme.primaryBlueLight,
-      padding: SPACING.smd,
-      borderRadius: RADIUS.md,
-      marginBottom: SPACING.md,
-    },
-    noticeText: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.textMain,
-      flex: 1,
-    },
-    errorBox: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: SPACING.sm,
-      backgroundColor: theme.errorLight,
-      padding: SPACING.smd,
-      borderRadius: RADIUS.md,
-      marginBottom: SPACING.md,
-    },
-    errorText: {
-      ...TYPOGRAPHY.subheadline,
-      color: theme.errorColor,
-      flex: 1,
     },
     secondaryAction: {
       marginTop: SPACING.sm,

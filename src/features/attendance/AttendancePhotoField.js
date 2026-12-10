@@ -1,17 +1,12 @@
 import React, {useMemo} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
-  Image,
-} from "react-native";
+import {View, Text, StyleSheet, TouchableOpacity, Image} from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import {launchCamera} from "react-native-image-picker";
 import Button from "../../presentation/components/common/Button";
+import FieldLabel from "../../presentation/components/common/FieldLabel";
 import {useCameraPermission} from "../../presentation/hooks/useCameraPermission";
 import {usePhotoStamp} from "../../presentation/hooks/usePhotoStamp";
+import CircularLoading from "../../presentation/components/common/CircularLoading";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
 import {SPACING, RADIUS} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
@@ -61,8 +56,8 @@ function AttendancePhotoField(props) {
   }
 
   return (
-    <View style={styles.field}>
-      <Text style={styles.label}>Photo</Text>
+    <View ref={props.fieldRef} collapsable={false} style={styles.field}>
+      <FieldLabel label="Photo" required />
       {props.photoUri ? (
         <View>
           <Image
@@ -86,7 +81,7 @@ function AttendancePhotoField(props) {
           onPress={takePhoto}
           disabled={props.isSending || props.isStamping}>
           {props.isStamping ? (
-            <ActivityIndicator color={theme.primaryBlue} />
+            <CircularLoading label="Adding the time stamp" />
           ) : (
             <>
               <Icon name="camera-outline" size={32} color={theme.primaryBlue} />
@@ -108,19 +103,19 @@ const createStyles = theme =>
     label: {
       ...TYPOGRAPHY.subheadline,
       color: theme.textBody,
-      marginBottom: SPACING.xs,
+      marginBottom: SPACING.sm,
     },
     errorText: {
       ...TYPOGRAPHY.footnote,
       color: theme.errorColor,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
     photoBox: {
       minHeight: 140,
       justifyContent: "center",
       alignItems: "center",
       gap: SPACING.sm,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.tile,
       borderWidth: 1.5,
       borderStyle: "dashed",
       borderColor: theme.borderStrong,
@@ -136,7 +131,7 @@ const createStyles = theme =>
     photo: {
       width: "100%",
       height: 220,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.tile,
     },
     retake: {
       marginTop: SPACING.sm,

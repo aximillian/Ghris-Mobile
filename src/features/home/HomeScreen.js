@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  StatusBar,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
@@ -22,7 +21,7 @@ import {
   notificationReason,
 } from "../../presentation/hooks/useNotificationPrompt";
 import {useAppTheme} from "../../presentation/theme/useAppTheme";
-import {SPACING} from "../../presentation/theme/spacing";
+import {SPACING, SCREEN_MARGIN} from "../../presentation/theme/spacing";
 import {TYPOGRAPHY} from "../../presentation/theme/typography";
 import {surface} from "../../presentation/theme/commonStyles";
 import {readCachedUser} from "../../shared/utils/userCache";
@@ -156,10 +155,6 @@ function HomeScreen() {
     );
   }
 
-  let barStyle = "dark-content";
-  if (theme.isDark) {
-    barStyle = "light-content";
-  }
   let userName = "";
   let userPhoto = null;
   if (user) {
@@ -169,8 +164,6 @@ function HomeScreen() {
 
   return (
     <Screen style={styles.container}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.background} />
-
       {isLoading ? (
         <SkeletonCards count={3} lines={2} />
       ) : (
@@ -229,8 +222,8 @@ const createStyles = theme =>
     },
     content: {
       ...surface.content(),
-      padding: SPACING.md,
-      gap: SPACING.smd,
+      padding: SCREEN_MARGIN,
+      gap: SPACING.md,
     },
     greetingRow: {
       flexDirection: "row",
@@ -251,18 +244,18 @@ const createStyles = theme =>
     tile: {
       ...surface.card(theme),
       flex: 1,
-      padding: SPACING.smd,
-      gap: 2,
+      padding: SPACING.md,
+      gap: 0,
     },
     tileCount: {
       ...TYPOGRAPHY.title2,
       color: theme.textMain,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
     tileCountZero: {
       ...TYPOGRAPHY.title2,
       color: theme.textMuted,
-      marginTop: SPACING.xs,
+      marginTop: SPACING.sm,
     },
     tileLabel: {
       ...TYPOGRAPHY.footnote,

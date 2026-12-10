@@ -132,7 +132,7 @@ export async function getMyAttendance(page, limit) {
   for (const row of response.data.data) {
     list.push(mapAttendance(row));
   }
-  return list;
+  return {items: list, hasMore: page < response.data.totalPages};
 }
 
 // Ambil satu laporan kerja.
@@ -178,16 +178,17 @@ export async function deleteAttendance(attendanceId) {
 // ===== Lead =====
 
 // Laporan kerja Team untuk Lead.
-export async function getTeamAttendance(page, limit) {
+export async function getTeamAttendance(page, limit, view) {
   const response = await httpClient.post("/attendance/pending-approval", {
     page: page,
     limit: limit,
+    view: view,
   });
   const list = [];
   for (const row of response.data.data) {
     list.push(mapAttendance(row));
   }
-  return list;
+  return {items: list, hasMore: page < response.data.totalPages};
 }
 
 // Setujui atau tolak laporan kerja.

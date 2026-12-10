@@ -1,24 +1,22 @@
-// Jarak kelipatan 4.
+// Jarak hanya tiga ukuran: 8, 16, 24.
 export const SPACING = {
-  xs: 4,
   sm: 8,
-  smd: 12,
   md: 16,
-  mlg: 20,
   lg: 24,
-  xl: 32,
-  xxl: 48,
-  xxxl: 64,
 };
 
-// Kelengkungan sudut.
+// Jarak isi ke tepi layar, sama di semua sisi.
+export const SCREEN_MARGIN = SPACING.md;
+
+// Sudut menurut peran komponen.
 export const RADIUS = {
-  xs: 6, // badge, chip, checkbox
-  sm: 8, // tombol ikon kecil, tooltip, thumbnail
-  md: 10, // tombol, input, dropdown, item list
-  lg: 12, // kartu, panel, toast
-  xl: 16, // dialog / modal, bottom sheet
-  full: 9999, // avatar, pill, FAB
+  badge: 6,
+  tile: 10,
+  control: 14,
+  card: 20,
+  dialog: 24,
+  sheet: 28,
+  full: 9999,
 };
 
 // Tingkat bayangan.
@@ -34,17 +32,17 @@ export const SHADOWS = {
   },
   sm: {
     shadowColor: ink,
-    shadowOffset: {width: 0, height: 1},
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.04,
+    shadowRadius: 20,
     elevation: 1,
   },
   md: {
     shadowColor: ink,
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.07,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowOffset: {width: 0, height: 8},
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 3,
   },
   lg: {
     shadowColor: ink,
@@ -62,10 +60,15 @@ export const SHADOWS = {
   },
 };
 
-// Tinggi tombol dan isian, minimal 44dp supaya mudah diketuk.
+// Satu ukuran kontrol untuk semua layar, sama dengan Login.
+// Sheet: tutup 32, cari 44, baris pilihan 46 (desain 1.85).
 export const CONTROL = {
-  heightSm: 40,
-  height: 48,
-  heightLg: 52,
+  sheetClose: 32,
+  sheetSearch: 44,
+  sheetRow: 46,
+  field: 48,
+  heightSm: 48,
+  height: 50,
+  borderWidth: 1,
   hitSlop: {top: 8, bottom: 8, left: 8, right: 8},
 };
